@@ -7,6 +7,7 @@ import { ProfileCardProvider } from '@/contexts/ProfileCardContext'
 import { BottomNavProvider } from '@/contexts/BottomNavContext'
 import ProfileCard from '@/components/ProfileCard'
 import BottomNav from '@/components/BottomNav'
+import ReadOnlyBanner from '@/components/ReadOnlyBanner'
 
 export const metadata: Metadata = {
   title: 'EduBerry',
@@ -65,6 +66,7 @@ export default async function RootLayout({
   return (
     <html lang="en">
       <body className="mesh-bg min-h-screen">
+        <ReadOnlyBanner />
         <AuthProvider>
           <PageConfigProvider>
             <ProfileCardProvider>
