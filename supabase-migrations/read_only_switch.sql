@@ -31,8 +31,8 @@ SET search_path = public
 AS $$
 BEGIN
   IF current_user IN ('authenticated', 'anon', 'service_role') AND public.is_read_only() THEN
-    RAISE EXCEPTION 'EduBerry is read-only while the school moves to EdZee.'
-      USING ERRCODE = '25006', HINT = 'Changes can be made again once the school is on EdZee.';
+    RAISE EXCEPTION 'EduBerry is read-only: the school now uses EdZee at muthamilpublicschool.edzee.org.'
+      USING ERRCODE = '25006', HINT = 'Make changes in the new app, https://muthamilpublicschool.edzee.org';
   END IF;
   RETURN NULL;
 END;
