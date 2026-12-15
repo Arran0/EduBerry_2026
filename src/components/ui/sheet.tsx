@@ -72,18 +72,22 @@ interface Request {
   resolve: (ok: boolean) => void
 }
 
-let raise: ((r: Request) => void) | null = null
+/** The mounted hosts, newest last. Two can overlap — a Suspense fallback's
+ *  layout and the page's own — and the one leaving must not unplug the one
+ *  that stays, or the page falls back to the browser's confirm box. */
+const raisers: ((r: Request) => void)[] = []
 
 const SHARP_THEMES = new Set(['fees', 'salary'])
 
 function ask(r: Omit<Request, 'resolve'>): Promise<boolean> {
+  const raise = raisers[raisers.length - 1]
   if (!raise) {
     if (typeof window === 'undefined') return Promise.resolve(false)
     const text = typeof r.body === 'string' ? `${r.title}\n\n${r.body}` : r.title
     if (r.tone === 'notice') { window.alert(text); return Promise.resolve(true) }
     return Promise.resolve(window.confirm(text))
   }
-  return new Promise(resolve => raise!({ ...r, resolve }))
+  return new Promise(resolve => raise({ ...r, resolve }))
 }
 
 export function askConfirm(opts: {
@@ -108,12 +112,16 @@ export function tellUser(title: string, body?: React.ReactNode): Promise<void> {
 export function SheetConfirmHost() {
   const [req, setReq] = useState<Request | null>(null)
   useEffect(() => {
-    raise = r => setReq(prev => {
+    const show = (r: Request) => setReq(prev => {
       // A second question while one is open answers the first with "no".
       prev?.resolve(false)
       return r
     })
-    return () => { raise = null }
+    raisers.push(show)
+    return () => {
+      const i = raisers.lastIndexOf(show)
+      if (i >= 0) raisers.splice(i, 1)
+    }
   }, [])
 
   const answer = (ok: boolean) => {
