@@ -38,6 +38,7 @@ const itemVariants = {
 
 /** The academic years a classroom can be set in, "2020-21" onwards. */
 const ACADEMIC_YEARS = Array.from({ length: 21 }, (_, i) => { const y = 2020 + i; return `${y}-${String(y + 1).slice(-2)}` })
+const SUBJECT_REQUIRED = 'Choose the subject this classroom teaches.'
 
 export default function ClassroomManagerPage() {
   const { user, profile } = useAuth()
@@ -59,6 +60,7 @@ export default function ClassroomManagerPage() {
   const [editingClassroom, setEditingClassroom] = useState<string | null>(null)
   const [editForm, setEditForm] = useState({ title: '', description: '', academic_year: '', grade: '', section: '', subject: '' })
   const [saving, setSaving] = useState(false)
+  const [editError, setEditError] = useState('')
 
   const [addMemberEmailInput, setAddMemberEmailInput] = useState('')
   const [addingMember, setAddingMember] = useState<string | null>(null)
@@ -138,10 +140,15 @@ export default function ClassroomManagerPage() {
       section: classroom.section || '',
       subject: classroom.subject || '',
     })
+    setEditError('')
   }
 
   const handleSaveEdit = async (classroomId: string) => {
     if (!editForm.title.trim()) return
+    // Every classroom names its subject: the class marks grid and the report
+    // card columns are built from it.
+    if (!editForm.subject.trim()) { setEditError(SUBJECT_REQUIRED); return }
+    setEditError('')
     setSaving(true)
     const { start_date, end_date } = academicYearToDates(editForm.academic_year)
     const ok = await updateClassroom(classroomId, {
@@ -164,6 +171,7 @@ export default function ClassroomManagerPage() {
     e.preventDefault()
     if (!newClassroom.title.trim() || !user || !profile) return
     if (!newClassroom.academic_year) { setCreateError('Academic year is required'); return }
+    if (!newClassroom.subject.trim()) { setCreateError(SUBJECT_REQUIRED); return }
     setCreateError('')
     setCreating(true)
 
@@ -452,7 +460,12 @@ export default function ClassroomManagerPage() {
               </p>
               <div>
                 <SheetLabel>Subject</SheetLabel>
-                <SubjectPicker value={newClassroom.subject} onChange={v => setNewClassroom({ ...newClassroom, subject: v })} className="w-full" />
+                <SubjectPicker
+                  value={newClassroom.subject}
+                  onChange={v => { setNewClassroom({ ...newClassroom, subject: v }); if (v) setCreateError('') }}
+                  invalid={createError === SUBJECT_REQUIRED}
+                  className="w-full"
+                />
               </div>
               <div>
                 <SheetLabel htmlFor="nc-desc" hint="optional">Description</SheetLabel>
@@ -525,7 +538,13 @@ export default function ClassroomManagerPage() {
               </div>
               <div>
                 <SheetLabel>Subject</SheetLabel>
-                <SubjectPicker value={editForm.subject} onChange={v => setEditForm({ ...editForm, subject: v })} className="w-full" />
+                <SubjectPicker
+                  value={editForm.subject}
+                  onChange={v => { setEditForm({ ...editForm, subject: v }); if (v) setEditError('') }}
+                  invalid={!!editError}
+                  className="w-full"
+                />
+                {editError && <p role="alert" className="mt-1.5 text-[12.5px] text-rose-600">{editError}</p>}
               </div>
             </div>
           </ModalShell>

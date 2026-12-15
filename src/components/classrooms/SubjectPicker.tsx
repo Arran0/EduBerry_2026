@@ -1,6 +1,7 @@
 'use client'
 
 import React, { useEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { ChevronDown, Plus, X } from 'lucide-react'
 
 export const CBSE_SUBJECTS: string[] = [
@@ -56,7 +57,13 @@ interface SubjectPickerProps {
   placeholder?: string
   className?: string
   size?: 'sm' | 'md'
+  /** Draws the field in the error colour, for a form that requires a subject. */
+  invalid?: boolean
 }
+
+/** The list's own height (max-h-52) plus its margin — what has to fit below
+ *  the field before the list opens above it instead. */
+const LIST_SPACE = 216
 
 export default function SubjectPicker({
   value,
@@ -64,24 +71,60 @@ export default function SubjectPicker({
   placeholder = 'Select or type a subject…',
   className = '',
   size = 'md',
+  invalid = false,
 }: SubjectPickerProps) {
   const [query, setQuery] = useState(value)
   const [open, setOpen] = useState(false)
+  const [pos, setPos] = useState<React.CSSProperties>({})
   const containerRef = useRef<HTMLDivElement>(null)
+  const fieldRef = useRef<HTMLDivElement>(null)
+  const listRef = useRef<HTMLDivElement>(null)
   const inputRef = useRef<HTMLInputElement>(null)
 
   useEffect(() => { setQuery(value) }, [value])
 
+  // The list is drawn on the page rather than inside the field's box: a
+  // modal's scrolling body clips anything that hangs out of it, which hid the
+  // suggestions under the Edit classroom sheet's bottom edge. It opens above
+  // the field when there isn't room below.
+  useEffect(() => {
+    if (!open) return
+    const place = () => {
+      const rect = fieldRef.current?.getBoundingClientRect()
+      if (!rect) return
+      const below = window.innerHeight - rect.bottom
+      const above = below < LIST_SPACE && rect.top > below
+      setPos({
+        position: 'fixed',
+        left: rect.left,
+        width: rect.width,
+        zIndex: 9999,
+        ...(above ? { bottom: window.innerHeight - rect.top + 4 } : { top: rect.bottom + 4 }),
+      })
+    }
+    place()
+    window.addEventListener('scroll', place, true)
+    window.addEventListener('resize', place)
+    return () => {
+      window.removeEventListener('scroll', place, true)
+      window.removeEventListener('resize', place)
+    }
+  }, [open])
+
   useEffect(() => {
     function handleOutside(e: MouseEvent) {
-      if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
-        setOpen(false)
-        setQuery(value)
-      }
+      const target = e.target as Node
+      if (containerRef.current?.contains(target) || listRef.current?.contains(target)) return
+      setOpen(false)
+      // A subject typed out in full counts as chosen, rather than being wiped
+      // when the next click lands elsewhere (on Save, say).
+      const typed = CBSE_SUBJECTS.find(s => s.toLowerCase() === query.trim().toLowerCase())
+      if (typed && typed !== value) { onChange(typed); setQuery(typed) }
+      else setQuery(value)
     }
     document.addEventListener('mousedown', handleOutside)
     return () => document.removeEventListener('mousedown', handleOutside)
-  }, [value])
+  }, [value, query, onChange])
 
   const filtered = query.trim()
     ? CBSE_SUBJECTS.filter(s => s.toLowerCase().includes(query.toLowerCase()))
@@ -124,7 +167,8 @@ export default function SubjectPicker({
   return (
     <div ref={containerRef} className={`relative ${className}`}>
       <div
-        className={`flex items-center gap-1 border border-slate-200 rounded-xl bg-white focus-within:ring-2 focus-within:ring-indigo-400/50 focus-within:border-indigo-400 transition-all cursor-text ${sizeClass}`}
+        ref={fieldRef}
+        className={`flex items-center gap-1 border ${invalid ? 'border-rose-400' : 'border-slate-200'} rounded-xl bg-white focus-within:ring-2 focus-within:ring-indigo-400/50 focus-within:border-indigo-400 transition-all cursor-text ${sizeClass}`}
         onClick={() => { setOpen(true); inputRef.current?.focus() }}
       >
         <input
@@ -135,6 +179,7 @@ export default function SubjectPicker({
           onFocus={() => setOpen(true)}
           onKeyDown={handleKeyDown}
           placeholder={placeholder}
+          aria-invalid={invalid || undefined}
           className="flex-1 bg-transparent focus:outline-none text-slate-700 placeholder:text-slate-400 min-w-0"
         />
         {value && (
@@ -148,8 +193,8 @@ export default function SubjectPicker({
         />
       </div>
 
-      {open && (
-        <div className="absolute z-50 mt-1 w-full bg-white border border-slate-200 rounded-xl shadow-lg overflow-hidden">
+      {open && typeof document !== 'undefined' && createPortal(
+        <div ref={listRef} style={pos} className="bg-white border border-slate-200 rounded-xl shadow-lg overflow-hidden">
           <div className="max-h-52 overflow-y-auto py-1">
             {showCreate && (
               <button
@@ -180,7 +225,8 @@ export default function SubjectPicker({
               ))
             )}
           </div>
-        </div>
+        </div>,
+        document.body,
       )}
     </div>
   )

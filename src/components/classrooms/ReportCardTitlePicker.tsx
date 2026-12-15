@@ -2,12 +2,14 @@
 
 import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { Bookmark, Plus, Search, X } from 'lucide-react'
+import { Bookmark, Plus, Search, Trash2, X } from 'lucide-react'
 import {
   DEFAULT_REPORT_CARD_TITLES,
   fetchAllReportCardTitles,
   createReportCardTitle,
+  deleteReportCardTitle,
 } from '@/lib/classrooms'
+import { askConfirm } from '@/components/ui/sheet'
 
 interface ReportCardTitlePickerProps {
   value: string | null
@@ -16,6 +18,9 @@ interface ReportCardTitlePickerProps {
   allowStaffCreate?: boolean
   placeholder?: string
   className?: string
+  /** Shows a remove button on each suggestion (admin only). Removing a title
+   *  takes it out of the suggestions; assessments tagged with it keep it. */
+  canDelete?: boolean
 }
 
 /** Smart search input + dropdown for choosing a report card title. Users can
@@ -29,6 +34,7 @@ export default function ReportCardTitlePicker({
   allowStaffCreate = true,
   placeholder = 'Search or create report card tag…',
   className,
+  canDelete = false,
 }: ReportCardTitlePickerProps) {
   const [titles, setTitles] = useState<string[]>([...DEFAULT_REPORT_CARD_TITLES])
   const [query, setQuery] = useState(value ?? '')
@@ -115,6 +121,18 @@ export default function ReportCardTitlePicker({
     setCreating(false)
   }
 
+  const handleDelete = async (title: string) => {
+    setOpen(false)
+    const confirmed = await askConfirm({
+      title: `Remove “${title}” from the suggestions?`,
+      body: 'Assessments already tagged with it keep the tag, and their marks stay on the report card. It can be added again by typing it.',
+      confirmLabel: 'Remove',
+      danger: true,
+    })
+    if (!confirmed) return
+    if (await deleteReportCardTitle(title)) setTitles(prev => prev.filter(t => t !== title))
+  }
+
   const dropdown = open ? (
     <div
       ref={dropdownRef}
@@ -125,19 +143,34 @@ export default function ReportCardTitlePicker({
         <p className="px-3 py-2 text-xs text-slate-400">No tags yet.</p>
       )}
       {filtered.map(t => (
-        <button
+        <div
           key={t}
-          type="button"
-          onMouseDown={() => handleSelect(t)}
-          className={`w-full flex items-center gap-2 px-3 py-2 text-left text-sm transition-colors ${
+          className={`flex items-center transition-colors ${
             value === t
               ? 'bg-indigo-50 text-indigo-700'
               : 'hover:bg-slate-50 text-slate-700'
           }`}
         >
-          <Bookmark size={12} className="flex-shrink-0 opacity-60" />
-          <span className="truncate">{t}</span>
-        </button>
+          <button
+            type="button"
+            onMouseDown={() => handleSelect(t)}
+            className="flex-1 min-w-0 flex items-center gap-2 px-3 py-2 text-left text-sm"
+          >
+            <Bookmark size={12} className="flex-shrink-0 opacity-60" />
+            <span className="truncate">{t}</span>
+          </button>
+          {canDelete && (
+            <button
+              type="button"
+              onMouseDown={(e) => { e.preventDefault(); handleDelete(t) }}
+              title={`Remove “${t}” from the suggestions`}
+              aria-label={`Remove ${t} from the suggestions`}
+              className="flex-shrink-0 mr-1 p-1.5 rounded-lg text-slate-300 hover:text-rose-600 hover:bg-rose-50 transition-colors"
+            >
+              <Trash2 size={13} />
+            </button>
+          )}
+        </div>
       ))}
       {!exactMatch && query.trim() && allowStaffCreate && (
         <button

@@ -1686,23 +1686,48 @@ export const DEFAULT_REPORT_CARD_TITLES: string[] = [
 let reportCardTitleCache: string[] | null = null
 let gradeSectionCache: { grade: number; section: string }[] | null = null
 
-/** Fetches the union of default + custom report card titles. */
+/** The site_settings key listing the built-in titles an admin has removed
+ *  from the suggestions (a JSON array). Only an admin writes site_settings. */
+const HIDDEN_TITLES_KEY = 'report_card_titles_hidden'
+
+async function fetchHiddenDefaultTitles(): Promise<string[]> {
+  const { data, error } = await supabase
+    .from('site_settings')
+    .select('value')
+    .eq('key', HIDDEN_TITLES_KEY)
+    .maybeSingle()
+  if (error) {
+    console.error('Failed to fetch removed report card titles:', error.message)
+    return []
+  }
+  const value: unknown = data?.value
+  return Array.isArray(value) ? value.filter((t): t is string => typeof t === 'string') : []
+}
+
+const sameTitle = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase()
+
+/** Fetches the suggested report card titles: the built-in ones an admin has
+ *  not removed, then the school's own. */
 export async function fetchAllReportCardTitles(): Promise<string[]> {
   if (reportCardTitleCache) return reportCardTitleCache
-  const { data, error } = await supabase
-    .from('report_card_titles')
-    .select('title')
-    .order('title', { ascending: true })
+  const [{ data, error }, hidden] = await Promise.all([
+    supabase
+      .from('report_card_titles')
+      .select('title')
+      .order('title', { ascending: true }),
+    fetchHiddenDefaultTitles(),
+  ])
+  const defaults = DEFAULT_REPORT_CARD_TITLES.filter(t => !hidden.some(h => sameTitle(h, t)))
 
   if (error) {
     console.error('Failed to fetch report card titles:', error.message)
-    return [...DEFAULT_REPORT_CARD_TITLES]
+    return defaults
   }
 
   const customTitles = (data ?? []).map((r: { title: string }) => r.title)
   // Preserve default ordering, then append unseen custom titles.
-  const seen = new Set(DEFAULT_REPORT_CARD_TITLES.map(t => t.toLowerCase()))
-  const merged = [...DEFAULT_REPORT_CARD_TITLES]
+  const seen = new Set(defaults.map(t => t.toLowerCase()))
+  const merged = [...defaults]
   for (const t of customTitles) {
     if (!seen.has(t.toLowerCase())) {
       merged.push(t)
@@ -1717,9 +1742,10 @@ export async function fetchAllReportCardTitles(): Promise<string[]> {
 export async function createReportCardTitle(title: string, createdBy: string): Promise<boolean> {
   const trimmed = title.trim()
   if (!trimmed) return false
-  // Skip persistence if it matches a default (case-insensitive).
-  const isDefault = DEFAULT_REPORT_CARD_TITLES.some(t => t.toLowerCase() === trimmed.toLowerCase())
-  if (isDefault) return true
+  // A built-in title needs no row — unless an admin removed it from the
+  // suggestions, when a row of its own is what brings it back.
+  const isDefault = DEFAULT_REPORT_CARD_TITLES.some(t => sameTitle(t, trimmed))
+  if (isDefault && !(await fetchHiddenDefaultTitles()).some(t => sameTitle(t, trimmed))) return true
 
   const { error } = await supabase
     .from('report_card_titles')
@@ -1732,6 +1758,79 @@ export async function createReportCardTitle(title: string, createdBy: string): P
   }
   reportCardTitleCache = null
   return true
+}
+
+/** Removes a title from the suggestions (an admin's call). The school's own
+ *  title loses its row; a built-in one is listed as removed in site_settings.
+ *  Assessments already tagged with it keep their tag and their marks: the
+ *  title is only no longer offered. */
+export async function deleteReportCardTitle(title: string): Promise<boolean> {
+  const trimmed = title.trim()
+  if (!trimmed) return false
+
+  const { data: rows, error: readError } = await supabase
+    .from('report_card_titles')
+    .select('id, title')
+  if (readError) {
+    console.error('Failed to read report card titles:', readError.message)
+    return false
+  }
+  const ids = ((rows ?? []) as { id: string; title: string }[])
+    .filter(r => sameTitle(r.title, trimmed))
+    .map(r => r.id)
+  if (ids.length > 0) {
+    const { error } = await supabase.from('report_card_titles').delete().in('id', ids)
+    if (error) {
+      console.error('Failed to delete report card title:', error.message)
+      return false
+    }
+  }
+
+  const builtIn = DEFAULT_REPORT_CARD_TITLES.find(t => sameTitle(t, trimmed))
+  if (builtIn) {
+    const hidden = await fetchHiddenDefaultTitles()
+    if (!hidden.some(t => sameTitle(t, builtIn))) {
+      const { error } = await supabase
+        .from('site_settings')
+        .upsert({ key: HIDDEN_TITLES_KEY, value: [...hidden, builtIn] }, { onConflict: 'key' })
+      if (error) {
+        console.error('Failed to remove report card title:', error.message)
+        return false
+      }
+    }
+  }
+  reportCardTitleCache = null
+  return true
+}
+
+/** The report card titles a grade-section's classrooms tag assessments with.
+ *  The class marks picker lists these as well as the suggestions, so a title
+ *  removed from the suggestions still opens the marks already under it. */
+export async function fetchReportCardTitlesInUse(grade: number, section: string): Promise<string[]> {
+  const today = new Date().toISOString().split('T')[0]
+  const { data: classrooms, error: clsError } = await supabase
+    .from('classrooms')
+    .select('id')
+    .eq('grade', grade)
+    .ilike('section', section)
+    .or(`end_date.is.null,end_date.gte.${today}`)
+  if (clsError) {
+    console.error('Failed to fetch classrooms for report card titles:', clsError.message)
+    return []
+  }
+  const ids = (classrooms ?? []).map((c: { id: string }) => c.id)
+  if (ids.length === 0) return []
+  const { data, error } = await supabase
+    .from('classroom_assessments')
+    .select('report_card_title')
+    .in('classroom_id', ids)
+    .not('report_card_title', 'is', null)
+  if (error) {
+    console.error('Failed to fetch report card titles in use:', error.message)
+    return []
+  }
+  const titles = new Set((data ?? []).map((r: { report_card_title: string }) => r.report_card_title))
+  return [...titles].sort((a, b) => a.localeCompare(b))
 }
 
 export interface StudentReportCardEntry {

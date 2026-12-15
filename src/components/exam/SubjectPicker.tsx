@@ -1,6 +1,7 @@
 'use client'
 
 import React, { useEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { Check, Search } from 'lucide-react'
 import { CBSE_SUBJECTS, searchSubjects } from '@/lib/cbseSubjects'
 
@@ -20,16 +21,46 @@ export default function SubjectPicker({
   onChange: (next: string) => void
 }) {
   const [open, setOpen] = useState(false)
+  const [pos, setPos] = useState<React.CSSProperties>({})
   const wrapRef = useRef<HTMLDivElement>(null)
+  const listRef = useRef<HTMLDivElement>(null)
 
   // Close the dropdown when clicking outside.
   useEffect(() => {
     function onDocClick(e: MouseEvent) {
-      if (wrapRef.current && !wrapRef.current.contains(e.target as Node)) setOpen(false)
+      const target = e.target as Node
+      if (wrapRef.current?.contains(target) || listRef.current?.contains(target)) return
+      setOpen(false)
     }
     document.addEventListener('mousedown', onDocClick)
     return () => document.removeEventListener('mousedown', onDocClick)
   }, [])
+
+  // Drawn on the page, not inside the field: the new-exam sheet's scrolling
+  // body would otherwise clip the suggestions. Opens upward near the bottom.
+  useEffect(() => {
+    if (!open) return
+    const place = () => {
+      const rect = wrapRef.current?.getBoundingClientRect()
+      if (!rect) return
+      const below = window.innerHeight - rect.bottom
+      const above = below < 240 && rect.top > below
+      setPos({
+        position: 'fixed',
+        left: rect.left,
+        width: rect.width,
+        zIndex: 9999,
+        ...(above ? { bottom: window.innerHeight - rect.top + 4 } : { top: rect.bottom + 4 }),
+      })
+    }
+    place()
+    window.addEventListener('scroll', place, true)
+    window.addEventListener('resize', place)
+    return () => {
+      window.removeEventListener('scroll', place, true)
+      window.removeEventListener('resize', place)
+    }
+  }, [open])
 
   const matches = searchSubjects(value)
   const trimmed = value.trim()
@@ -53,8 +84,8 @@ export default function SubjectPicker({
         placeholder="Search CBSE subjects or type your own"
       />
 
-      {open && (matches.length > 0 || isCustom) && (
-        <div className="absolute z-20 mt-1 w-full bg-white border border-[#E4E1D8] shadow-lg overflow-hidden">
+      {open && (matches.length > 0 || isCustom) && typeof document !== 'undefined' && createPortal(
+        <div ref={listRef} style={pos} className="bg-white border border-[#E4E1D8] shadow-lg overflow-hidden max-h-60 overflow-y-auto">
           {matches.map(s => {
             const selected = s.toLowerCase() === trimmed.toLowerCase()
             return (
@@ -74,7 +105,8 @@ export default function SubjectPicker({
               Using custom subject “{trimmed}”
             </div>
           )}
-        </div>
+        </div>,
+        document.body,
       )}
     </div>
   )

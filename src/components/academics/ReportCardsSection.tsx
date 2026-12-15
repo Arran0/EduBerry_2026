@@ -18,6 +18,7 @@ import {
   searchStudentsForReportCard,
   fetchRemarksForStudent,
   fetchAllReportCardTitles,
+  fetchReportCardTitlesInUse,
   fetchGradeSectionsWithStudents,
   fetchClasswiseMarks,
   fetchProfilesByIds,
@@ -955,6 +956,7 @@ function ClasswiseMarksView({
 }) {
   const [gradeSections, setGradeSections] = useState<{ grade: number; section: string }[]>([])
   const [allTitles, setAllTitles] = useState<string[]>([])
+  const [titlesInUse, setTitlesInUse] = useState<string[]>([])
   const [selectedGrade, setSelectedGrade] = useState<number | null>(null)
   const [selectedSection, setSelectedSection] = useState<string>('')
   const [selectedTitle, setSelectedTitle] = useState<string>('')
@@ -985,6 +987,22 @@ function ClasswiseMarksView({
       : [],
     [gradeSections, selectedGrade]
   )
+
+  // The class's own titles join the suggestions, so marks filed under a
+  // title an admin has since removed from the suggestions stay reachable.
+  useEffect(() => {
+    if (selectedGrade == null || selectedSection === '') { setTitlesInUse([]); return }
+    let cancelled = false
+    fetchReportCardTitlesInUse(selectedGrade, selectedSection).then(t => { if (!cancelled) setTitlesInUse(t) })
+    return () => { cancelled = true }
+  }, [selectedGrade, selectedSection])
+
+  const titleOptions = useMemo(() => {
+    // Exact text: the marks are filed under the title as written, so "fa-3"
+    // beside "FA-3" is a card of its own.
+    const seen = new Set(allTitles)
+    return [...allTitles, ...titlesInUse.filter(t => !seen.has(t))]
+  }, [allTitles, titlesInUse])
 
   const handleGradeChange = (g: number | null) => {
     setSelectedGrade(g); setSelectedSection(''); setSelectedTitle(''); setLoaded(false)
@@ -1105,7 +1123,7 @@ function ClasswiseMarksView({
             className="w-full border border-slate-200 rounded-xl px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-slate-300 text-slate-700 disabled:opacity-50 disabled:cursor-not-allowed"
           >
             <option value="">Select report card…</option>
-            {allTitles.map(t => (
+            {titleOptions.map(t => (
               <option key={t} value={t}>{t}</option>
             ))}
           </select>

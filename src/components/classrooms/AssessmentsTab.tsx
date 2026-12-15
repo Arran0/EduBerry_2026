@@ -169,6 +169,8 @@ export default function AssessmentsTab({ classroomId, userId, userRole, classroo
   const [newMaxMarks, setNewMaxMarks] = useState('100')
 
   const isStudent = userRole === 'student'
+  // Only an admin prunes the report card title suggestions.
+  const canDeleteTitle = userRole === 'admin'
   const isStaff = ['teacher', 'coordinator', 'principal', 'admin'].includes(userRole)
 
   // Refs to every mark <input>, so Tab/Enter can jump straight to the next
@@ -191,7 +193,9 @@ export default function AssessmentsTab({ classroomId, userId, userRole, classroo
 
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault()
-    if (!newTitle.trim()) return
+    // The exam date is required: it places the assessment on the class's
+    // calendar and orders the report card.
+    if (!newTitle.trim() || !newDate) return
     const maxMarks = parseFloat(newMaxMarks)
     if (!isFinite(maxMarks) || maxMarks <= 0) return
 
@@ -240,7 +244,7 @@ export default function AssessmentsTab({ classroomId, userId, userRole, classroo
   }
 
   const handleSaveEdit = async () => {
-    if (!editingId || !editTitle.trim()) return
+    if (!editingId || !editTitle.trim() || !editDate) return
     const maxMarks = parseFloat(editMaxMarks)
     if (!isFinite(maxMarks) || maxMarks <= 0) return
     setEditSaving(true)
@@ -750,6 +754,7 @@ export default function AssessmentsTab({ classroomId, userId, userRole, classroo
                 value={newReportCardTitle}
                 onChange={setNewReportCardTitle}
                 userId={userId}
+                canDelete={canDeleteTitle}
               />
             </div>
             <input
@@ -768,12 +773,17 @@ export default function AssessmentsTab({ classroomId, userId, userRole, classroo
               className="w-full border border-slate-200 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-amber-400/50 resize-none"
             />
             <div className="flex items-center gap-3 flex-wrap">
-              <input
-                type="date"
-                value={newDate}
-                onChange={(e) => setNewDate(e.target.value)}
-                className="border border-slate-200 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-amber-400/50"
-              />
+              <div className="flex items-center gap-1.5">
+                <label htmlFor="new-assessment-date" className="text-xs font-medium text-slate-500 whitespace-nowrap">Date of exam</label>
+                <input
+                  id="new-assessment-date"
+                  type="date"
+                  value={newDate}
+                  onChange={(e) => setNewDate(e.target.value)}
+                  required
+                  className="border border-slate-200 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-amber-400/50"
+                />
+              </div>
               <div className="flex items-center gap-1.5">
                 <label htmlFor="new-assessment-max-marks" className="text-xs font-medium text-slate-500 whitespace-nowrap">Max marks</label>
                 <input
@@ -790,7 +800,8 @@ export default function AssessmentsTab({ classroomId, userId, userRole, classroo
               <button
                 type="submit"
                 className="px-4 py-2 bg-amber-500 hover:bg-amber-600 text-white rounded-xl text-sm font-medium transition-colors disabled:opacity-50"
-                disabled={!newTitle.trim() || !newMaxMarks.trim() || parseFloat(newMaxMarks) <= 0}
+                disabled={!newTitle.trim() || !newDate || !newMaxMarks.trim() || parseFloat(newMaxMarks) <= 0}
+                title={newTitle.trim() && !newDate ? 'Add the date of the exam' : undefined}
               >Create</button>
             </div>
           </motion.form>
@@ -816,6 +827,7 @@ export default function AssessmentsTab({ classroomId, userId, userRole, classroo
               assessment={assessment}
               isStudent={isStudent}
               isStaff={isStaff}
+              canDeleteTitle={canDeleteTitle}
               userId={userId}
               creatorName={creators[assessment.created_by]?.full_name ?? null}
               myMark={studentMarks[assessment.id]}
@@ -1692,6 +1704,8 @@ interface AssessmentCardProps {
   assessment: ClassroomAssessment
   isStudent: boolean
   isStaff: boolean
+  /** May remove a report card title from the suggestions (admin). */
+  canDeleteTitle: boolean
   userId: string
   creatorName: string | null
   myMark?: AssessmentMark
@@ -1721,7 +1735,7 @@ interface AssessmentCardProps {
 }
 
 function AssessmentCard({
-  assessment, isStudent, isStaff, userId, creatorName, myMark, myMarkLoading, components, myComponentMarks,
+  assessment, isStudent, isStaff, canDeleteTitle, userId, creatorName, myMark, myMarkLoading, components, myComponentMarks,
   editingId, editTitle, editDesc, editDate, editReportCardTitle, editMaxMarks, editSaving,
   onEdit, onDelete, onMarksheet,
   onEditTitleChange, onEditDescChange, onEditDateChange,
@@ -1910,6 +1924,7 @@ function AssessmentCard({
                   value={editReportCardTitle}
                   onChange={onEditReportCardTitleChange}
                   userId={userId}
+                  canDelete={canDeleteTitle}
                 />
               </div>
               <input
@@ -1927,12 +1942,17 @@ function AssessmentCard({
                 className="w-full border border-slate-200 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-amber-400/50 resize-none"
               />
               <div className="flex items-center gap-2 flex-wrap">
-                <input
-                  type="date"
-                  value={editDate}
-                  onChange={(e) => onEditDateChange(e.target.value)}
-                  className="border border-slate-200 rounded-xl px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-amber-400/50"
-                />
+                <div className="flex items-center gap-1.5">
+                  <label htmlFor={`edit-date-${assessment.id}`} className="text-xs font-medium text-slate-500 whitespace-nowrap">Date of exam</label>
+                  <input
+                    id={`edit-date-${assessment.id}`}
+                    type="date"
+                    value={editDate}
+                    onChange={(e) => onEditDateChange(e.target.value)}
+                    required
+                    className="border border-slate-200 rounded-xl px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-amber-400/50"
+                  />
+                </div>
                 <div className="flex items-center gap-1.5">
                   <label htmlFor={`edit-max-marks-${assessment.id}`} className="text-xs font-medium text-slate-500 whitespace-nowrap">Max marks</label>
                   <input
@@ -1952,7 +1972,8 @@ function AssessmentCard({
                 <button onClick={onCancelEdit} className="text-sm text-slate-600 hover:text-slate-900 px-2">Cancel</button>
                 <button
                   onClick={onSaveEdit}
-                  disabled={editSaving || !editTitle.trim() || !editMaxMarks.trim() || parseFloat(editMaxMarks) <= 0}
+                  disabled={editSaving || !editTitle.trim() || !editDate || !editMaxMarks.trim() || parseFloat(editMaxMarks) <= 0}
+                  title={editTitle.trim() && !editDate ? 'Add the date of the exam' : undefined}
                   className="flex items-center gap-1 px-3 py-1.5 bg-amber-500 hover:bg-amber-600 text-white rounded-xl text-sm font-medium transition-colors disabled:opacity-50"
                 >
                   <Save size={13} /> {editSaving ? 'Saving...' : 'Save'}
