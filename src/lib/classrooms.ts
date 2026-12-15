@@ -2289,8 +2289,31 @@ export async function fetchGradeSectionsWithStudents(): Promise<{ grade: number;
   return result
 }
 
+/** A classroom's column heading in the class-wide matrix: its subject, or —
+ *  for a classroom nobody gave a subject — its title without the grade and
+ *  section it ends in ("Computer 2A" → "Computer"), since the matrix is
+ *  already one grade-section. */
+export function classwiseSubjectName(
+  classroom: { title: string; subject: string | null },
+  grade: number,
+  section: string,
+): string {
+  const subject = classroom.subject?.trim()
+  if (subject) return subject
+  const title = classroom.title.trim()
+  const escaped = section.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+  const stripped = title
+    .replace(new RegExp(`(^|\\D)${grade}\\s*-?\\s*${escaped}$`, 'i'), '$1')
+    .replace(/[\s\-–—·:,]+$/, '')
+  return stripped || title
+}
+
 /** Fetches the class-wide marks matrix for a given grade, section, and report card title.
- *  Students are pulled from profiles; subjects from classrooms with a subject set. */
+ *  Students are pulled from profiles; subjects from the grade-section's classrooms.
+ *
+ *  A classroom counts whether or not it has a subject set — the student's own
+ *  card goes by membership and never looked at the subject, so a subject-less
+ *  classroom (Computer 2A, say) whose marks showed there went missing here. */
 export async function fetchClasswiseMarks(
   grade: number,
   section: string,
@@ -2318,7 +2341,6 @@ export async function fetchClasswiseMarks(
       .select('id, title, subject')
       .eq('grade', grade)
       .ilike('section', section)
-      .not('subject', 'is', null)
       .or(`end_date.is.null,end_date.gte.${today}`),
   ])
 
@@ -2342,8 +2364,9 @@ export async function fetchClasswiseMarks(
 
   // Only keep classrooms that have at least one assessment under this report card title
   const classroomsWithAssessments = new Set(assessments.map(a => a.classroom_id))
-  const classroomsInScope = (classroomData as Array<{ id: string; title: string; subject: string }>)
+  const classroomsInScope = (classroomData as Array<{ id: string; title: string; subject: string | null }>)
     .filter(c => classroomsWithAssessments.has(c.id))
+    .map(c => ({ ...c, subject: classwiseSubjectName(c, grade, section) }))
     .sort((a, b) => a.subject.localeCompare(b.subject))
 
   if (classroomsInScope.length === 0) return { ...empty, students }
