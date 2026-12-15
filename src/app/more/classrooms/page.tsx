@@ -95,7 +95,11 @@ export default function ClassroomManagerPage() {
     return { rows: page.rows, total: page.total }
   }, [debouncedSearch])
 
-  const list = useServerPagedList(fetchPage, { resetKey: debouncedSearch.trim().toLowerCase() })
+  const list = useServerPagedList(fetchPage, {
+    resetKey: debouncedSearch.trim().toLowerCase(),
+    // A row is { classroom, closed }: its identity is the classroom's.
+    rowKey: row => row.classroom.id,
+  })
   const { rows: visibleRows, total, loading } = list
   const loadClassrooms = list.reload
 

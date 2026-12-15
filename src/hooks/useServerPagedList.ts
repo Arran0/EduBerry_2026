@@ -8,7 +8,7 @@ export interface FetchedPage<T> {
 
 export type PageFetcher<T> = (offset: number, limit: number) => Promise<FetchedPage<T>>
 
-interface UseServerPagedListOptions {
+interface UseServerPagedListOptions<T> {
   pageSize?: number
   /**
    * Changing this re-runs the query from the first page. Pass the search text
@@ -18,6 +18,12 @@ interface UseServerPagedListOptions {
   resetKey?: string
   /** How far below the fold to fetch the next page. */
   rootMargin?: string
+  /**
+   * A row's identity, to drop one a later page hands back again. Defaults to
+   * its `id`; a row without one (such as the Classrooms manager's
+   * `{ classroom, closed }`) needs its own, or is never treated as a repeat.
+   */
+  rowKey?: (row: T) => string | undefined
 }
 
 export interface UseServerPagedListResult<T> {
@@ -49,9 +55,11 @@ export interface UseServerPagedListResult<T> {
  * than appended, which is what keeps a fast typist from ending up with two
  * different searches interleaved in one list.
  */
+const idOf = (row: unknown) => (row as { id?: string } | null)?.id
+
 export function useServerPagedList<T>(
   fetchPage: PageFetcher<T>,
-  { pageSize = 30, resetKey = '', rootMargin = '600px 0px' }: UseServerPagedListOptions = {},
+  { pageSize = 30, resetKey = '', rootMargin = '600px 0px', rowKey }: UseServerPagedListOptions<T> = {},
 ): UseServerPagedListResult<T> {
   const [rows, setRows] = useState<T[]>([])
   const [total, setTotal] = useState(0)
@@ -69,11 +77,17 @@ export function useServerPagedList<T>(
   const totalRef = useRef(0)
   totalRef.current = total
   const inFlightRef = useRef(false)
+  const keyRef = useRef(rowKey ?? idOf)
+  keyRef.current = rowKey ?? idOf
+  // Set when a page added nothing new: the list stops asking on its own (the
+  // reader can still press Show more), so it can never loop on one page.
+  const stalledRef = useRef(false)
 
   // First page, and every time the query itself changes.
   useEffect(() => {
     const run = ++runRef.current
     inFlightRef.current = false
+    stalledRef.current = false
     setLoading(true)
     setRows([])
     fetchRef.current(0, pageSize).then(page => {
@@ -98,11 +112,17 @@ export function useServerPagedList<T>(
       setTotal(page.total)
       // Offset paging can hand back a row already on screen if something was
       // inserted behind the reader — key collisions in React are worse than a
-      // missing row, so identity wins.
-      setRows(prev => {
-        const seen = new Set(prev.map(r => (r as { id?: string }).id))
-        return [...prev, ...page.rows.filter(r => !seen.has((r as { id?: string }).id))]
-      })
+      // missing row, so identity wins. A row with no key is never a repeat:
+      // treating every keyless row as one (15 Dec 2026, the Classrooms
+      // manager) dropped each page whole and asked for it again, forever.
+      const key = keyRef.current
+      const seen = new Set(rowsRef.current.map(key).filter(k => k !== undefined))
+      const fresh = page.rows.filter(r => { const k = key(r); return k === undefined || !seen.has(k) })
+      if (fresh.length === 0) stalledRef.current = true
+      setRows(prev => [...prev, ...fresh])
+    }, () => {
+      inFlightRef.current = false
+      if (run === runRef.current) { setLoadingMore(false); stalledRef.current = true }
     })
   }, [pageSize])
 
@@ -114,6 +134,7 @@ export function useServerPagedList<T>(
   const reload = useCallback(async () => {
     const run = ++runRef.current
     inFlightRef.current = false
+    stalledRef.current = false
     setLoading(rowsRef.current.length === 0)
     const want = Math.max(pageSize, rowsRef.current.length)
     const page = await fetchRef.current(0, want)
@@ -135,7 +156,7 @@ export function useServerPagedList<T>(
     nodeRef.current = node
     if (!node) return
     observerRef.current = new IntersectionObserver(entries => {
-      if (entries.some(e => e.isIntersecting) && hasMoreRef.current) loadMore()
+      if (entries.some(e => e.isIntersecting) && hasMoreRef.current && !stalledRef.current) loadMore()
     }, { rootMargin })
     observerRef.current.observe(node)
   }, [loadMore, rootMargin])
@@ -148,7 +169,7 @@ export function useServerPagedList<T>(
   useEffect(() => {
     const node = nodeRef.current
     const io = observerRef.current
-    if (!node || !io || !hasMore) return
+    if (!node || !io || !hasMore || stalledRef.current) return
     io.unobserve(node)
     io.observe(node)
   }, [rows, hasMore])
