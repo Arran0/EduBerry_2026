@@ -15,11 +15,13 @@ import {
   BANNER_DEFAULT,
   BANNER_PRESETS,
   fetchBannerConfig,
+  peekBannerConfig,
   saveBannerConfig,
   uploadSiteAsset,
 } from '@/lib/pageConfig'
 import { hexToLuminance, sampleImageLuminance } from '@/lib/luminance'
 import { BANNER_TEXTURE_URI, swatchBackground, isDarkLum } from '@/lib/bannerStyle'
+import BannerSlide from '@/components/BannerSlide'
 
 // ── Team → grade mapping ──────────────────────────────────────────────────────
 
@@ -47,14 +49,14 @@ export default function AnnouncementsPage() {
   const [showNewForm, setShowNewForm] = useState(false)
 
   // Banner config state
-  const [bannerCfg,     setBannerCfg]     = useState<AnnouncementBannerConfig>(BANNER_DEFAULT)
-  const [pendingCfg,    setPendingCfg]    = useState<AnnouncementBannerConfig>(BANNER_DEFAULT)
+  // Painted from the settings cache on the first frame; the fetch corrects it.
+  const [bannerCfg,     setBannerCfg]     = useState<AnnouncementBannerConfig>(() => peekBannerConfig() ?? BANNER_DEFAULT)
+  const [pendingCfg,    setPendingCfg]    = useState<AnnouncementBannerConfig>(bannerCfg)
   const [editingBanner, setEditingBanner] = useState(false)
   const [savingBanner,  setSavingBanner]  = useState(false)
   const [uploadingImg,  setUploadingImg]  = useState(false)
   const imageInputRef = useRef<HTMLInputElement>(null)
   const [bannerLum, setBannerLum] = useState(0)
-  const [bannerLoaded, setBannerLoaded] = useState(false)
 
   const canCreate = profile ? ['coordinator', 'principal', 'admin'].includes(profile.role) : false
   const isAdmin   = profile?.role === 'admin'
@@ -75,21 +77,10 @@ export default function AnnouncementsPage() {
   // ── Load banner config ──
 
   useEffect(() => {
+    window.scrollTo(0, 0)
     fetchBannerConfig().then(cfg => {
       setBannerCfg(cfg)
       setPendingCfg(cfg)
-      if (cfg.imageUrl) {
-        const img = new window.Image()
-        // The banner is the LCP element — don't let its fetch queue behind the
-        // feed's avatars and attachment thumbnails.
-        img.fetchPriority = 'high'
-        img.onload = () => { window.scrollTo(0, 0); setBannerLoaded(true) }
-        img.onerror = () => { window.scrollTo(0, 0); setBannerLoaded(true) }
-        img.src = cfg.imageUrl
-      } else {
-        window.scrollTo(0, 0)
-        setBannerLoaded(true)
-      }
     })
   }, [])
 
@@ -151,7 +142,7 @@ export default function AnnouncementsPage() {
   const bannerOnDark = isDarkLum(bannerLum)
 
   const bannerBg: React.CSSProperties = activeCfg.imageUrl
-    ? { backgroundImage: `url(${activeCfg.imageUrl})`, backgroundSize: 'cover', backgroundPosition: 'center' }
+    ? { backgroundImage: `url(${activeCfg.imageUrl}), linear-gradient(140deg, ${activeCfg.gradFrom} 0%, ${activeCfg.gradTo} 100%)`, backgroundSize: 'cover, auto', backgroundPosition: 'center' }
     : { backgroundImage: `${BANNER_TEXTURE_URI}, linear-gradient(140deg, ${activeCfg.gradFrom} 0%, ${activeCfg.gradTo} 100%)`, backgroundSize: '180px, auto', backgroundBlendMode: 'soft-light' }
 
   if (!user || !profile) return null
@@ -162,15 +153,7 @@ export default function AnnouncementsPage() {
       <div data-page-theme="announcements">
 
         {/* ── Immersive full-bleed banner ── */}
-        <AnimatePresence>
-          {bannerLoaded && (
-            <motion.div
-              key="banner"
-              initial={{ height: 0 }}
-              animate={{ height: 'auto' }}
-              transition={{ type: 'spring', stiffness: 45, damping: 14 }}
-              className="overflow-hidden"
-            >
+        <BannerSlide>
               <div className="relative overflow-hidden" style={bannerBg}>
           {/* Radial sheen */}
           <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top_right,rgba(255,255,255,0.12),transparent_65%)] pointer-events-none" />
@@ -341,9 +324,7 @@ export default function AnnouncementsPage() {
             )}
           </AnimatePresence>
               </div>
-            </motion.div>
-          )}
-        </AnimatePresence>
+        </BannerSlide>
 
         {/* ── Announcements list (dims while the banner is being edited) ── */}
         <div className="max-w-4xl mx-auto px-0 sm:px-4 lg:px-6 pb-10" style={{ opacity: editingBanner ? 0.35 : 1, filter: editingBanner ? 'blur(1.5px)' : 'none', pointerEvents: editingBanner ? 'none' : 'auto', userSelect: editingBanner ? 'none' : 'auto', transition: 'opacity 0.25s ease, filter 0.25s ease' }}>

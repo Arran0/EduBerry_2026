@@ -1,13 +1,15 @@
 'use client'
 
 import React, { useState, useEffect, useCallback, useMemo, useRef, Suspense } from 'react'
+import { flushSync } from 'react-dom'
 import { useSearchParams } from 'next/navigation'
 import ProtectedLayout from '@/components/ProtectedLayout'
 import { useAuth } from '@/contexts/AuthContext'
 import { canViewTeamAnalytics, UserProfile } from '@/lib/supabase'
 import { fetchTeamMembers } from '@/lib/tasks'
 import { useTaskNotifications } from '@/hooks/useTaskNotifications'
-import { motion, AnimatePresence } from 'framer-motion'
+import { motion, AnimatePresence, animate, useMotionValue, useReducedMotion } from 'framer-motion'
+import BannerSlide, { BANNER_SLIDE_IN } from '@/components/BannerSlide'
 import {
   CalendarDays,
   BarChart3,
@@ -38,6 +40,7 @@ import {
   TASK_BANNER_DEFAULT,
   BANNER_PRESETS,
   fetchTaskBannerConfig,
+  peekTaskBannerConfig,
   saveTaskBannerConfig,
   uploadSiteAsset,
 } from '@/lib/pageConfig'
@@ -82,14 +85,44 @@ function TasksPageContent() {
   const calendarWrapRef = useRef<HTMLDivElement>(null)
 
   // Banner config state
-  const [bannerCfg,     setBannerCfg]     = useState<AnnouncementBannerConfig>(TASK_BANNER_DEFAULT)
-  const [pendingCfg,    setPendingCfg]    = useState<AnnouncementBannerConfig>(TASK_BANNER_DEFAULT)
+  // Painted from the settings cache on the first frame; the fetch corrects it.
+  const [bannerCfg,     setBannerCfg]     = useState<AnnouncementBannerConfig>(() => peekTaskBannerConfig() ?? TASK_BANNER_DEFAULT)
+  const [pendingCfg,    setPendingCfg]    = useState<AnnouncementBannerConfig>(bannerCfg)
   const [editingBanner, setEditingBanner] = useState(false)
   const [savingBanner,  setSavingBanner]  = useState(false)
   const [uploadingImg,  setUploadingImg]  = useState(false)
   const imageInputRef = useRef<HTMLInputElement>(null)
   const [bannerLum, setBannerLum] = useState(0)
-  const [bannerLoaded, setBannerLoaded] = useState(false)
+
+  /* The banner greets, then makes way for the week: it glides in, holds
+     still for half a second, then slides slowly up under the navbar, taking
+     the page up with it. The move is a transform on the banner and the page
+     together; once it lands the banner is removed and the transform reset in
+     the same frame, so the page is laid out once, not on every frame. Kept
+     open while an admin edits it (Admin Space → Design edits it any time). */
+  const reduceMotion = useReducedMotion()
+  const bannerRef = useRef<HTMLDivElement>(null)
+  const pageY = useMotionValue(0)
+  const [bannerHidden, setBannerHidden] = useState(false)
+  const editingBannerRef = useRef(false)
+  editingBannerRef.current = editingBanner
+  useEffect(() => {
+    let cancelled = false
+    let slide: ReturnType<typeof animate> | null = null
+    const hold = window.setTimeout(() => {
+      const el = bannerRef.current
+      if (cancelled || !el || editingBannerRef.current) return
+      const hide = () => {
+        if (cancelled) return
+        flushSync(() => setBannerHidden(true))
+        pageY.set(0)
+      }
+      if (reduceMotion) { hide(); return }
+      slide = animate(pageY, -el.offsetHeight, { duration: 1.8, ease: [0.65, 0, 0.35, 1] })
+      slide.then(hide)
+    }, (reduceMotion ? 0 : BANNER_SLIDE_IN.duration * 1000) + 500)
+    return () => { cancelled = true; window.clearTimeout(hold); slide?.stop() }
+  }, [pageY, reduceMotion])
 
   const showTeamAnalytics  = profile ? canViewTeamAnalytics(profile.role) : false
   const canAssignToOthers  = profile ? ['coordinator', 'principal', 'admin'].includes(profile.role) : false
@@ -138,18 +171,10 @@ function TasksPageContent() {
   // ── Load banner config ──
 
   useEffect(() => {
+    window.scrollTo(0, 0)
     fetchTaskBannerConfig().then(cfg => {
       setBannerCfg(cfg)
       setPendingCfg(cfg)
-      if (cfg.imageUrl) {
-        const img = new window.Image()
-        img.onload = () => { window.scrollTo(0, 0); setBannerLoaded(true) }
-        img.onerror = () => { window.scrollTo(0, 0); setBannerLoaded(true) }
-        img.src = cfg.imageUrl
-      } else {
-        window.scrollTo(0, 0)
-        setBannerLoaded(true)
-      }
     })
   }, [])
 
@@ -252,7 +277,7 @@ function TasksPageContent() {
   const bannerOnDark = isDarkLum(bannerLum)
 
   const bannerBg: React.CSSProperties = activeCfg.imageUrl
-    ? { backgroundImage: `url(${activeCfg.imageUrl})`, backgroundSize: 'cover', backgroundPosition: 'center' }
+    ? { backgroundImage: `url(${activeCfg.imageUrl}), linear-gradient(140deg, ${activeCfg.gradFrom} 0%, ${activeCfg.gradTo} 100%)`, backgroundSize: 'cover, auto', backgroundPosition: 'center' }
     : { backgroundImage: `${BANNER_TEXTURE_URI}, linear-gradient(140deg, ${activeCfg.gradFrom} 0%, ${activeCfg.gradTo} 100%)`, backgroundSize: '180px, auto', backgroundBlendMode: 'soft-light' }
 
   // ── Render ──
@@ -260,17 +285,11 @@ function TasksPageContent() {
   return (
     <ProtectedLayout staffOnly>
       <div data-page-theme="tasks">
+      <motion.div style={{ y: pageY }}>
 
         {/* ── Full-bleed banner ── */}
-        <AnimatePresence>
-          {bannerLoaded && (
-            <motion.div
-              key="banner"
-              initial={{ height: 0 }}
-              animate={{ height: 'auto' }}
-              transition={{ type: 'spring', stiffness: 45, damping: 14 }}
-              className="overflow-hidden"
-            >
+        {!bannerHidden && (
+            <BannerSlide ref={bannerRef}>
               <div className="relative overflow-hidden sheen sheen-animate" style={bannerBg}>
           {/* Radial sheen */}
           <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top_right,rgba(255,255,255,0.12),transparent_65%)] pointer-events-none" />
@@ -422,9 +441,8 @@ function TasksPageContent() {
             )}
           </AnimatePresence>
               </div>
-            </motion.div>
-          )}
-        </AnimatePresence>
+            </BannerSlide>
+        )}
 
         {/* Everything below the banner dims while the banner is being edited */}
         <div style={{ opacity: editingBanner ? 0.35 : 1, filter: editingBanner ? 'blur(1.5px)' : 'none', pointerEvents: editingBanner ? 'none' : 'auto', userSelect: editingBanner ? 'none' : 'auto', transition: 'opacity 0.25s ease, filter 0.25s ease' }}>
@@ -553,6 +571,7 @@ function TasksPageContent() {
         </motion.div>
         </div>
 
+      </motion.div>
       </div>
     </ProtectedLayout>
   )

@@ -330,6 +330,13 @@ export function peekSetting<T>(key: string, fallback: T): T | null {
   return { ...fallback, ...value } as T
 }
 
+/** Every cached setting right now, without waiting on the network (null when
+ *  nothing has been cached in this browser yet). */
+export function peekAllSettings(): Record<string, unknown> | null {
+  if (!snapshot) snapshot = readPersistedSnapshot()
+  return snapshot?.values ?? null
+}
+
 export async function fetchSetting<T>(key: string, fallback: T): Promise<T> {
   return (await fetchSettingResult(key, fallback)).value
 }
@@ -418,6 +425,7 @@ export const BANNER_PRESETS: {
 ]
 
 export const fetchBannerConfig  = () => fetchSetting<AnnouncementBannerConfig>('announcement_banner', BANNER_DEFAULT)
+export const peekBannerConfig   = () => peekSetting<AnnouncementBannerConfig>('announcement_banner', BANNER_DEFAULT)
 export const saveBannerConfig   = (c: AnnouncementBannerConfig) => saveSetting('announcement_banner', c)
 
 // Academics page banner
@@ -437,6 +445,7 @@ export const TASK_BANNER_DEFAULT: AnnouncementBannerConfig = {
   imageUrl: '',
 }
 export const fetchTaskBannerConfig = () => fetchSetting<AnnouncementBannerConfig>('task_banner', TASK_BANNER_DEFAULT)
+export const peekTaskBannerConfig  = () => peekSetting<AnnouncementBannerConfig>('task_banner', TASK_BANNER_DEFAULT)
 export const saveTaskBannerConfig  = (c: AnnouncementBannerConfig) => saveSetting('task_banner', c)
 
 // ---- File upload helper ----

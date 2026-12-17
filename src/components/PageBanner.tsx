@@ -7,10 +7,12 @@ import {
   AnnouncementBannerConfig,
   BANNER_PRESETS,
   fetchPageBanner,
+  peekSetting,
   savePageBanner,
   uploadSiteAsset,
 } from '@/lib/pageConfig'
 import { sampleImageLuminance } from '@/lib/luminance'
+import BannerSlide from '@/components/BannerSlide'
 import { BANNER_TEXTURE_URI, swatchBackground, gradientLuminance, isDarkLum } from '@/lib/bannerStyle'
 
 interface PageBannerProps {
@@ -68,9 +70,10 @@ export default function PageBanner({
   onEditingChange,
   announcementRhythm = false,
 }: PageBannerProps) {
-  const [bannerCfg, setBannerCfg] = useState<AnnouncementBannerConfig>(defaultBanner)
-  const [pendingCfg, setPendingCfg] = useState<AnnouncementBannerConfig>(defaultBanner)
-  const [bannerLoaded, setBannerLoaded] = useState(false)
+  // Painted from the settings cache on the first frame (warmApp fills it, and
+  // the image, before the page is first opened); the fetch below corrects it.
+  const [bannerCfg, setBannerCfg] = useState<AnnouncementBannerConfig>(() => peekSetting(settingKey, defaultBanner) ?? defaultBanner)
+  const [pendingCfg, setPendingCfg] = useState<AnnouncementBannerConfig>(bannerCfg)
   const [editingBanner, setEditingBanner] = useState(false)
   const [savingBanner, setSavingBanner] = useState(false)
   const [uploadingImg, setUploadingImg] = useState(false)
@@ -83,19 +86,10 @@ export default function PageBanner({
   }, [])
 
   useEffect(() => {
-    setBannerLoaded(false)
     fetchPageBanner(settingKey, defaultBanner).then(cfg => {
       setBannerCfg(cfg)
       setPendingCfg(cfg)
       onBannerChange?.(cfg)
-      if (cfg.imageUrl) {
-        const img = new window.Image()
-        img.onload = () => setBannerLoaded(true)
-        img.onerror = () => setBannerLoaded(true)
-        img.src = cfg.imageUrl
-      } else {
-        setBannerLoaded(true)
-      }
     })
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [settingKey])
@@ -144,20 +138,13 @@ export default function PageBanner({
   const backColor = onDark ? 'text-white/70 hover:text-white' : 'text-slate-600 hover:text-slate-900'
   const iconBoxClass = onDark ? 'bg-white/20 border-white/20' : 'bg-white/60 border-white/50'
 
+  // An image sits over its gradient, so one still loading shows colour, not a gap.
   const bannerStyle: React.CSSProperties = activeCfg.imageUrl
-    ? { backgroundImage: `url(${activeCfg.imageUrl})`, backgroundSize: 'cover', backgroundPosition: 'center' }
+    ? { backgroundImage: `url(${activeCfg.imageUrl}), linear-gradient(140deg, ${activeCfg.gradFrom} 0%, ${activeCfg.gradTo} 100%)`, backgroundSize: 'cover, auto', backgroundPosition: 'center' }
     : { backgroundImage: `${BANNER_TEXTURE_URI}, linear-gradient(140deg, ${activeCfg.gradFrom} 0%, ${activeCfg.gradTo} 100%)`, backgroundSize: '180px, auto', backgroundBlendMode: 'soft-light' }
 
   return (
-    <AnimatePresence>
-      {bannerLoaded && (
-        <motion.div
-          key={settingKey}
-          initial={{ height: 0 }}
-          animate={{ height: 'auto' }}
-          transition={{ type: 'spring', stiffness: 45, damping: 14 }}
-          className={`overflow-hidden${editingBanner ? ' relative z-30' : ''}`}
-        >
+    <BannerSlide key={settingKey} className={editingBanner ? 'z-30' : ''}>
           <div
             className={`relative overflow-hidden${elevated ? ' sheen sheen-animate' : ''}`}
             style={bannerStyle}
@@ -351,8 +338,6 @@ export default function PageBanner({
         )}
       </AnimatePresence>
           </div>
-        </motion.div>
-      )}
-    </AnimatePresence>
+    </BannerSlide>
   )
 }

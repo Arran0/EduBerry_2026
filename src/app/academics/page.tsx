@@ -18,6 +18,7 @@ import { sortByLastVisited } from '@/lib/classroomVisits'
 import ClassroomGridItems from '@/components/classrooms/ClassroomGridItems'
 import { useAutoLoadMore } from '@/hooks/useAutoLoadMore'
 import ScrollRailFrame from '@/components/ui/ScrollRailFrame'
+import BannerSlide from '@/components/BannerSlide'
 import ShowOnHomeToggle from '@/components/ui/ShowOnHomeToggle'
 import { readCachedClassrooms, writeCachedClassrooms } from '@/lib/classroomsCache'
 import { useGridColumns } from '@/hooks/useGridColumns'
@@ -358,7 +359,9 @@ export default function AcademicsPage() {
           one square edge. */}
       <div data-page-theme="academics">
 
-        {/* ── Banner: a short strip, painted on the first frame ── */}
+        {/* ── Banner: a short strip, painted on the first frame, gliding
+            down into its own space ── */}
+        <BannerSlide>
         <div
           className="relative overflow-hidden"
           style={{ backgroundImage: gradientBg, backgroundSize: '180px, auto', backgroundBlendMode: 'soft-light' }}
@@ -468,6 +471,7 @@ export default function AcademicsPage() {
             )}
           </AnimatePresence>
         </div>
+        </BannerSlide>
 
         {/* ── Page content (dims while the banner is being edited) ── */}
         <div

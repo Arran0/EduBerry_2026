@@ -11,6 +11,7 @@ import LeaveNotificationsListener from '@/components/notifications/LeaveNotifica
 import AttendancePunchPrompt from '@/components/attendance/AttendancePunchPrompt'
 import { SheetConfirmHost } from '@/components/ui/sheet'
 import { installScrollChain } from '@/lib/scrollChain'
+import { warmApp } from '@/lib/warmApp'
 
 interface ProtectedLayoutProps {
   children: React.ReactNode
@@ -31,6 +32,11 @@ export default function ProtectedLayout({ children, staffOnly = false, adminOnly
 
   // In-page scroll boxes hand the rest of a swipe to the page (lib/scrollChain).
   useEffect(() => { installScrollChain() }, [])
+
+  // Once signed in, fetch every banner image and the role's pages' code in
+  // idle moments, so a page opened for the first time paints at once.
+  const role = profile?.role
+  useEffect(() => { if (user && role) warmApp(role, href => router.prefetch(href)) }, [user, role, router])
 
   // When the user returns to this tab after ≥ 30 s away, call router.refresh()
   // so that Next.js re-fetches the current page's RSC payload on a fresh HTTP
