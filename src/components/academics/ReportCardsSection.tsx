@@ -43,6 +43,10 @@ import { AssessmentBreakdown } from '@/components/academics/AssessmentBreakdown'
 import ModalShell from '@/components/ui/ModalShell'
 import RemarksPanel from '@/components/academics/RemarksPanel'
 import PublishedPill from '@/components/academics/PublishedPill'
+import ReportCardsSectionSkeleton, {
+  REPORT_CARD_RECENT_LIMIT, RecentReportCardsSkeleton, ReportCardSkeleton, recentReportCardCount,
+} from '@/components/academics/ReportCardsSkeleton'
+import { SmoothHeight, GrowIn } from '@/components/ui/Grow'
 import {
   ClasswiseSort, SortDir, num, overallOf, sortStudents, averageOf,
   buildExportTable, downloadClasswiseWorkbook, allComponentNames,
@@ -57,7 +61,7 @@ interface ReportCardsSectionProps {
 }
 
 /** How many recently-opened students the idle search offers as shortcuts. */
-const RECENT_LIMIT = 5
+const RECENT_LIMIT = REPORT_CARD_RECENT_LIMIT
 
 /** Breathing room left between a focused field and the top of the keyboard. */
 const KEYBOARD_GAP = 12
@@ -261,7 +265,7 @@ function HeaderShell({
 
 export default function ReportCardsSection(props: ReportCardsSectionProps) {
   return (
-    <Suspense fallback={<section id="report-cards" />}>
+    <Suspense fallback={<ReportCardsSectionSkeleton isStudent={props.isStudent} viewerId={props.user.id} narrowSearch={!['admin', 'principal'].includes(props.profile.role)} />}>
       <ReportCardsSectionInner {...props} />
     </Suspense>
   )
@@ -465,6 +469,9 @@ function StaffReportCardSearch({
   const [searching, setSearching] = useState(false)
   const [selected, setSelected] = useState<UserProfile | null>(null)
   const [recent, setRecent] = useState<UserProfile[]>([])
+  // Rows the recent list is still fetching names for, so it shows a skeleton
+  // of that many rows rather than the empty prompt (design language, "grow").
+  const [recentPending, setRecentPending] = useState(() => recentReportCardCount(viewerId))
   const inputRef = useRef<HTMLInputElement>(null)
 
   // Students this account opened before, newest first — the shortcut back to
@@ -474,6 +481,7 @@ function StaffReportCardSearch({
     if (selected) return
     let cancelled = false
     const ids = getRecentReportCardStudentIds(viewerId, RECENT_LIMIT)
+    setRecentPending(ids.length)
     if (ids.length === 0) { setRecent([]); return }
     // One lookup for the whole list, and only the columns a row renders.
     fetchProfilesByIds(ids, 'id, full_name, ...profile_emails(email), avatar_url, grade, section, role')
@@ -482,8 +490,12 @@ function StaffReportCardSearch({
         // Keep the stored recency order, and drop ids that no longer resolve
         // (student removed, or no longer visible to this account).
         setRecent(ids.map(id => byId[id]).filter((p): p is UserProfile => !!p))
+        setRecentPending(0)
       })
-      .catch(err => console.error('Failed to load recently opened report cards:', err))
+      .catch(err => {
+        console.error('Failed to load recently opened report cards:', err)
+        if (!cancelled) setRecentPending(0)
+      })
     return () => { cancelled = true }
   }, [viewerId, selected])
 
@@ -555,8 +567,11 @@ function StaffReportCardSearch({
         )}
       </div>
 
+      {/* Whatever sits under the search — the recent list (or its skeleton),
+          the prompt, the results — eases between heights as it changes. */}
+      <SmoothHeight>
       {query.trim() && results.length === 0 && !searching && (
-        <div className="text-center py-10 px-3 sm:px-0 text-sm text-slate-400">
+        <div className="animate-fade-in text-center py-10 px-3 sm:px-0 text-sm text-slate-400">
           No students match &ldquo;{query.trim()}&rdquo;
           {viewerRole !== 'admin' && viewerRole !== 'principal' && (
             <p className="text-xs text-slate-300 mt-1">
@@ -567,8 +582,10 @@ function StaffReportCardSearch({
       )}
 
       {!query.trim() && (
-        recent.length > 0 ? (
-          <div>
+        recent.length === 0 && recentPending > 0 ? (
+          <RecentReportCardsSkeleton rows={recentPending} />
+        ) : recent.length > 0 ? (
+          <div className="animate-fade-in">
             <p className="eyebrow text-slate-400 mb-2">Recently opened</p>
             <div className="rounded-2xl border border-slate-200 bg-white overflow-hidden divide-y divide-slate-100">
               {recent.map(student => (
@@ -597,7 +614,7 @@ function StaffReportCardSearch({
             </div>
           </div>
         ) : (
-          <div className="text-center py-10 px-3 sm:px-0">
+          <div className="animate-fade-in text-center py-10 px-3 sm:px-0">
             <UserIcon size={28} className="text-slate-300 mx-auto mb-2" />
             <p className="text-slate-500 text-sm">Search for a student to view their report cards</p>
             {viewerRole !== 'admin' && viewerRole !== 'principal' && (
@@ -610,7 +627,7 @@ function StaffReportCardSearch({
       )}
 
       {results.length > 0 && (
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+        <div className="animate-fade-in grid grid-cols-1 sm:grid-cols-2 gap-2">
           {results.map(s => (
             <button
               key={s.id}
@@ -631,6 +648,7 @@ function StaffReportCardSearch({
           ))}
         </div>
       )}
+      </SmoothHeight>
     </div>
   )
 }
@@ -1270,9 +1288,9 @@ function ClasswiseMarksView({
         )}
       </div>
 
-      {/* Results */}
-      {loaded && !loading && (
-        <>
+      {/* Results — grow in under the controls once loaded, and fold away
+          while a new class loads (design language, "grow"). */}
+      <GrowIn show={loaded && !loading} className="space-y-4">
           {/* Publishing lives here, at the class level, and nowhere else — see
               PublishPanel. It sits above the matrix because releasing the cards
               is the decision the marks below are read in order to make. */}
@@ -1441,8 +1459,7 @@ function ClasswiseMarksView({
               </div>
             </div>
           )}
-        </>
-      )}
+      </GrowIn>
 
       <AnimatePresence>
         {exporting && (
@@ -1554,17 +1571,12 @@ function ReportCardForStudent({
     })
   }, [groups])
 
-  if (loading) {
-    return (
-      <div className="text-center py-10 px-3 sm:px-0">
-        <div className="spinner mx-auto mb-3" />
-        <p className="text-sm text-slate-500">Loading report cards…</p>
-      </div>
-    )
-  }
-
+  // A card-shaped skeleton while the cards load, that the loaded cards grow
+  // from (design language, "grow").
   return (
-    <div className="space-y-5">
+    <SmoothHeight>
+    {loading ? <ReportCardSkeleton /> : (
+    <div className="space-y-5 animate-fade-in">
       {/* Academic year toggle — only shown for student self-view with multiple years */}
       {selfView && availableYears.length > 1 && (
         <div className="flex flex-wrap items-center gap-2.5 px-3 sm:px-0">
@@ -1620,6 +1632,8 @@ function ReportCardForStudent({
         ))
       )}
     </div>
+    )}
+    </SmoothHeight>
   )
 }
 

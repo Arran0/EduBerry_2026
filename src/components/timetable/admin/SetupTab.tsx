@@ -16,8 +16,9 @@ import { useTimetableDraftOptional } from '../draft/TimetableDraftContext'
 import type { Homeroom } from '@/lib/homerooms'
 import {
   INPUT, BTN_PRIMARY, BTN_NEUTRAL, BTN_QUIET, Section, Field, ICON_BTN, ICON_BTN_DANGER,
-  CHECK, Chip, Loading, askConfirm, choice,
+  CHECK, Chip, askConfirm, choice,
 } from '../ui'
+import { SmoothHeight } from '@/components/ui/Grow'
 
 const _cy = new Date().getFullYear()
 const ACADEMIC_YEARS = Array.from({ length: 8 }, (_, i) => {
@@ -446,6 +447,22 @@ function WorkingDaysSection({
 
 // ── Period slots ─────────────────────────────────────────────
 
+/** The period list while it loads: rows at the real row's size. */
+function PeriodRowsSkeleton({ rows }: { rows: number }) {
+  return (
+    <div className="fx-card" role="status" aria-busy="true" aria-label="Loading periods">
+      {Array.from({ length: rows }, (_, i) => (
+        <div key={i} className="flex items-center gap-2.5 pl-3 pr-1.5 py-1.5 border-b border-[#EEEAE1] last:border-b-0">
+          <span className="w-5 flex-shrink-0 flex justify-end"><span className="skeleton !rounded h-3 w-2.5" /></span>
+          <span className="skeleton !rounded w-3.5 h-3.5 flex-shrink-0" />
+          <span className="flex-1 min-w-0"><span className="block skeleton !rounded h-3.5 w-28" /></span>
+          <span className="w-9 h-9 sm:w-8 sm:h-8 flex-shrink-0" />
+        </div>
+      ))}
+    </div>
+  )
+}
+
 function PeriodSlotsSection({
   config, group, onChanged,
 }: {
@@ -504,48 +521,52 @@ function PeriodSlotsSection({
         group ? ` for ${group.name}` : ''
       }. Mark lunch or recess as a break and nothing is scheduled in it.`}
     >
-      {loading ? (
-        <Loading className="py-6" />
-      ) : slots.length === 0 ? (
-        <p className="text-[12.5px] text-slate-400 py-1">No periods yet.</p>
-      ) : (
-        <div className="fx-card">
-          {(() => {
-            let teachingPosition = 0
-            return slots.map((s) => {
-              if (!s.is_break) teachingPosition += 1
-              return (
-                <div
-                  key={s.id}
-                  className={`flex items-center gap-2.5 pl-3 pr-1.5 py-1.5 border-b border-[#EEEAE1] last:border-b-0 ${
-                    s.is_break ? 'bg-[#FBF6E9]' : ''
-                  }`}
-                >
-                  <span className="text-[11.5px] font-mono text-slate-400 w-5 text-right flex-shrink-0">{s.is_break ? '–' : teachingPosition}</span>
-                  {s.is_break ? (
-                    <Coffee size={14} className="text-amber-500 flex-shrink-0" />
-                  ) : (
-                    <Clock size={14} className="text-slate-400 flex-shrink-0" />
-                  )}
-                  <span className="text-[13.5px] font-medium text-slate-900 flex-1 min-w-0 break-words">{s.label}</span>
-                  <button
-                    onClick={async () => {
-                      await deletePeriodSlot(s.id)
-                      load()
-                      onChanged()
-                    }}
-                    className={ICON_BTN_DANGER}
-                    aria-label={`Delete ${s.label}`}
-                    title="Delete"
+      {/* Rows of the real size while they load (as many as there were, on a
+          reload), that the list grows from (design language, "grow"). */}
+      <SmoothHeight>
+        {loading ? (
+          <PeriodRowsSkeleton rows={slots.length || 6} />
+        ) : slots.length === 0 ? (
+          <p className="text-[12.5px] text-slate-400 py-1 animate-fade-in">No periods yet.</p>
+        ) : (
+          <div className="fx-card animate-fade-in">
+            {(() => {
+              let teachingPosition = 0
+              return slots.map((s) => {
+                if (!s.is_break) teachingPosition += 1
+                return (
+                  <div
+                    key={s.id}
+                    className={`flex items-center gap-2.5 pl-3 pr-1.5 py-1.5 border-b border-[#EEEAE1] last:border-b-0 ${
+                      s.is_break ? 'bg-[#FBF6E9]' : ''
+                    }`}
                   >
-                    <Trash2 size={15} />
-                  </button>
-                </div>
-              )
-            })
-          })()}
-        </div>
-      )}
+                    <span className="text-[11.5px] font-mono text-slate-400 w-5 text-right flex-shrink-0">{s.is_break ? '–' : teachingPosition}</span>
+                    {s.is_break ? (
+                      <Coffee size={14} className="text-amber-500 flex-shrink-0" />
+                    ) : (
+                      <Clock size={14} className="text-slate-400 flex-shrink-0" />
+                    )}
+                    <span className="text-[13.5px] font-medium text-slate-900 flex-1 min-w-0 break-words">{s.label}</span>
+                    <button
+                      onClick={async () => {
+                        await deletePeriodSlot(s.id)
+                        load()
+                        onChanged()
+                      }}
+                      className={ICON_BTN_DANGER}
+                      aria-label={`Delete ${s.label}`}
+                      title="Delete"
+                    >
+                      <Trash2 size={15} />
+                    </button>
+                  </div>
+                )
+              })
+            })()}
+          </div>
+        )}
+      </SmoothHeight>
 
       {/* Periods are numbered, not timed. Bells on different clocks overlap
           unevenly — period 3 of one band touches periods 2 and 3 of another —

@@ -15,6 +15,7 @@ import { UserRole } from '@/lib/supabase'
 import Avatar from '@/components/Avatar'
 import { csvField } from '@/lib/attachmentPolicy'
 import { IconChip, Seg } from './ui'
+import { SmoothHeight } from '@/components/ui/Grow'
 
 interface TeamAnalyticsProps {
   userId: string
@@ -179,6 +180,15 @@ export default function TeamAnalytics({ userId, userRole, isTeacher = false }: T
   }, [members, leaderboardBasis, selectedTeamMemberIds])
 
   const visibleLeaderboard = leaderboard.slice(0, leaderboardVisibleCount)
+  // Rows the skeleton shows: what a month already loaded for this person had
+  // (the list barely changes month to month), else a typical team's six.
+  let skeletonRows = 6
+  for (const [key, entry] of analyticsCache) {
+    if (key.startsWith(`${userId}:`) && entry.members.length > 0) {
+      skeletonRows = Math.min(LEADERBOARD_PAGE_SIZE, entry.members.length)
+      break
+    }
+  }
   const visibleMembers = members.slice(0, memberVisibleCount)
 
   // Aggregate stats
@@ -240,27 +250,37 @@ export default function TeamAnalytics({ userId, userRole, isTeacher = false }: T
         </span>
       </div>
 
+      {/* The skeleton is the loaded report's shape — the leaderboard card with
+          as many rows as a month already loaded had, the four stats, the
+          member-stats bar — and the report grows from it (design language,
+          "grow"). */}
+      <SmoothHeight>
       {loading ? (
-        <div className="space-y-5 animate-pulse">
+        <div className="space-y-3 sm:space-y-4 animate-pulse" aria-busy="true">
           {/* Leaderboard skeleton */}
-          <div className="tk-card p-3">
-            <div className="flex items-center justify-between mb-3">
+          <div className="tk-card overflow-hidden">
+            <div className="tk-card-head flex items-center justify-between gap-2 px-3.5 py-2">
               <div className="flex items-center gap-2">
-                <div className="w-5 h-5 bg-slate-200 rounded-md" />
+                <div className="w-4 h-4 bg-slate-200 rounded-md" />
                 <div className="w-24 h-4 bg-slate-200 rounded-md" />
               </div>
-              <div className="w-28 h-8 bg-slate-100 rounded-xl" />
+              <div className="w-32 h-8 bg-slate-100 rounded-full" />
             </div>
-            <div className="space-y-2">
-              {[...Array(6)].map((_, i) => (
-                <div key={i} className="flex items-center gap-3 px-3 py-2.5 rounded-xl border border-amber-900/[0.06]">
-                  <div className="w-7 h-7 rounded-full bg-slate-200 flex-shrink-0" />
-                  <div className="w-7 h-7 rounded-full bg-slate-200 flex-shrink-0" />
+            {isAdminOrPrincipal(userRole) && (
+              <div className="px-2.5 pt-2.5">
+                <div className="h-[38px] rounded-[12px] bg-slate-100" />
+              </div>
+            )}
+            <div className="p-2.5 space-y-1.5">
+              {[...Array(skeletonRows)].map((_, i) => (
+                <div key={i} className="flex items-center gap-2.5 px-3 py-1.5 rounded-[12px] border border-amber-900/[0.06]">
+                  <div className={`${i === 0 ? 'w-7 h-7' : 'w-6 h-6'} rounded-full bg-slate-200 flex-shrink-0`} />
+                  <div className={`${i === 0 ? 'w-7 h-7' : 'w-6 h-6'} rounded-full bg-slate-200 flex-shrink-0`} />
                   <div className="flex-1 min-w-0">
-                    <div className="h-3.5 bg-slate-200 rounded-md mb-1.5" style={{ width: `${55 + (i * 17) % 35}%` }} />
+                    <div className="h-3.5 bg-slate-200 rounded-md mb-1" style={{ width: `${55 + (i * 17) % 35}%` }} />
                     <div className="h-2.5 bg-slate-100 rounded-md w-16" />
                   </div>
-                  <div className="hidden sm:block w-20 h-2 bg-slate-100 rounded-full" />
+                  <div className="hidden sm:block w-20 h-1.5 bg-slate-100 rounded-full" />
                   <div className="w-8 h-5 bg-slate-200 rounded-md" />
                 </div>
               ))}
@@ -269,16 +289,23 @@ export default function TeamAnalytics({ userId, userRole, isTeacher = false }: T
           {/* Stats cards skeleton */}
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
             {[...Array(4)].map((_, i) => (
-              <div key={i} className="tk-card p-3">
-                <div className="w-8 h-8 rounded-xl bg-slate-200 mb-3" />
-                <div className="h-7 bg-slate-200 rounded-md w-14 mb-1.5" />
-                <div className="h-3 bg-slate-100 rounded-md w-28" />
+              <div key={i} className="tk-card !rounded-[16px] px-3.5 py-3 flex items-center gap-3">
+                <div className="w-9 h-9 rounded-[11px] bg-slate-200 flex-shrink-0" />
+                <div className="flex-1 min-w-0">
+                  <div className="h-[1.35rem] bg-slate-200 rounded-md w-12 mb-1" />
+                  <div className="h-3 bg-slate-100 rounded-md w-20" />
+                </div>
               </div>
             ))}
           </div>
+          {/* Member statistics bar skeleton */}
+          <div className="tk-card flex items-center gap-2 px-3.5 py-3">
+            <div className="w-4 h-4 bg-slate-200 rounded-md" />
+            <div className="w-32 h-4 bg-slate-200 rounded-md" />
+          </div>
         </div>
       ) : (
-        <>
+        <div className="space-y-3 sm:space-y-4 animate-fade-in">
           {/* ── Leaderboard ─────────────────────────────────────── */}
           <div className="tk-card overflow-hidden">
 
@@ -614,8 +641,9 @@ export default function TeamAnalytics({ userId, userRole, isTeacher = false }: T
               )}
             </AnimatePresence>
           </div>
-        </>
+        </div>
       )}
+      </SmoothHeight>
     </div>
   )
 }

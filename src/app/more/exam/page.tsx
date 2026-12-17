@@ -21,6 +21,7 @@ import {
 } from '@/lib/exam'
 import { getExamMode } from '@/lib/examScoring'
 import NewExamSheet from '@/components/exam/NewExamSheet'
+import { SmoothHeight } from '@/components/ui/Grow'
 import MiniNav, { EXAM_MAX_W } from '@/components/exam/ExamNav'
 import {
   EXAM, FadeIn, ExamRowListSkeleton, ExamRowList,
@@ -198,7 +199,9 @@ export default function ExamPage() {
             </div>
           </div>
 
-          {/* Table */}
+          {/* Table — grows from its skeleton to the real list (design
+              language, "grow"). */}
+          <SmoothHeight>
           {loading ? (
             <ExamRowListSkeleton rows={8} />
           ) : empty ? (
@@ -263,6 +266,7 @@ export default function ExamPage() {
               )}
             />
           )}
+          </SmoothHeight>
         </div>
       </div>
 

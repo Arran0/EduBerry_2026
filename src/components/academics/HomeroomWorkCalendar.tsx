@@ -11,6 +11,7 @@ import { SmartboardTask, fetchHomeroomCalendarTasks } from '@/lib/smartboard'
 import { Classroom } from '@/lib/classrooms'
 import SmartboardHomeworkForm from '@/components/smartboard/SmartboardHomeworkForm'
 import ModalShell from '@/components/ui/ModalShell'
+import { GrowIn } from '@/components/ui/Grow'
 import WorkWeekCalendar, {
   CalendarViewMode, WorkWeekCalendarSkeleton, BLEED_CARD_INSET,
   addDays, formatDate, getWeekStart, parseDate, themeFromGradient,
@@ -248,18 +249,20 @@ export default function HomeroomWorkCalendar({
         </button>
       </div>
 
-      {!loading && !canCreate && (
+      {/* Arrives with the classrooms, so it grows into place rather than
+          appearing (design language, "grow"). */}
+      <GrowIn show={!loading && !canCreate}>
         <p className="text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2 leading-relaxed">
           Homework is set in a classroom, and no classroom has students from{' '}
           <span className="font-semibold">{activeHomeroom.name}</span> yet. Ask your admin to add
           them to their classrooms.
         </p>
-      )}
+      </GrowIn>
 
       {loading ? (
         <WorkWeekCalendarSkeleton weekStart={weekStart} theme={theme} rootClassName={BLEED_CARD_INSET} />
       ) : (
-        <>
+        <div className="space-y-4 animate-fade-in">
           <WorkWeekCalendar<SmartboardTask>
             weekStart={weekStart}
             onWeekStartChange={setWeekStart}
@@ -292,7 +295,7 @@ export default function HomeroomWorkCalendar({
               </div>
             </div>
           )}
-        </>
+        </div>
       )}
 
       {/* New homework */}

@@ -11,6 +11,7 @@ import {
 } from '@/lib/exam'
 import { EXAM_MAX_W } from '@/components/exam/ExamNav'
 import { EXAM, Skeleton, QuestionImage } from '@/components/exam/examUi'
+import { SmoothHeight } from '@/components/ui/Grow'
 
 function renderResponse(q: ExamQuestion, resp: AnswerResponse): string {
   if (resp == null || resp === '') return '—'
@@ -64,18 +65,20 @@ export default function ExamReviewPage() {
               <ChevronLeft size={16} /> Back to Exams
             </button>
 
+            {/* Grows from its skeleton to the real review (design language, "grow"). */}
+            <SmoothHeight>
             {loading ? (
               <ReviewSkeleton />
             ) : !review ? (
-              <div className={`${EXAM.card} p-10 text-center text-[#71717A]`}>Exam not found.</div>
+              <div className={`${EXAM.card} p-10 text-center text-[#71717A] animate-fade-in`}>Exam not found.</div>
             ) : !canReview ? (
-              <div className={`${EXAM.card} p-10 text-center`}>
+              <div className={`${EXAM.card} p-10 text-center animate-fade-in`}>
                 <Lock size={36} className="text-[#D4D4D8] mx-auto mb-3" />
                 <p className="text-[#27272A] font-semibold">Results not published yet</p>
                 <p className="text-sm text-[#A1A1AA] mt-1">Your teacher hasn&apos;t published the results for this exam.</p>
               </div>
             ) : (
-              <>
+              <div className="animate-fade-in">
                 <div className="flex items-center justify-between gap-3 mb-5">
                   <div>
                     <h1 className="font-display text-xl font-bold text-[#18181B]">{review.exam.title}</h1>
@@ -134,8 +137,9 @@ export default function ExamReviewPage() {
                     )
                   })}
                 </div>
-              </>
+              </div>
             )}
+            </SmoothHeight>
           </div>
         </div>
       </div>

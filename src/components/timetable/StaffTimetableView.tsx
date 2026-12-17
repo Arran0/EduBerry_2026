@@ -5,7 +5,8 @@ import { CalendarRange, Download } from 'lucide-react'
 import { fetchTimetableForStaff } from '@/lib/timetable'
 import type { TimetableViewData } from '@/lib/timetable'
 import { fetchAllHomerooms } from '@/lib/homerooms'
-import { BTN_NEUTRAL, Loading } from './ui'
+import { BTN_NEUTRAL } from './ui'
+import { TimetableWeekSkeleton } from './TimetableSkeletons'
 import TimetableGrid from './TimetableGrid'
 import DateChangesNotice from './DateChangesNotice'
 
@@ -26,8 +27,10 @@ export default function StaffTimetableView({ staffId }: { staffId: string }) {
     load()
   }, [load])
 
+  // The same skeleton the page shows while this view's code loads, so the
+  // week grows from it with nothing in between (design language, "grow").
   if (loading) {
-    return <Loading />
+    return <TimetableWeekSkeleton />
   }
 
   if (views.length === 0) {
@@ -35,7 +38,7 @@ export default function StaffTimetableView({ staffId }: { staffId: string }) {
   }
 
   return (
-    <div className="space-y-8 sm:space-y-10">
+    <div className="space-y-8 sm:space-y-10 animate-fade-in">
       {views.map(({ config, slots, timetable, entries, overrides }) => (
         <section key={config.id} className="space-y-3">
           <div className="flex items-end justify-between gap-x-3 gap-y-2 flex-wrap">
@@ -81,7 +84,7 @@ export default function StaffTimetableView({ staffId }: { staffId: string }) {
 
 function EmptyState() {
   return (
-    <div className="fx-card fx-bleed px-6 py-12 text-center">
+    <div className="fx-card fx-bleed px-6 py-12 text-center animate-fade-in">
       <span className="icon-chip w-12 h-12 mx-auto mb-3" style={{ background: 'linear-gradient(135deg, #3D3B40, #8B6F47)' }}>
         <CalendarRange className="relative z-10 w-6 h-6 text-white" strokeWidth={1.75} />
       </span>

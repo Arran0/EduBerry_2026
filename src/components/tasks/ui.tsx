@@ -2,6 +2,7 @@
 
 import React from 'react'
 import { ChevronLeft, ChevronRight, Loader2, AlertTriangle, Circle, CircleDot, CheckCircle2, MinusCircle } from 'lucide-react'
+import { GrowIn } from '@/components/ui/Grow'
 import type { LucideIcon } from 'lucide-react'
 import ModalShell from '@/components/ui/ModalShell'
 import type { TaskStatus } from '@/lib/tasks'
@@ -235,7 +236,7 @@ export function ConfirmSheet({ title, icon, children, confirmLabel, busy, error,
       }
     >
       <div className="text-[13.5px] text-slate-600 leading-relaxed">{children}</div>
-      {error && <Notice className="mt-3">{error}</Notice>}
+      <GrowIn show={!!error}><Notice className="mt-3">{error}</Notice></GrowIn>
     </TaskSheet>
   )
 }

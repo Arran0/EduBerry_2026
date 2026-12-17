@@ -21,6 +21,7 @@ import SheetTab from '@/components/exam/SheetTab'
 import ResultsTab from '@/components/exam/ResultsTab'
 import MiniNav, { EXAM_MAX_W } from '@/components/exam/ExamNav'
 import { EXAM, Skeleton, StatStrip, ExamPhaseChip, ImmediateResultsChip } from '@/components/exam/examUi'
+import { SmoothHeight } from '@/components/ui/Grow'
 
 type Tab = 'graders' | 'grading' | 'sheet' | 'results'
 
@@ -97,12 +98,14 @@ function ExamDetailPageContent() {
               </button>
             </div>
 
+            {/* Grows from its skeleton to the real manager (design language, "grow"). */}
+            <SmoothHeight>
             {loading ? (
               <DetailSkeleton />
             ) : !exam ? (
-              <div className={`${EXAM.cardBleed} p-10 text-center text-[#71717A]`}>Exam not found.</div>
+              <div className={`${EXAM.cardBleed} p-10 text-center text-[#71717A] animate-fade-in`}>Exam not found.</div>
             ) : !isStaff ? (
-              <div className={`${EXAM.cardBleed} p-10 text-center text-[#71717A]`}>This page is for staff.</div>
+              <div className={`${EXAM.cardBleed} p-10 text-center text-[#71717A] animate-fade-in`}>This page is for staff.</div>
             ) : (
               <motion.div
                 initial={{ opacity: 0, y: 8 }}
@@ -168,6 +171,9 @@ function ExamDetailPageContent() {
                 />
 
                 <div className={`${EXAM.cardBleed} p-5`}>
+                  {/* Each tab loads behind its own skeleton; the card eases
+                      between them rather than jumping (design language, "grow"). */}
+                  <SmoothHeight>
                   <AnimatePresence mode="wait">
                     <motion.div
                       key={tab}
@@ -182,9 +188,11 @@ function ExamDetailPageContent() {
                       {tab === 'results' && <ResultsTab exam={exam} userId={user.id} userRole={profile.role} canManage={canManage} />}
                     </motion.div>
                   </AnimatePresence>
+                  </SmoothHeight>
                 </div>
               </motion.div>
             )}
+            </SmoothHeight>
           </div>
         </div>
       </div>

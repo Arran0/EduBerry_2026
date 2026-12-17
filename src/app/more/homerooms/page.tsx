@@ -30,6 +30,7 @@ import {
   updateHomeroomClassTeacher,
 } from '@/lib/homerooms'
 import { useInfiniteScroll } from '@/hooks/useInfiniteScroll'
+import { SmoothHeight, GrowIn } from '@/components/ui/Grow'
 import GroupedMemberList from '@/components/GroupedMemberList'
 import { profileDirectory } from '@/lib/profileColumns'
 
@@ -52,6 +53,59 @@ function autoName(grade: number | '', section: string): string {
   if (grade && section) return `Grade ${grade} Section ${section}`
   if (grade) return `Grade ${grade}`
   return ''
+}
+
+const LIST_CARD = 'bg-white border border-[#E4E4E7] shadow-[0_1px_2px_rgba(24,24,27,.04),0_14px_30px_-24px_rgba(24,24,27,.35)]'
+
+/** The homeroom list while it loads: the same card, column header and rows at
+ *  their real sizes, so the loaded list grows from it with no jump. */
+function HomeroomListSkeleton({ rows = 8 }: { rows?: number }) {
+  return (
+    <div className={`${LIST_CARD} overflow-hidden`} aria-busy="true">
+      <span className="sr-only">Loading homerooms…</span>
+      <div className="bg-[#27272A] px-3 py-1.5 hidden sm:flex items-center gap-3">
+        <span className="flex-1 text-[11.5px] font-semibold text-[#C9C9CF]">Name</span>
+        <span className="w-24 text-[11.5px] font-semibold text-[#C9C9CF] flex-shrink-0">Grade/Section</span>
+        <span className="w-20 text-[11.5px] font-semibold text-[#C9C9CF] flex-shrink-0">Students</span>
+        <span className="w-32 text-[11.5px] font-semibold text-[#C9C9CF] flex-shrink-0">Expiry</span>
+        <span className="w-24 text-[11.5px] font-semibold text-[#C9C9CF] text-right flex-shrink-0">Actions</span>
+      </div>
+      {Array.from({ length: rows }, (_, i) => (
+        <div key={i} className="flex items-stretch border-b border-[#E4E4E7] last:border-b-0">
+          <div className="w-1 flex-shrink-0 bg-[#D4D4D8]" />
+          <div className="flex items-center gap-3 flex-1 px-3 py-1.5 min-w-0">
+            <div className="flex-1 min-w-0 space-y-1 py-0.5">
+              <div className="skeleton h-3.5 rounded" style={{ width: `${40 + (i * 13) % 30}%` }} />
+              <div className="skeleton h-2.5 w-20 rounded" />
+            </div>
+            <div className="hidden sm:block w-24 flex-shrink-0"><div className="skeleton h-4 w-14 rounded" /></div>
+            <div className="hidden sm:block w-20 flex-shrink-0"><div className="skeleton h-3 w-6 rounded" /></div>
+            <div className="hidden sm:block w-32 flex-shrink-0"><div className="skeleton h-3 w-24 rounded" /></div>
+            <div className="skeleton h-[26px] w-[84px] rounded flex-shrink-0" />
+          </div>
+        </div>
+      ))}
+    </div>
+  )
+}
+
+/** Member rows while a homeroom's students load: as many as it has (to the
+ *  frame's ten), at the real row height. */
+function MemberRowsSkeleton({ rows }: { rows: number }) {
+  return (
+    <div className="rounded-lg border border-[#E4E4E7] bg-white divide-y divide-[#F4F4F5]" aria-busy="true">
+      <span className="sr-only">Loading students…</span>
+      {Array.from({ length: rows }, (_, i) => (
+        <div key={i} className="flex items-center gap-3 py-1.5 px-3">
+          <div className="skeleton w-[26px] h-[26px] rounded-full flex-shrink-0" />
+          <div className="flex-1 min-w-0 space-y-1">
+            <div className="skeleton h-3 rounded" style={{ width: `${35 + (i * 17) % 35}%` }} />
+            <div className="skeleton h-2.5 w-40 max-w-full rounded" />
+          </div>
+        </div>
+      ))}
+    </div>
+  )
 }
 
 export default function HomeroomsPage() {
@@ -538,7 +592,7 @@ export default function HomeroomsPage() {
                       placeholder="e.g. Grade 7 Section A"
                       className={ai} required
                     />
-                    {createError && <p className="text-xs text-rose-600 mt-1">{createError}</p>}
+                    <GrowIn show={!!createError}><p className="text-xs text-rose-600 mt-1">{createError}</p></GrowIn>
                   </div>
                   <div>
                     <label className="block text-[12.5px] font-medium text-[#52525B] mb-1.5">
@@ -571,14 +625,12 @@ export default function HomeroomsPage() {
             )}
           </AnimatePresence>
 
-          {/* List */}
+          {/* List — grows from its skeleton (design language, "grow") */}
+          <SmoothHeight>
           {loading ? (
-            <div className="bg-white border border-[#E4E4E7] shadow-[0_1px_2px_rgba(24,24,27,.04),0_14px_30px_-24px_rgba(24,24,27,.35)] py-16 text-center">
-              <Loader2 size={20} className="animate-spin mx-auto mb-2 text-[#A1A1AA]" />
-              <p className="text-sm text-[#71717A]">Loading homerooms…</p>
-            </div>
+            <HomeroomListSkeleton />
           ) : homerooms.length === 0 ? (
-            <div className="bg-white border border-[#E4E4E7] shadow-[0_1px_2px_rgba(24,24,27,.04),0_14px_30px_-24px_rgba(24,24,27,.35)] p-12 text-center">
+            <div className={`${LIST_CARD} p-12 text-center animate-fade-in`}>
               <Home size={36} className="text-[#D4D4D8] mx-auto mb-3" />
               <p className="text-sm font-semibold text-[#18181B] mb-1">No homerooms yet</p>
               <p className="text-sm text-[#71717A] mb-5">Create your first homeroom to start tracking attendance.</p>
@@ -587,11 +639,11 @@ export default function HomeroomsPage() {
               </button>
             </div>
           ) : filteredHomerooms.length === 0 ? (
-            <div className="bg-white border border-[#E4E4E7] shadow-[0_1px_2px_rgba(24,24,27,.04),0_14px_30px_-24px_rgba(24,24,27,.35)] p-10 text-center">
+            <div className={`${LIST_CARD} p-10 text-center`}>
               <p className="text-sm text-[#71717A]">No homerooms match &ldquo;{search}&rdquo;</p>
             </div>
           ) : (
-            <div className="bg-white border border-[#E4E4E7] shadow-[0_1px_2px_rgba(24,24,27,.04),0_14px_30px_-24px_rgba(24,24,27,.35)] overflow-hidden">
+            <div className={`${LIST_CARD} overflow-hidden animate-fade-in`}>
               {/* Column headers */}
               <div className="bg-[#27272A] px-3 py-1.5 hidden sm:flex items-center gap-3">
                 <span className="flex-1 text-[11.5px] font-semibold text-[#C9C9CF]">Name</span>
@@ -770,12 +822,21 @@ export default function HomeroomsPage() {
                                 )}
                               </div>
 
+                              {/* A board-row skeleton, then the board or the
+                                  offer to add one grows from it (design
+                                  language, "grow"). */}
+                              <SmoothHeight>
                               {loadingSmartboard ? (
-                                <div className="flex items-center gap-2 text-xs text-[#71717A] py-2">
-                                  <Loader2 size={13} className="animate-spin" /> Loading…
+                                <div className="flex items-center gap-3 py-2 px-3 bg-white border border-[#E4E4E7] rounded-lg" aria-busy="true">
+                                  <span className="sr-only">Loading…</span>
+                                  <div className="skeleton w-8 h-8 rounded-lg flex-shrink-0" />
+                                  <div className="flex-1 min-w-0 space-y-1.5">
+                                    <div className="skeleton h-3.5 w-32 rounded" />
+                                    <div className="skeleton h-3 w-44 max-w-full rounded" />
+                                  </div>
                                 </div>
                               ) : smartboard ? (
-                                <div className="flex items-center gap-3 py-2 px-3 bg-white border border-indigo-100 rounded-lg">
+                                <div className="flex items-center gap-3 py-2 px-3 bg-white border border-indigo-100 rounded-lg animate-fade-in">
                                   <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-indigo-500 to-violet-600 flex items-center justify-center flex-shrink-0">
                                     <MonitorPlay size={15} className="text-white" />
                                   </div>
@@ -810,7 +871,7 @@ export default function HomeroomsPage() {
                                       className="w-full rounded-lg border border-[#D4D4D8] bg-white pl-8 pr-3 py-2 text-sm focus:outline-none focus:border-[#27272A] focus:ring-1 focus:ring-[#B8983C]/40 transition-colors"
                                     />
                                   </div>
-                                  {sbError && <p className="text-xs text-rose-600">{sbError}</p>}
+                                  <GrowIn show={!!sbError}><p className="text-xs text-rose-600">{sbError}</p></GrowIn>
                                   <div className="flex gap-2 pt-0.5">
                                     <button
                                       onClick={handleCreateSmartboard} disabled={sbCreating}
@@ -835,7 +896,7 @@ export default function HomeroomsPage() {
                                       className="w-full rounded-lg border border-[#D4D4D8] bg-white pl-8 pr-3 py-2 text-sm focus:outline-none focus:border-[#27272A] focus:ring-1 focus:ring-[#B8983C]/40 transition-colors"
                                     />
                                   </div>
-                                  {sbError && <p className="text-xs text-rose-600">{sbError}</p>}
+                                  <GrowIn show={!!sbError}><p className="text-xs text-rose-600">{sbError}</p></GrowIn>
                                   <div className="flex gap-2 pt-0.5">
                                     <button
                                       onClick={handleLinkSmartboard} disabled={sbLinking || !sbLinkEmail.trim()}
@@ -849,7 +910,7 @@ export default function HomeroomsPage() {
                                   </div>
                                 </div>
                               ) : (
-                                <div className="flex flex-wrap gap-2">
+                                <div className="flex flex-wrap gap-2 animate-fade-in">
                                   <button
                                     onClick={() => {
                                       setShowSbForm(true); setSbError('')
@@ -867,6 +928,7 @@ export default function HomeroomsPage() {
                                   </button>
                                 </div>
                               )}
+                              </SmoothHeight>
                             </div>
 
                             {/* Students — the long list, so it gets a fixed
@@ -931,22 +993,23 @@ export default function HomeroomsPage() {
                                       <X size={14} />
                                     </button>
                                   </div>
-                                  {memberError && <p className="text-xs text-rose-600 mt-1">{memberError}</p>}
+                                  <GrowIn show={!!memberError}><p className="text-xs text-rose-600 mt-1">{memberError}</p></GrowIn>
                                 </div>
                               )}
 
+                              {/* Rows for the count already on the list, then
+                                  the roll grows from them (design language,
+                                  "grow"). */}
+                              <SmoothHeight>
                               {loadingExpanded ? (
-                                <div className="text-center py-4">
-                                  <Loader2 size={16} className="animate-spin mx-auto mb-1 text-[#A1A1AA]" />
-                                  <p className="text-xs text-[#71717A]">Loading students…</p>
-                                </div>
+                                <MemberRowsSkeleton rows={Math.max(1, Math.min(10, studentCounts[hr.id] ?? 3))} />
                               ) : expandedData?.members.length === 0 ? (
-                                <div className="text-center py-5 border border-dashed border-[#D4D4D8] rounded-lg bg-white">
+                                <div className="text-center py-5 border border-dashed border-[#D4D4D8] rounded-lg bg-white animate-fade-in">
                                   <Users size={24} className="mx-auto mb-1.5 text-[#D4D4D8]" />
                                   <p className="text-sm text-[#71717A]">No students in this homeroom yet</p>
                                 </div>
                               ) : (
-                                <div className="max-h-[420px] overflow-y-auto rounded-lg border border-[#E4E4E7] bg-white divide-y divide-[#F4F4F5]">
+                                <div className="max-h-[420px] overflow-y-auto rounded-lg border border-[#E4E4E7] bg-white divide-y divide-[#F4F4F5] animate-fade-in">
                                   <GroupedMemberList
                                     members={expandedData?.members ?? []}
                                     describe={describeHomeroomMember}
@@ -979,6 +1042,7 @@ export default function HomeroomsPage() {
                                   />
                                 </div>
                               )}
+                              </SmoothHeight>
                             </div>
                           </div>
                         </motion.div>
@@ -994,6 +1058,7 @@ export default function HomeroomsPage() {
               />
             </div>
           )}
+          </SmoothHeight>
         </div>
       </div>
       {/* Edit modal */}

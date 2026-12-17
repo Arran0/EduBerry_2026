@@ -4,6 +4,7 @@ import React, { useMemo } from 'react'
 import { CalendarClock, Loader2 } from 'lucide-react'
 import type { SuggestedPeriod } from '@/lib/taskTimetable'
 import { Btn, Notice, TaskSheet } from './ui'
+import { GrowIn } from '@/components/ui/Grow'
 
 const DAY = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
 
@@ -74,7 +75,7 @@ export default function TimetableSuggestSheet({ periods, whose, fromToday, busy,
           )
         })}
       </div>
-      {error && <Notice className="mt-3">{error}</Notice>}
+      <GrowIn show={!!error}><Notice className="mt-3">{error}</Notice></GrowIn>
     </TaskSheet>
   )
 }

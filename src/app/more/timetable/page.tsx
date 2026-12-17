@@ -1,21 +1,26 @@
 'use client'
 
-import React, { Suspense, useState } from 'react'
-import dynamic from 'next/dynamic'
+import React, { Suspense, lazy, useState } from 'react'
 import { CalendarRange } from 'lucide-react'
 import ProtectedLayout from '@/components/ProtectedLayout'
 import PageBanner from '@/components/PageBanner'
 import { useAuth } from '@/contexts/AuthContext'
 import { isStaffRole } from '@/lib/supabase'
 import { TIMETABLE_BANNER_DEFAULT } from '@/lib/pageConfig'
+import { SmoothHeight } from '@/components/ui/Grow'
+// Skeletons only (they import nothing but React), so the page shell does not
+// pull the timetable kit in before the view it is waiting for.
+import { TimetableWeekSkeleton, TimetableWorkspaceSkeleton } from '@/components/timetable/TimetableSkeletons'
 
-// Kept local rather than imported from the timetable kit, so the page shell
-// does not pull the kit in before the view it is waiting for.
-const Loading = () => <div className="flex justify-center py-16"><div className="spinner" /></div>
+// Lazy, so the page owns the placeholder: a skeleton of the real view that the
+// loaded one grows from (design language, "grow").
+const AdminTimetableBuilder = lazy(() => import('@/components/timetable/AdminTimetableBuilder'))
+const StaffTimetableView    = lazy(() => import('@/components/timetable/StaffTimetableView'))
+const StudentTimetableView  = lazy(() => import('@/components/timetable/StudentTimetableView'))
 
-const AdminTimetableBuilder = dynamic(() => import('@/components/timetable/AdminTimetableBuilder'), { loading: () => <Loading /> })
-const StaffTimetableView    = dynamic(() => import('@/components/timetable/StaffTimetableView'), { loading: () => <Loading /> })
-const StudentTimetableView  = dynamic(() => import('@/components/timetable/StudentTimetableView'), { loading: () => <Loading /> })
+// The -mx/px pair widens the grow's clip to the phone edge the sheets bleed to
+// (fx-bleed), so nothing is cut off while it moves.
+const GROW_BLEED = '-mx-4 px-4 sm:mx-0 sm:px-0'
 
 // Every view gets the wide canvas: the admin's master grid needs it, and a
 // student or staff week reads better with its day columns given the room.
@@ -56,13 +61,19 @@ export default function TimetablePage() {
             {!user ? null : isAdmin ? (
               // The view lives in the URL, which needs a Suspense boundary to
               // stay out of the static-render bailout.
-              <Suspense fallback={<Loading />}>
-                <AdminTimetableBuilder />
-              </Suspense>
+              <SmoothHeight className={GROW_BLEED}>
+                <Suspense fallback={<div className="pt-5 sm:pt-6"><TimetableWorkspaceSkeleton /></div>}>
+                  <AdminTimetableBuilder />
+                </Suspense>
+              </SmoothHeight>
             ) : (
-              <div className="pt-5 sm:pt-6">
-                {isStaff ? <StaffTimetableView staffId={user.id} /> : <StudentTimetableView studentId={user.id} />}
-              </div>
+              <SmoothHeight className={GROW_BLEED}>
+                <div className="pt-5 sm:pt-6">
+                  <Suspense fallback={<TimetableWeekSkeleton />}>
+                    {isStaff ? <StaffTimetableView staffId={user.id} /> : <StudentTimetableView studentId={user.id} />}
+                  </Suspense>
+                </div>
+              </SmoothHeight>
             )}
           </div>
         </div>

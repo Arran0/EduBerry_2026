@@ -19,6 +19,7 @@ import {
 } from '@/lib/teams'
 import { getDisplayRole } from '@/lib/supabase'
 import { useInfiniteScroll } from '@/hooks/useInfiniteScroll'
+import { SmoothHeight, GrowIn } from '@/components/ui/Grow'
 
 const containerVariants = {
   hidden: { opacity: 0 },
@@ -27,6 +28,41 @@ const containerVariants = {
 const itemVariants = { hidden: { opacity: 0 }, show: { opacity: 1 } }
 
 const ai = 'border border-[#D4D4D8] bg-white px-3 py-2 text-sm focus:outline-none focus:border-[#27272A] transition-colors w-full'
+
+const LIST_CARD = 'bg-white border border-[#E4E4E7] shadow-[0_1px_2px_rgba(24,24,27,.04),0_14px_30px_-24px_rgba(24,24,27,.35)]'
+
+/** The team list while it loads: the same card, column header and rows at
+ *  their real sizes, so the loaded list grows from it with no jump. */
+function TeamListSkeleton({ rows }: { rows: number }) {
+  return (
+    <div className={`${LIST_CARD} overflow-hidden`} aria-busy="true">
+      <span className="sr-only">Loading teams…</span>
+      <div className="bg-[#27272A] px-3 py-1.5 hidden sm:flex items-center gap-3">
+        <span className="w-8 flex-shrink-0" />
+        <span className="flex-1 text-[11.5px] font-semibold text-[#C9C9CF]">Name</span>
+        <span className="w-32 text-[11.5px] font-semibold text-[#C9C9CF] flex-shrink-0">Coordinator</span>
+        <span className="w-20 text-[11.5px] font-semibold text-[#C9C9CF] flex-shrink-0">Members</span>
+        <span className="w-24 text-[11.5px] font-semibold text-[#C9C9CF] flex-shrink-0">Dates</span>
+        <span className="w-28 text-[11.5px] font-semibold text-[#C9C9CF] text-right flex-shrink-0">Actions</span>
+      </div>
+      {Array.from({ length: rows }, (_, i) => (
+        <div key={i} className="flex items-stretch border-b border-[#E4E4E7] last:border-b-0">
+          <div className="w-1 flex-shrink-0 bg-[#D4D4D8]" />
+          <div className="flex items-center gap-3 flex-1 px-3 py-1.5 min-w-0">
+            <div className="skeleton w-7 h-7 rounded-lg flex-shrink-0" />
+            <div className="flex-1 min-w-0">
+              <div className="skeleton h-3.5 rounded" style={{ width: `${40 + (i * 13) % 30}%` }} />
+            </div>
+            <div className="hidden sm:block w-32 flex-shrink-0"><div className="skeleton h-3 w-24 rounded" /></div>
+            <div className="hidden sm:block w-20 flex-shrink-0"><div className="skeleton h-3 w-16 rounded" /></div>
+            <div className="hidden sm:block w-24 flex-shrink-0"><div className="skeleton h-3 w-16 rounded" /></div>
+            <div className="skeleton h-[26px] w-[84px] rounded flex-shrink-0" />
+          </div>
+        </div>
+      ))}
+    </div>
+  )
+}
 
 const ROLE_BADGE: Record<string, string> = {
   admin:       'bg-rose-50 text-rose-700 border-rose-200',
@@ -278,14 +314,13 @@ export default function TeacherTeamsPage() {
             )}
           </AnimatePresence>
 
-          {/* List */}
+          {/* List — grows from a skeleton with as many rows as the last load
+              had (design language, "grow") */}
+          <SmoothHeight>
           {loading ? (
-            <div className="bg-white border border-[#E4E4E7] shadow-[0_1px_2px_rgba(24,24,27,.04),0_14px_30px_-24px_rgba(24,24,27,.35)] py-16 text-center">
-              <Loader2 size={20} className="animate-spin mx-auto mb-2 text-[#A1A1AA]" />
-              <p className="text-sm text-[#71717A]">Loading teams…</p>
-            </div>
+            <TeamListSkeleton rows={Math.min(12, activeTeams.length || 8)} />
           ) : teams.length === 0 ? (
-            <div className="bg-white border border-[#E4E4E7] shadow-[0_1px_2px_rgba(24,24,27,.04),0_14px_30px_-24px_rgba(24,24,27,.35)] p-12 text-center">
+            <div className={`${LIST_CARD} p-12 text-center animate-fade-in`}>
               <Users size={36} className="text-[#D4D4D8] mx-auto mb-3" />
               <p className="text-sm font-semibold text-[#18181B] mb-1">No Teams Yet</p>
               <p className="text-sm text-[#71717A] mb-5">Create your first teacher team to get started.</p>
@@ -300,7 +335,7 @@ export default function TeacherTeamsPage() {
               <p className="text-sm text-[#71717A]">No teams match &ldquo;{teamSearch}&rdquo;</p>
             </div>
           ) : (
-            <>
+            <div className="flow-root animate-fade-in">
               {(filteredTeams.length > 0 || (activeTeams.length === 0 && expiredTeams.length > 0)) && filteredTeams.length > 0 && (
                 <div className="bg-white border border-[#E4E4E7] shadow-[0_1px_2px_rgba(24,24,27,.04),0_14px_30px_-24px_rgba(24,24,27,.35)] overflow-hidden mb-3">
                   {/* Column headers */}
@@ -423,8 +458,9 @@ export default function TeacherTeamsPage() {
                   </AnimatePresence>
                 </div>
               )}
-            </>
+            </div>
           )}
+          </SmoothHeight>
         </div>
       </div>
 
@@ -619,7 +655,7 @@ function TeamRow({
                   </button>
                 </div>
               )}
-              {memberError && <p className="text-xs text-rose-600">{memberError}</p>}
+              <GrowIn show={!!memberError}><p className="text-xs text-rose-600">{memberError}</p></GrowIn>
 
               {/* Members toggle */}
               <button

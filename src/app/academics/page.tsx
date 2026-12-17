@@ -1,9 +1,8 @@
 'use client'
 
 import React, {
-  Suspense, lazy, useCallback, useEffect, useLayoutEffect, useRef, useState,
+  Suspense, lazy, useCallback, useEffect, useRef, useState,
 } from 'react'
-import dynamic from 'next/dynamic'
 import { useRouter } from 'next/navigation'
 import {
   BookOpen, Check, GraduationCap, Pencil, Image as ImageIcon, X, CalendarDays, Search, Flame, Trophy,
@@ -20,6 +19,7 @@ import { useAutoLoadMore } from '@/hooks/useAutoLoadMore'
 import ScrollRailFrame from '@/components/ui/ScrollRailFrame'
 import BannerSlide from '@/components/BannerSlide'
 import ShowOnHomeToggle from '@/components/ui/ShowOnHomeToggle'
+import { SmoothHeight } from '@/components/ui/Grow'
 import { readCachedClassrooms, writeCachedClassrooms } from '@/lib/classroomsCache'
 import { useGridColumns } from '@/hooks/useGridColumns'
 import { useStaggeredRows } from '@/hooks/useStaggeredRows'
@@ -35,8 +35,13 @@ import {
 // Suspense fallback — the same skeleton, so nothing moves.
 const SchoolWorkManager  = lazy(() => import('@/components/classrooms/SchoolWorkManager'))
 const HomeroomWorkCalendar = lazy(() => import('@/components/academics/HomeroomWorkCalendar'))
-const ReportCardsSection = dynamic(() => import('@/components/academics/ReportCardsSection'))
-const StudentGameSection = dynamic(() => import('@/components/academics/StudentGameSection'))
+// Lazy for the same reason: the page owns their placeholders — skeletons at
+// the sections' real size, that the loaded sections grow from (design
+// language, "grow").
+const ReportCardsSection = lazy(() => import('@/components/academics/ReportCardsSection'))
+const StudentGameSection = lazy(() => import('@/components/academics/StudentGameSection'))
+import ReportCardsSectionSkeleton from '@/components/academics/ReportCardsSkeleton'
+import EduPointsSkeleton from '@/components/academics/EduPointsSkeleton'
 import { fetchStreak } from '@/lib/gamification'
 import { getShowClassroomsOnHome, setShowClassroomsOnHome } from '@/lib/homeClassroomsVisibility'
 import {
@@ -84,7 +89,7 @@ function EmptyState({
   action?: React.ReactNode
 }) {
   return (
-    <div className="rounded-[1.5rem] px-6 py-9 text-center bg-white/85 border border-white/70 shadow-[0_10px_30px_-12px_rgba(15,23,42,0.18)]">
+    <div className="animate-fade-in rounded-[1.5rem] px-6 py-9 text-center bg-white/85 border border-white/70 shadow-[0_10px_30px_-12px_rgba(15,23,42,0.18)]">
       <div className="w-12 h-12 rounded-2xl bg-slate-50 border border-slate-200/70 flex items-center justify-center mx-auto mb-3">
         <Icon size={22} className="text-slate-400" />
       </div>
@@ -129,36 +134,6 @@ function StreakHeaderItem({ userId, dark }: { userId: string; dark: boolean }) {
       <p className={`text-[10px] font-bold mt-0.5 ${dark ? 'text-white/90' : 'text-slate-500'}`}>
         day{days === 1 ? '' : 's'}
       </p>
-    </div>
-  )
-}
-
-/**
- * Animates its own height to whatever its content needs, so the calendar slot
- * eases between the skeleton and the loaded calendar instead of snapping. The
- * padding/negative-margin pair widens the clip box to where the calendar's
- * full-bleed phone edge lands, so nothing is cut off.
- */
-function SmoothHeight({ children }: { children: React.ReactNode }) {
-  const inner = useRef<HTMLDivElement>(null)
-  const [height, setHeight] = useState<number | undefined>(undefined)
-
-  useLayoutEffect(() => {
-    const el = inner.current
-    if (!el) return
-    const measure = () => setHeight(el.getBoundingClientRect().height)
-    measure()
-    const ro = new ResizeObserver(measure)
-    ro.observe(el)
-    return () => ro.disconnect()
-  }, [])
-
-  return (
-    <div
-      style={{ height, overflow: 'hidden', transition: 'height 320ms cubic-bezier(0.22, 1, 0.36, 1)' }}
-      className="-mx-4 px-4 sm:-mx-1 sm:px-1"
-    >
-      <div ref={inner}>{children}</div>
     </div>
   )
 }
@@ -490,8 +465,11 @@ export default function AcademicsPage() {
                 title={isStudent ? 'Work calendar' : 'Homeroom homework'}
               />
               {/* No card wrapper — the calendar brings its own chrome and runs
-                  edge to edge on phones. */}
-              <SmoothHeight>
+                  edge to edge on phones. The slot eases between the skeleton
+                  and the loaded calendar; the padding/negative-margin pair
+                  widens its clip box to where the calendar's full-bleed phone
+                  edge lands, so nothing is cut off while it moves. */}
+              <SmoothHeight className="-mx-4 px-4 sm:-mx-1 sm:px-1">
                 {loading ? (
                   calendarSkeleton
                 ) : (
@@ -673,18 +651,36 @@ export default function AcademicsPage() {
                   title="My EduPoints"
                 />
                 <div className="glass-card ac-deck rounded-[1.5rem] px-3 py-4 sm:px-5 flex-1 flex flex-col justify-center">
-                  <StudentGameSection userId={user.id} />
+                  <SmoothHeight>
+                    <Suspense fallback={<EduPointsSkeleton />}>
+                      <StudentGameSection userId={user.id} />
+                    </Suspense>
+                  </SmoothHeight>
                 </div>
               </section>
             )}
           </div>
 
-          {/* Report cards — the foot of the page, for every role. */}
-          <ReportCardsSection
-            user={{ id: user.id }}
-            profile={profile}
-            isStudent={isStudent}
-          />
+          {/* Report cards — the foot of the page, for every role. Its
+              skeleton bleeds to the phone's edges as the panel does, so the
+              clip box is widened to match while it grows. */}
+          <SmoothHeight className="-mx-4 px-4 sm:mx-0 sm:px-0">
+            <Suspense
+              fallback={
+                <ReportCardsSectionSkeleton
+                  isStudent={isStudent}
+                  viewerId={user.id}
+                  narrowSearch={!isAdmin && profile.role !== 'principal'}
+                />
+              }
+            >
+              <ReportCardsSection
+                user={{ id: user.id }}
+                profile={profile}
+                isStudent={isStudent}
+              />
+            </Suspense>
+          </SmoothHeight>
         </div>
       </div>
     </ProtectedLayout>

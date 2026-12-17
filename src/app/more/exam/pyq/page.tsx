@@ -9,6 +9,7 @@ import { ChevronLeft, Library, Trash2, Plus, Loader2, FileText, Search } from 'l
 import { ExamTemplate, fetchPyqLibrary, deletePyq, createExamFromTemplate } from '@/lib/exam'
 import { EXAM_MAX_W } from '@/components/exam/ExamNav'
 import { EXAM, FadeIn, ExamListSkeleton } from '@/components/exam/examUi'
+import { SmoothHeight } from '@/components/ui/Grow'
 
 export default function PyqLibraryPage() {
   const { user, profile } = useAuth()
@@ -83,6 +84,8 @@ export default function PyqLibraryPage() {
                   />
                 </div>
 
+                {/* Grows from its skeleton to the results (design language, "grow"). */}
+                <SmoothHeight>
                 {loading ? (
                   <ExamListSkeleton rows={4} />
                 ) : !q ? (
@@ -125,6 +128,7 @@ export default function PyqLibraryPage() {
                     ))}
                   </div>
                 )}
+                </SmoothHeight>
               </>
             )}
           </div>

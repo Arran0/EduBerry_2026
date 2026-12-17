@@ -273,10 +273,12 @@ function SubjectConstraintsPanel({
   )
 
   if (loading) return <Loading className="py-8" />
-  if (slots.length === 0) return <p className="text-[13px] text-slate-500 py-4">Add the periods of the day in Configuration first.</p>
+  if (slots.length === 0) return <p className="text-[13px] text-slate-500 py-4 animate-fade-in">Add the periods of the day in Configuration first.</p>
 
+  // The editor is a fixed-height sheet, so the loaded pane fades in over the
+  // spinner rather than growing (design language, "grow").
   return (
-    <div>
+    <div className="animate-fade-in">
       <Section
         title="Time off"
         hint="Tap a free period this subject must never be taught in. Tap a lesson to open it."
@@ -367,9 +369,9 @@ function RoomsPanel() {
       {loading ? (
         <Loading className="py-6" />
       ) : rooms.length === 0 ? (
-        <p className="text-[12.5px] text-slate-400 py-2">No rooms yet.</p>
+        <p className="text-[12.5px] text-slate-400 py-2 animate-fade-in">No rooms yet.</p>
       ) : (
-        <div className="fx-card">
+        <div className="fx-card animate-fade-in">
           {rooms.map((r) => (
             <div key={r.id} className="flex flex-wrap items-center gap-x-2.5 gap-y-1 pl-3.5 pr-1.5 py-1.5 border-b border-[#EEEAE1] last:border-b-0">
               <span className="text-[13.5px] font-medium text-slate-900 flex-1 min-w-[8rem] break-words">{r.name}</span>

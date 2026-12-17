@@ -10,6 +10,7 @@ import {
 import { taskPeriods, periodRangeLongLabel, DEFAULT_PERIOD_COUNT } from '@/lib/taskSlots'
 import { UserProfile } from '@/lib/supabase'
 import { Btn, IconBtn, FormCard, FormRow, Toggle, Notice, Seg, TaskSheet, Field } from './ui'
+import { GrowIn } from '@/components/ui/Grow'
 import ClassPicker from './ClassPicker'
 
 function toISODateLocal(d: Date): string {
@@ -205,7 +206,7 @@ export default function NewTaskForm({
             autoFocus
             maxLength={200}
           />
-          {error?.field === 'title' && <Notice className="mt-1.5">{error.text}</Notice>}
+          <GrowIn show={error?.field === 'title'}><Notice className="mt-1.5">{error?.text}</Notice></GrowIn>
         </div>
 
         <FormCard>
@@ -267,7 +268,7 @@ export default function NewTaskForm({
             )}
           </div>
         </FormCard>
-        {error?.field === 'time' && <Notice>{error.text}</Notice>}
+        <GrowIn show={error?.field === 'time'}><Notice>{error?.text}</Notice></GrowIn>
 
         <button
           type="button"
@@ -375,7 +376,7 @@ export default function NewTaskForm({
           </>
         )}
 
-        {error?.field === 'save' && <Notice>{error.text}</Notice>}
+        <GrowIn show={error?.field === 'save'}><Notice>{error?.text}</Notice></GrowIn>
       </form>
     </TaskSheet>
   )

@@ -56,7 +56,7 @@ export default function AudienceEditor({ examId, readOnly = false, onChanged }: 
 
   if (readOnly) {
     return (
-      <div className="space-y-5">
+      <div className="space-y-5 animate-fade-in">
         <div>
           <h3 className="mb-2 flex items-center gap-2 text-[10px] font-bold uppercase tracking-[0.14em] text-[#8A8578]"><Users size={13} /> Classes</h3>
           <div className="flex flex-wrap gap-2">
@@ -84,7 +84,7 @@ export default function AudienceEditor({ examId, readOnly = false, onChanged }: 
   }
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-4 animate-fade-in">
       <AudiencePicker value={value} onChange={setValue} />
       <div className="flex justify-end">
         <button onClick={handleSave} disabled={saving} className={EXAM.goldBtn}>

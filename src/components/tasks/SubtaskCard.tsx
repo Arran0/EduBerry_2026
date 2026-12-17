@@ -19,6 +19,7 @@ import { safeHref, safeSrc } from '@/lib/safeUrl'
 import { usePrivateFileUrls } from '@/hooks/usePrivateFileUrl'
 import { formatSlotTime } from '@/lib/taskSlots'
 import { Btn, IconBtn, FormCard, FormRow, Toggle, Notice, TaskSheet, Fact, SubHead, shortDate } from './ui'
+import { GrowIn } from '@/components/ui/Grow'
 
 type AnySubtask = Subtask | SubtaskWithProject
 
@@ -273,7 +274,7 @@ export default function SubtaskCard({
                 </div>
               </FormCard>
             )}
-            {saveError && <Notice>{saveError}</Notice>}
+            <GrowIn show={!!saveError}><Notice>{saveError}</Notice></GrowIn>
           </>
         ) : (
           <>
@@ -401,7 +402,7 @@ export default function SubtaskCard({
             </div>
           )}
 
-          {commentError && <Notice className="mb-2">{commentError}</Notice>}
+          <GrowIn show={!!commentError}><Notice className="mb-2">{commentError}</Notice></GrowIn>
 
           <div className="tk-well p-2 space-y-2">
             <textarea

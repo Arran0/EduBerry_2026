@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { motion, useMotionValue, useTransform, animate, MotionValue } from 'framer-motion'
 import { ArrowUp, ChevronLeft, ChevronRight, Crown, Medal, Sparkles, Star, Trophy } from 'lucide-react'
+import EduPointsSkeleton from '@/components/academics/EduPointsSkeleton'
 import {
   fetchStudentEduDashboard, rankTrendOf, EduDashboardRow, EduStanding,
 } from '@/lib/gamification'
@@ -591,19 +592,9 @@ export default function StudentGameSection({ userId }: StudentGameSectionProps) 
       })
   }, [rows])
 
-  if (loading) {
-    return (
-      <div className="relative h-[132px] flex items-center justify-center gap-2">
-        {[0.75, 1, 0.75].map((s, i) => (
-          <div
-            key={i}
-            className="rounded-2xl bg-white/55 border border-white/60 animate-pulse"
-            style={{ width: 132 * s, height: 132 * s, opacity: i === 1 ? 1 : 0.55 }}
-          />
-        ))}
-      </div>
-    )
-  }
+  if (loading) return <EduPointsSkeleton />
 
-  return <EduPointsCarousel briefs={briefs} />
+  // The Academics page eases the deck's height from the skeleton; the cards
+  // fade in as it does (design language, "grow").
+  return <div className="animate-fade-in"><EduPointsCarousel briefs={briefs} /></div>
 }

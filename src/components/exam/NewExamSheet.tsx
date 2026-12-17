@@ -10,6 +10,7 @@ import {
   ExamSettingsForm, emptySettings, SettingsState, settingsToInput,
 } from '@/components/exam/ExamSettingsForm'
 import AudiencePicker, { AudienceValue } from '@/components/exam/AudiencePicker'
+import { GrowIn } from '@/components/ui/Grow'
 
 /**
  * Animated bottom-sheet (desktop: centered modal) for creating an exam.
@@ -111,12 +112,12 @@ export default function NewExamSheet({
                 <AudiencePicker value={audience} onChange={setAudience} />
               </div>
 
-              {error && (
+              <GrowIn show={!!error}>
                 <div className="flex items-center gap-2 p-3 bg-rose-50 border border-rose-200 text-rose-700 text-sm">
                   <AlertCircle size={16} className="flex-shrink-0" />
                   <span>{error}</span>
                 </div>
-              )}
+              </GrowIn>
             </div>
 
             {/* Footer */}

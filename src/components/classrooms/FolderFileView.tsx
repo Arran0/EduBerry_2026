@@ -24,6 +24,7 @@ import {
 import { UserRole, UserProfile } from '@/lib/supabase'
 import Avatar from '@/components/Avatar'
 import ModalShell from '@/components/ui/ModalShell'
+import { SmoothHeight } from '@/components/ui/Grow'
 import { FieldLabel, ToggleCard, PointsPicker, INPUT_CLASS } from '@/components/classrooms/WorkFormKit'
 import { safeHref } from '@/lib/safeUrl'
 import { askConfirm, tellUser, SHEET_BTN_GHOST, SHEET_BTN_PRIMARY } from '@/components/ui/sheet'
@@ -552,7 +553,7 @@ export default function FolderFileView({
   if (loading) return <FolderListSkeleton canManage={canManage} />
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-4 animate-fade-in">
       {/* Header row */}
       <div className="flex items-center justify-between gap-3 ">
         <div className="flex items-center gap-2">
@@ -808,14 +809,16 @@ export default function FolderFileView({
                           </button>
                         )}
 
-                        {/* File List */}
+                        {/* File List — grows from its skeleton rows, and fades
+                            in once they are in (design language, "grow"). */}
+                        <SmoothHeight>
                         {!filesLoaded ? (
                           <ClassworkRowsSkeleton isStudent={isStudent} />
                         ) : files.length === 0 && (
-                          <p className="text-xs text-slate-600 text-center py-4 italic">No classwork in this folder yet</p>
+                          <p className="text-xs text-slate-600 text-center py-4 italic animate-fade-in">No classwork in this folder yet</p>
                         )}
 
-                        <div className="space-y-2">
+                        <div className={`space-y-2 ${filesLoaded ? 'animate-fade-in' : ''}`}>
                         {files.map((file) => {
                           const status     = studentProgress[file.id] || 'not_done'
                           const submission = studentSubmissions[file.id]
@@ -990,6 +993,7 @@ export default function FolderFileView({
                           )
                         })}
                         </div>
+                        </SmoothHeight>
                       </div>
                     </motion.div>
                   )}
@@ -1081,15 +1085,17 @@ export default function FolderFileView({
               )}
 
               {/* Until both the roster and this file's progress are in, every
-                  row would read "Not done" — so they shimmer instead. */}
+                  row would read "Not done" — so they shimmer instead, and the
+                  real rows grow from them (design language, "grow"). */}
+              <SmoothHeight>
               {trackingLoading || !studentsLoaded ? (
                 <StudentStatusRowsSkeleton
                   rows={skeletonRowCount(students.length || classroom.members.filter(m => m.role === 'student').length)}
                 />
               ) : students.length === 0 ? (
-                <p className="text-sm text-slate-600 text-center py-6">No students in this classroom</p>
+                <p className="text-sm text-slate-600 text-center py-6 animate-fade-in">No students in this classroom</p>
               ) : (
-                <div className="grid sm:grid-cols-2 sm:gap-x-3">
+                <div className="grid sm:grid-cols-2 sm:gap-x-3 animate-fade-in">
                   {students.map(member => {
                     const prog   = trackingData.progress.find(p => p.student_id === member.user_id)
                     const sub    = trackingData.submissions.find(s => s.student_id === member.user_id)
@@ -1132,6 +1138,7 @@ export default function FolderFileView({
                   })}
                 </div>
               )}
+              </SmoothHeight>
           </ModalShell>
         )}
       </AnimatePresence>

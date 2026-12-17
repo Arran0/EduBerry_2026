@@ -13,7 +13,8 @@ import { fetchAllHomerooms } from '@/lib/homerooms'
 import ModalShell from '@/components/ui/ModalShell'
 import { SALARY_ICON } from '@/components/salary/ui'
 import TimetableGrid from './TimetableGrid'
-import { Loading } from './ui'
+import { TimetableGridSkeleton } from './TimetableSkeletons'
+import { SmoothHeight } from '@/components/ui/Grow'
 
 export type PersonKind = 'teacher' | 'student' | 'homeroom'
 
@@ -80,33 +81,41 @@ export default function PersonTimetableModal({ kind, id, name, onClose }: Props)
       icon={<Icon size={17} />}
       iconClassName={SALARY_ICON}
     >
-      {loading ? (
-        <Loading />
-      ) : views.length === 0 ? (
-        <div className="text-center py-12">
-          <CalendarRange className="mx-auto text-slate-300" size={26} strokeWidth={1.5} />
-          <p className="mt-3 text-[14px] font-semibold text-slate-800">No published timetable yet</p>
-          <p className="text-[12.5px] text-slate-500 mt-1">It shows here once a timetable with {name} in it is published.</p>
-        </div>
-      ) : (
-        <div className="space-y-6">
-          {views.map(({ config, slots, timetable, entries }) => (
-            <div key={config.id} className="space-y-2">
-              <p className="text-[12.5px] text-slate-500 break-words">
-                <span className="font-semibold text-slate-900">{config.name}</span>
-                {' · '}
-                {[config.academic_year, `${entries.length} periods a week`, timetable.name].filter(Boolean).join(' · ')}
-              </p>
-              <TimetableGrid
-                days={config.working_days}
-                slots={slots}
-                entries={entries}
-                secondary={secondary}
-              />
-            </div>
-          ))}
-        </div>
-      )}
+      {/* A skeleton of the week that the loaded one grows from; the -mx/px
+          pair keeps the phone's edge-to-edge sheet whole while it moves
+          (design language, "grow"). */}
+      <SmoothHeight className="-mx-4 px-4 sm:mx-0 sm:px-0">
+        {loading ? (
+          <div className="space-y-2" role="status" aria-busy="true" aria-label="Loading timetable">
+            <div className="skeleton !rounded h-3.5 w-64 max-w-full" />
+            <TimetableGridSkeleton />
+          </div>
+        ) : views.length === 0 ? (
+          <div className="text-center py-12 animate-fade-in">
+            <CalendarRange className="mx-auto text-slate-300" size={26} strokeWidth={1.5} />
+            <p className="mt-3 text-[14px] font-semibold text-slate-800">No published timetable yet</p>
+            <p className="text-[12.5px] text-slate-500 mt-1">It shows here once a timetable with {name} in it is published.</p>
+          </div>
+        ) : (
+          <div className="space-y-6 animate-fade-in">
+            {views.map(({ config, slots, timetable, entries }) => (
+              <div key={config.id} className="space-y-2">
+                <p className="text-[12.5px] text-slate-500 break-words">
+                  <span className="font-semibold text-slate-900">{config.name}</span>
+                  {' · '}
+                  {[config.academic_year, `${entries.length} periods a week`, timetable.name].filter(Boolean).join(' · ')}
+                </p>
+                <TimetableGrid
+                  days={config.working_days}
+                  slots={slots}
+                  entries={entries}
+                  secondary={secondary}
+                />
+              </div>
+            ))}
+          </div>
+        )}
+      </SmoothHeight>
     </ModalShell>
   )
 }

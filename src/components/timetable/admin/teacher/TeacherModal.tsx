@@ -244,10 +244,12 @@ function TeacherConstraintsPanel({
   )
 
   if (loading) return <Loading className="py-8" />
-  if (slots.length === 0) return <p className="text-[13px] text-slate-500 py-4">Add the periods of the day in Configuration first.</p>
+  if (slots.length === 0) return <p className="text-[13px] text-slate-500 py-4 animate-fade-in">Add the periods of the day in Configuration first.</p>
 
+  // The editor is a fixed-height sheet, so the loaded pane fades in over the
+  // spinner rather than growing (design language, "grow").
   return (
-    <div>
+    <div className="animate-fade-in">
       <Section
         title="Time off"
         hint="Tap a free period to block it. Tap a lesson to open it."
