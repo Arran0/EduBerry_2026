@@ -184,6 +184,9 @@ export default function AssessmentsTab({ classroomId, userId, userRole, classroo
   // Only an admin prunes the report card title suggestions.
   const canDeleteTitle = userRole === 'admin'
   const isStaff = ['teacher', 'coordinator', 'principal', 'admin'].includes(userRole)
+  // A teacher picks an existing report card title; only these roles add one
+  // (enforced in the database by report_card_titles_coordinators_add.sql).
+  const canCreateTitle = ['coordinator', 'principal', 'admin'].includes(userRole)
 
   // Refs to every mark <input>, so Tab/Enter can jump straight to the next
   // field for fast, spreadsheet-like entry. Keyed by student id on a plain
@@ -788,6 +791,7 @@ export default function AssessmentsTab({ classroomId, userId, userRole, classroo
                 value={newReportCardTitle}
                 onChange={setNewReportCardTitle}
                 userId={userId}
+                allowStaffCreate={canCreateTitle}
                 canDelete={canDeleteTitle}
               />
               {newReportCardTitle && (
@@ -883,6 +887,7 @@ export default function AssessmentsTab({ classroomId, userId, userRole, classroo
               isStudent={isStudent}
               isStaff={isStaff}
               canDeleteTitle={canDeleteTitle}
+              canCreateTitle={canCreateTitle}
               userId={userId}
               creatorName={creators[assessment.created_by]?.full_name ?? null}
               myMark={studentMarks[assessment.id]}
@@ -1765,6 +1770,8 @@ interface AssessmentCardProps {
   isStaff: boolean
   /** May remove a report card title from the suggestions (admin). */
   canDeleteTitle: boolean
+  /** May add a new report card title (coordinator, principal, admin). */
+  canCreateTitle: boolean
   userId: string
   creatorName: string | null
   myMark?: AssessmentMark
@@ -1798,7 +1805,7 @@ interface AssessmentCardProps {
 }
 
 function AssessmentCard({
-  assessment, isStudent, isStaff, canDeleteTitle, userId, creatorName, myMark, myMarkLoading, components, myComponentMarks,
+  assessment, isStudent, isStaff, canDeleteTitle, canCreateTitle, userId, creatorName, myMark, myMarkLoading, components, myComponentMarks,
   editingId, editTitle, editDesc, editDate, editReportCardTitle, editInOverall, editPointsPerMark, editMaxMarks, editSaving,
   onEdit, onDelete, onMarksheet,
   onEditTitleChange, onEditDescChange, onEditDateChange,
@@ -2014,6 +2021,7 @@ function AssessmentCard({
                   value={editReportCardTitle}
                   onChange={onEditReportCardTitleChange}
                   userId={userId}
+                  allowStaffCreate={canCreateTitle}
                   canDelete={canDeleteTitle}
                 />
                 {editReportCardTitle && (

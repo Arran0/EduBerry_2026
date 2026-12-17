@@ -24,11 +24,13 @@ import {
   Homeroom, HomeroomWithMembers,
   fetchAllHomerooms, createHomeroom, updateHomeroom, deleteHomeroom,
   fetchHomeroomWithMembers, addHomeroomMemberByEmail, removeHomeroomMember,
+  describeHomeroomMember, fetchHomeroomStudentCounts,
   homeroomGradeSectionBadge, fetchHomeroomSmartboard,
   linkSmartboardToHomeroom, unlinkSmartboardFromHomeroom,
   updateHomeroomClassTeacher,
 } from '@/lib/homerooms'
 import { useInfiniteScroll } from '@/hooks/useInfiniteScroll'
+import GroupedMemberList from '@/components/GroupedMemberList'
 import { profileDirectory } from '@/lib/profileColumns'
 
 const GRADES = Array.from({ length: 12 }, (_, i) => i + 1)
@@ -58,6 +60,8 @@ export default function HomeroomsPage() {
   const isAdmin = profile?.role === 'admin'
 
   const [homerooms, setHomerooms] = useState<Homeroom[]>([])
+  // Students on each roll, counted in Postgres; filled in after the list.
+  const [studentCounts, setStudentCounts] = useState<Record<string, number>>({})
   const [loading, setLoading] = useState(true)
   const [showCreateForm, setShowCreateForm] = useState(false)
   const [search, setSearch] = useState('')
@@ -121,7 +125,13 @@ export default function HomeroomsPage() {
     const data = await fetchAllHomerooms()
     setHomerooms(data)
     setLoading(false)
+    setStudentCounts(await fetchHomeroomStudentCounts(data.map(h => h.id)))
   }, [])
+
+  const refreshStudentCount = async (homeroomId: string) => {
+    const counts = await fetchHomeroomStudentCounts([homeroomId])
+    setStudentCounts(prev => ({ ...prev, [homeroomId]: counts[homeroomId] ?? 0 }))
+  }
 
   useEffect(() => { loadHomerooms() }, [loadHomerooms])
 
@@ -361,7 +371,10 @@ export default function HomeroomsPage() {
         const sb = await fetchHomeroomSmartboard(expandedId)
         setSmartboard(sb)
       } else {
-        const updated = await fetchHomeroomWithMembers(expandedId)
+        const [updated] = await Promise.all([
+          fetchHomeroomWithMembers(expandedId),
+          refreshStudentCount(expandedId),
+        ])
         setExpandedData(updated)
       }
     } else {
@@ -379,6 +392,7 @@ export default function HomeroomsPage() {
       prev ? { ...prev, members: prev.members.filter(m => m.student_id !== studentId) } : prev)
     const ok = await removeHomeroomMember(expandedId, studentId)
     if (!ok) setExpandedData(previous)
+    else await refreshStudentCount(expandedId)
   }
 
   const searchLower = search.toLowerCase()
@@ -582,6 +596,7 @@ export default function HomeroomsPage() {
               <div className="bg-[#27272A] px-3 py-1.5 hidden sm:flex items-center gap-3">
                 <span className="flex-1 text-[11.5px] font-semibold text-[#C9C9CF]">Name</span>
                 <span className="w-24 text-[11.5px] font-semibold text-[#C9C9CF] flex-shrink-0">Grade/Section</span>
+                <span className="w-20 text-[11.5px] font-semibold text-[#C9C9CF] flex-shrink-0">Students</span>
                 <span className="w-32 text-[11.5px] font-semibold text-[#C9C9CF] flex-shrink-0">Expiry</span>
                 <span className="w-24 text-[11.5px] font-semibold text-[#C9C9CF] text-right flex-shrink-0">Actions</span>
               </div>
@@ -597,9 +612,12 @@ export default function HomeroomsPage() {
                         {/* Name */}
                         <div className="flex-1 min-w-0 cursor-pointer" onClick={() => handleExpand(hr.id)}>
                           <p className="truncate text-[13px] font-semibold leading-tight text-[#18181B]">{hr.name}</p>
-                          {hr.academic_year && (
-                            <span className="text-[10px] text-[#71717A] font-medium">AY {hr.academic_year}</span>
-                          )}
+                          <p className="flex flex-wrap gap-x-2 text-[10px] text-[#71717A] font-medium">
+                            {hr.academic_year && <span>AY {hr.academic_year}</span>}
+                            <span className="sm:hidden">
+                              {studentCounts[hr.id] ?? 0} {(studentCounts[hr.id] ?? 0) === 1 ? 'student' : 'students'}
+                            </span>
+                          </p>
                         </div>
 
                         {/* Grade/section — desktop */}
@@ -610,6 +628,11 @@ export default function HomeroomsPage() {
                             </span>
                           ) : null}
                         </div>
+
+                        {/* Students — desktop */}
+                        <span className="hidden sm:block w-20 flex-shrink-0 text-xs text-[#71717A] tabular-nums">
+                          {studentCounts[hr.id] ?? 0}
+                        </span>
 
                         {/* Expiry — desktop */}
                         <div className="hidden sm:flex items-center gap-1 w-32 flex-shrink-0">
@@ -854,7 +877,7 @@ export default function HomeroomsPage() {
                                 <p className="text-[12.5px] font-semibold text-[#52525B] flex items-center gap-1.5">
                                   <Users size={12} /> Students
                                   {!loadingExpanded && (
-                                    <span className="font-normal normal-case text-[#71717A]">({expandedData?.members.length ?? 0})</span>
+                                    <span className="font-normal normal-case text-[#71717A]">({studentCounts[hr.id] ?? 0})</span>
                                   )}
                                 </p>
                                 {!showAddStudent && (
@@ -924,12 +947,20 @@ export default function HomeroomsPage() {
                                 </div>
                               ) : (
                                 <div className="max-h-[420px] overflow-y-auto rounded-lg border border-[#E4E4E7] bg-white divide-y divide-[#F4F4F5]">
-                                  {expandedData?.members.map(m => (
-                                    <div key={m.id} className="flex items-center gap-3 py-1.5 px-3 hover:bg-[#F7F7F5] transition-colors group">
+                                  <GroupedMemberList
+                                    members={expandedData?.members ?? []}
+                                    describe={describeHomeroomMember}
+                                    keyOf={m => m.id}
+                                    headingClassName="px-3 pt-2 pb-1 text-[10.5px] font-semibold uppercase tracking-wider text-[#71717A]"
+                                    renderRow={m => (
+                                    <div className="flex items-center gap-3 py-1.5 px-3 hover:bg-[#F7F7F5] transition-colors group">
                                       <Avatar avatarUrl={m.student?.avatar_url} name={m.student?.full_name ?? ''} email={m.student?.email ?? ''} size={26} />
                                       <div className="flex-1 min-w-0">
                                         <p className="truncate text-[13px] font-medium leading-tight text-[#18181B]">{m.student?.full_name}</p>
-                                        <p className="truncate text-[11px] leading-tight text-[#71717A]">{m.student?.email}</p>
+                                        <p className="truncate text-[11px] leading-tight text-[#71717A]">
+                                          {m.roll_no && <span className="tabular-nums">Roll {m.roll_no} · </span>}
+                                          {m.student?.email}
+                                        </p>
                                       </div>
                                       {m.student?.grade && (
                                         <span className="text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 bg-[#F4F4F5] text-[#52525B] border border-[#D4D4D8] rounded flex-shrink-0">
@@ -944,7 +975,8 @@ export default function HomeroomsPage() {
                                         <UserMinus size={13} />
                                       </button>
                                     </div>
-                                  ))}
+                                    )}
+                                  />
                                 </div>
                               )}
                             </div>

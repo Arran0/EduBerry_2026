@@ -28,6 +28,7 @@ import {
 import { UserProfile } from '@/lib/supabase'
 import { DateToggler } from '@/components/workspace/ui'
 import { QUICK_GROUP, quickButtonClass } from '@/components/attendance/reportKit'
+import OdTag from '@/components/attendance/OdTag'
 
 // ─── Types ───────────────────────────────────────────────────────────────────
 
@@ -45,6 +46,8 @@ interface RowState {
   remarks: string
   changed: boolean
   leaveLinked: boolean
+  /** Present on an approved On Duty application. */
+  od: boolean
   overrideLeave: boolean
 }
 
@@ -314,6 +317,7 @@ function InlineSheet({
       remarks: row.record?.remarks ?? '',
       changed: false,
       leaveLinked: !!(row.record?.leave_application_id),
+      od: !!row.record?.od,
       overrideLeave: false,
     })))
     setLoading(false)
@@ -467,9 +471,11 @@ function InlineSheet({
                       </button>
                       {/* Beside the name rather than under it, so the row stays
                           one line tall whether or not there is a leave on it. */}
-                      {row.leaveLinked && (
+                      {row.od && !row.changed ? (
+                        <OdTag />
+                      ) : row.leaveLinked && !row.od && (
                         <span className="text-[9.5px] px-1.5 py-0.5 rounded-full font-semibold text-violet-700 bg-violet-50 flex-shrink-0 hidden sm:inline">
-                          {row.status === 'present' ? 'OD auto-marked' : 'Leave auto-marked'}
+                          Leave auto-marked
                         </span>
                       )}
                     </div>

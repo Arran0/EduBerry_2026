@@ -136,9 +136,10 @@ export default function AttendancePunchPrompt() {
       const checkoutMin = cutoffMinutes(checkoutCutoff)
 
       const record = records[0] ?? null
-      // A day already settled as leave or absence is not one to nudge about —
-      // the record exists, it just has no punch and never will.
-      const settled = !!record && !record.check_in_time && (record.status === 'on_leave' || record.status === 'absent')
+      // A day already settled as leave, absence or an approved On Duty is not
+      // one to nudge about — the record exists, it just has no punch and never will.
+      const settled = !!record && !record.check_in_time &&
+        (record.status === 'on_leave' || record.status === 'absent' || !!record.od)
       if (settled) return
 
       let kind: PunchPromptKind | null = null

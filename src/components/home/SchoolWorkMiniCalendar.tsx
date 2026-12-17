@@ -5,6 +5,7 @@ import {
   ClassroomWithDetails, FileStatus, fetchClassroomFilesBatch, fetchProgressForStudent,
 } from '@/lib/classrooms'
 import { fetchStudentHomeroomTasks } from '@/lib/smartboard'
+import { fetchStudentCalendarExams } from '@/lib/exam'
 import { useReportContent } from './useReportContent'
 import MiniWeekCalendar, { MiniCalendarItem, addDays, formatDateKey, getWeekStart } from './MiniWeekCalendar'
 
@@ -29,14 +30,18 @@ export default function SchoolWorkMiniCalendar({ userId, classrooms, onOpenDay, 
   const weekStart = useMemo(() => getWeekStart(new Date()), [])
 
   const loadData = useCallback(async () => {
-    if (classrooms.length === 0) { setItems([]); setLoading(false); return }
     setLoading(true)
     try {
       const fmt = (d: Date) => formatDateKey(d)
       const rangeStart = fmt(addDays(weekStart, -1))
       const rangeEnd = fmt(addDays(weekStart, 7))
 
-      const files = await fetchClassroomFilesBatch(classrooms.map(c => c.id), { startDate: rangeStart, endDate: rangeEnd })
+      // Online exams are set to homerooms, not classrooms, so a student with no
+      // classroom can still have one this week.
+      const examsLoading = fetchStudentCalendarExams(userId)
+      const files = classrooms.length > 0
+        ? await fetchClassroomFilesBatch(classrooms.map(c => c.id), { startDate: rangeStart, endDate: rangeEnd })
+        : []
       const dated = files.filter(f => f.due_date)
       const progress = dated.length > 0 ? await fetchProgressForStudent(userId, dated.map(f => f.id)) : []
       const progressMap = new Map<string, FileStatus>(progress.map(p => [p.file_id, p.status]))
@@ -57,7 +62,13 @@ export default function SchoolWorkMiniCalendar({ userId, classrooms, onOpenDay, 
           done: t.my_status === 'checked' || (t.my_status === 'done' && !t.require_check),
         }))
 
-      setItems([...fileItems, ...hwItems])
+      // An exam is done only once the student hands it in.
+      const examItems: DatedItem[] = (await examsLoading)
+        .filter(e => e.dueAt)
+        .map(e => ({ id: e.id, title: e.title, dueDate: fmt(new Date(e.dueAt as string)), done: e.done }))
+        .filter(e => e.dueDate >= rangeStart && e.dueDate <= rangeEnd)
+
+      setItems([...fileItems, ...hwItems, ...examItems])
     } catch (err) {
       console.error('Failed to load school work for home calendar:', err)
       setItems([])

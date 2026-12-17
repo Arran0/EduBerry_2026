@@ -41,6 +41,7 @@ import {
   LocationWarningBanner,
   LocationReportedNotice,
 } from '@/components/attendance/LocationWarning'
+import OdTag from '@/components/attendance/OdTag'
 
 interface StaffCheckInProps {
   staffId: string
@@ -141,7 +142,7 @@ export default function StaffCheckIn({
     | 'check_in_time' | 'check_out_time' | 'check_in_time_2' | 'check_out_time_2'
     | 'check_in_verdict' | 'check_out_verdict' | 'check_in_verdict_2' | 'check_out_verdict_2'
     | 'check_in_distance_m' | 'check_out_distance_m' | 'check_in_distance_m_2' | 'check_out_distance_m_2'
-    | 'status' | 'geofence_passed' | 'marked_by'
+    | 'status' | 'geofence_passed' | 'marked_by' | 'od'
   > | null>(null)
   // Display name of whoever marked this record (admin quick-set / approved
   // leave). Null for a self check-in — marked_by is left blank there.
@@ -194,6 +195,7 @@ export default function StaffCheckIn({
           check_in_time_2: todayRec.check_in_time_2 ?? null,
           check_out_time_2: todayRec.check_out_time_2 ?? null,
           status: todayRec.status,
+          od: todayRec.od,
           geofence_passed: todayRec.geofence_passed,
           marked_by: todayRec.marked_by ?? null,
           check_in_verdict: todayRec.check_in_verdict ?? null,
@@ -900,6 +902,7 @@ export default function StaffCheckIn({
           <span className="text-xs font-bold text-[#18181B]">
             {STAFF_ATTENDANCE_STATUS_LABELS[rec.status]}
           </span>
+          {rec.od && <OdTag />}
         </span>
       ) : (
         <span className="lg-pill inline-flex items-center gap-2 px-3 py-1.5">

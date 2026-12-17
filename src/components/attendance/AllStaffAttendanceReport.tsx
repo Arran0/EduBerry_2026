@@ -46,6 +46,7 @@ import { DateToggler, SmartSelect } from '@/components/workspace/ui'
 import type { SmartOption } from '@/components/workspace/ui'
 import type { ReportTabKey } from '@/components/attendance/reportKit'
 import { LocationWarningChip, LocationWarningModal } from '@/components/attendance/LocationWarning'
+import OdTag from '@/components/attendance/OdTag'
 
 interface Props {
   viewerId: string
@@ -218,6 +219,8 @@ const StaffRow = React.memo(function StaffRow({
             >
               {shortName(staff.full_name)}
             </button>
+            {/* Present on an approved On Duty application */}
+            {record?.od && <OdTag />}
             {isSaving && <Loader2 size={11} className="animate-spin text-[#B8983C] flex-shrink-0" />}
           </div>
           <div className="flex items-center gap-1.5 mt-0.5 flex-wrap">
@@ -817,7 +820,8 @@ export default function AllStaffAttendanceReport({
       if (i === -1) return prev
       optimistic = true
       const next = [...prev]
-      next[i] = { ...next[i], status }
+      // OD stays only beside a present mark.
+      next[i] = { ...next[i], status, od: next[i].od && (status === 'present' || status === 'late') }
       return next
     })
     if (optimistic) setSavingId(null)

@@ -145,6 +145,7 @@ export default function AttendanceCalendar({ studentId, homeroomId, year, month,
           { label: 'Absent', color: STATUS_CELL.absent.dot },
           { label: 'Late', color: STATUS_CELL.late.dot },
           { label: 'Half day', color: STATUS_CELL.half_day.dot },
+          { label: 'On duty (present)', icon: <span className="text-[8px] font-extrabold leading-none text-emerald-600">OD</span> },
           { label: 'Leave approved', color: '#10b981' },
           { label: 'Leave pending', color: '#fbbf24' },
           { label: 'Not marked', icon: <HelpCircle size={10} className="text-slate-300" /> },
@@ -167,7 +168,7 @@ export default function AttendanceCalendar({ studentId, homeroomId, year, month,
             dayApps.length > 0 ||
             (!rec && !!onEmptyDayClick && !future)
           )
-          const label = `${monthLabel} ${day}${s ? `, ${ATTENDANCE_STATUS_LABELS[s]}` : ''}${dayApps.length ? `, ${dayApps.length} leave application${dayApps.length > 1 ? 's' : ''}` : ''}`
+          const label = `${monthLabel} ${day}${s ? `, ${ATTENDANCE_STATUS_LABELS[s]}` : ''}${rec?.od ? ', on duty (OD)' : ''}${dayApps.length ? `, ${dayApps.length} leave application${dayApps.length > 1 ? 's' : ''}` : ''}`
 
           return (
             <div
@@ -194,7 +195,13 @@ export default function AttendanceCalendar({ studentId, homeroomId, year, month,
               >
                 {day}
               </span>
-              {s && <span style={{ color: style!.dot }}>{STATUS_ICONS[s]}</span>}
+              {s && (
+                <span className="flex items-center gap-0.5" style={{ color: style!.dot }}>
+                  {STATUS_ICONS[s]}
+                  {/* Present on an approved On Duty application */}
+                  {rec?.od && <span title="Present on approved On Duty (OD)" className="text-[8px] font-extrabold leading-none">OD</span>}
+                </span>
+              )}
               {/* Always show app dots — even when auto-marked attendance exists */}
               {dayApps.length > 0 && (
                 <div className="flex gap-0.5 items-center">

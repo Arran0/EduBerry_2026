@@ -84,3 +84,23 @@ export async function upsertStudentDetails(
   if (error) { console.error('upsertStudentDetails failed:', error); return { success: false, error: error.message } }
   return { success: true }
 }
+
+/** Roll numbers for these students, by student id, for ordering a member
+ *  list. Students without one are left out. Asked in batches so a long roll
+ *  never makes an over-long request. */
+export async function fetchRollNumbers(studentIds: string[]): Promise<Record<string, string>> {
+  const out: Record<string, string> = {}
+  const ids = [...new Set(studentIds)]
+  for (let i = 0; i < ids.length; i += 200) {
+    const { data, error } = await supabase
+      .from('student_details')
+      .select('student_id, roll_no')
+      .in('student_id', ids.slice(i, i + 200))
+      .not('roll_no', 'is', null)
+    if (error) { console.error('fetchRollNumbers failed:', error); continue }
+    for (const r of (data ?? []) as { student_id: string; roll_no: string | null }[]) {
+      if (r.roll_no?.trim()) out[r.student_id] = r.roll_no.trim()
+    }
+  }
+  return out
+}
