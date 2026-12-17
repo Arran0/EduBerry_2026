@@ -87,22 +87,31 @@ interface GrowInProps {
 }
 
 /** Shows a block by growing it from zero height (fading in), and hides it by
- *  folding it back, so what is around it moves smoothly instead of jumping. */
+ *  folding it back, so what is around it moves smoothly instead of jumping.
+ *  It clips only while it moves, so shadows and bleeds show at rest. */
 export function GrowIn({ show, children, className = '', fade = true }: GrowInProps) {
   const reduceMotion = useReducedMotion()
   return (
     <AnimatePresence initial={false}>
-      {show && (
-        <motion.div
-          initial={reduceMotion ? false : { height: 0, opacity: fade ? 0 : 1 }}
-          animate={{ height: 'auto', opacity: 1 }}
-          exit={reduceMotion ? { opacity: 0 } : { height: 0, opacity: fade ? 0 : 1 }}
-          transition={{ duration: GROW_MS / 1000, ease: GROW_EASE_ARRAY }}
-          className={`overflow-hidden ${className}`}
-        >
-          {children}
-        </motion.div>
-      )}
+      {show && <GrowInBox fade={fade} reduceMotion={!!reduceMotion} className={className}>{children}</GrowInBox>}
     </AnimatePresence>
+  )
+}
+
+function GrowInBox({ children, className, fade, reduceMotion }: { children: React.ReactNode; className: string; fade: boolean; reduceMotion: boolean }) {
+  const [settled, setSettled] = useState(reduceMotion)
+  return (
+    <motion.div
+      initial={reduceMotion ? false : { height: 0, opacity: fade ? 0 : 1 }}
+      animate={{ height: 'auto', opacity: 1 }}
+      exit={reduceMotion ? { opacity: 0 } : { height: 0, opacity: fade ? 0 : 1 }}
+      transition={{ duration: GROW_MS / 1000, ease: GROW_EASE_ARRAY }}
+      onAnimationStart={() => setSettled(false)}
+      onAnimationComplete={() => setSettled(true)}
+      style={{ overflow: settled ? 'visible' : 'hidden' }}
+      className={className}
+    >
+      {children}
+    </motion.div>
   )
 }
