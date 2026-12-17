@@ -151,10 +151,11 @@ begin
     coalesce(r.teacher_ids, '{}'::uuid[]),
     public.timetable_staff_name(r.teacher_ids[1]),
     coalesce((
-      select array_agg(n.name order by t.ord)
+      -- No LATERAL here: inside a function Postgres can refuse that plan
+      -- ("no relation entry for relid N"), as the marks gate did.
+      select array_agg(public.timetable_staff_name(t.id) order by t.ord)
       from unnest(coalesce(r.teacher_ids, '{}'::uuid[])) with ordinality as t(id, ord)
-      cross join lateral (select public.timetable_staff_name(t.id) as name) n
-      where n.name is not null
+      where public.timetable_staff_name(t.id) is not null
     ), '{}'::text[]),
     r.room_id,
     coalesce(r.is_locked, false),
