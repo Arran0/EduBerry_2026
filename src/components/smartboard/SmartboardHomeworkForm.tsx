@@ -7,6 +7,7 @@ import {
 } from 'lucide-react'
 import Avatar from '@/components/Avatar'
 import ModalShell from '@/components/ui/ModalShell'
+import { GrowIn } from '@/components/ui/Grow'
 import { askConfirm } from '@/components/ui/sheet'
 import { safeHref } from '@/lib/safeUrl'
 import { AnimatePresence } from 'framer-motion'
@@ -303,7 +304,7 @@ export default function SmartboardHomeworkForm({
               className={`${INPUT_CLASS} ${dueDateError ? '!border-red-400 focus:!ring-red-500/10' : ''}`}
               required
             />
-            {dueDateError && <span className="block text-[11px] text-red-600 font-semibold mt-1">Due date is required</span>}
+            <GrowIn show={dueDateError}><span className="block text-[11px] text-red-600 font-semibold mt-1">Due date is required</span></GrowIn>
           </div>
           <div>
             <FieldLabel hint="(optional)">Time</FieldLabel>
@@ -326,9 +327,9 @@ export default function SmartboardHomeworkForm({
                   : <option value="">No classroom</option>}
                 {classrooms!.map(c => <option key={c.id} value={c.id}>{c.title}</option>)}
               </select>
-              {classroomError && (
+              <GrowIn show={!!classroomError}>
                 <span className="block text-[11px] text-red-600 font-semibold mt-1">Pick the classroom this homework belongs to</span>
-              )}
+              </GrowIn>
               {classroomHint && (
                 <span className="block text-[11px] text-slate-500 mt-1 leading-snug">{classroomHint}</span>
               )}

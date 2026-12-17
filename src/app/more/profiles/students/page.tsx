@@ -9,6 +9,7 @@ import ProtectedLayout from '@/components/ProtectedLayout'
 import Avatar from '@/components/Avatar'
 import PageBanner from '@/components/PageBanner'
 import PageToolbar, { ListSentinel, ToolbarField, toolbarSelect, toolbarSelectWithIcon } from '@/components/PageToolbar'
+import { SmoothHeight, GrowIn } from '@/components/ui/Grow'
 import { useAuth } from '@/contexts/AuthContext'
 import { useProfileCard } from '@/contexts/ProfileCardContext'
 import type { AnnouncementBannerConfig } from '@/lib/pageConfig'
@@ -91,6 +92,32 @@ const containerVariants = {
 const itemVariants = {
   hidden: { opacity: 0 },
   show: { opacity: 1 },
+}
+
+/** The student table in grey while a page of it loads: the same sheet, the
+ *  column-heading band and rows of the real height. */
+function ProfileListSkeleton() {
+  return (
+    <div className="bg-white border border-[#E4E4E7] shadow-[0_1px_2px_rgba(24,24,27,.04),0_14px_30px_-24px_rgba(24,24,27,.35)] overflow-hidden" aria-busy="true" aria-label="Loading students">
+      <div className="bg-[#27272A] pl-1 pr-3 py-1.5 hidden sm:flex items-center gap-3">
+        <span className="h-[17px]" />
+      </div>
+      {Array.from({ length: 12 }).map((_, i) => (
+        <div key={i} className="flex items-stretch border-b border-[#F4F4F5] last:border-b-0">
+          <div className="w-1 flex-shrink-0 bg-[#E4E4E7]" />
+          <div className="flex items-center gap-3 flex-1 px-3 py-1.5 min-w-0">
+            <span className="w-[26px] h-[26px] rounded-full bg-[#F0F0F1] animate-pulse flex-shrink-0" />
+            <div className="flex-1 min-w-0">
+              <div className="h-4 flex items-center"><div className="h-3 rounded bg-[#E4E4E7] animate-pulse" style={{ width: `${28 + ((i * 17) % 25)}%` }} /></div>
+              <div className="hidden sm:flex h-3.5 items-center"><div className="h-2.5 w-40 rounded bg-[#F0F0F1] animate-pulse" /></div>
+            </div>
+            <span className="hidden sm:block w-24 flex-shrink-0"><span className="block h-3 w-10 rounded bg-[#F0F0F1] animate-pulse" /></span>
+            <span className="w-36 h-[26px] flex-shrink-0" />
+          </div>
+        </div>
+      ))}
+    </div>
+  )
 }
 
 export default function StudentProfileManagerPage() {
@@ -400,20 +427,19 @@ export default function StudentProfileManagerPage() {
               }
             />
 
-            {/* List */}
+            {/* List — the table in grey first, then the real one fades in as
+                the page eases to its height (design language, "grow"). */}
+            <SmoothHeight>
             {loading ? (
-              <div className="bg-white border border-[#E4E4E7] shadow-[0_1px_2px_rgba(24,24,27,.04),0_14px_30px_-24px_rgba(24,24,27,.35)] py-16 text-center">
-                <Loader2 size={20} className="animate-spin mx-auto mb-2 text-[#A1A1AA]" />
-                <p className="text-sm text-[#71717A]">Loading students…</p>
-              </div>
+              <ProfileListSkeleton />
             ) : total === 0 ? (
-              <div className="bg-white border border-[#E4E4E7] shadow-[0_1px_2px_rgba(24,24,27,.04),0_14px_30px_-24px_rgba(24,24,27,.35)] p-12 text-center">
+              <div className="bg-white border border-[#E4E4E7] shadow-[0_1px_2px_rgba(24,24,27,.04),0_14px_30px_-24px_rgba(24,24,27,.35)] p-12 text-center animate-fade-in">
                 <GraduationCap size={36} className="text-[#D4D4D8] mx-auto mb-3" />
                 <p className="text-sm font-semibold text-[#18181B] mb-1">No Students Found</p>
                 <p className="text-sm text-[#71717A]">{searchQuery ? 'Try a different search term.' : 'No student profiles exist yet.'}</p>
               </div>
             ) : (
-              <div className="bg-white border border-[#E4E4E7] shadow-[0_1px_2px_rgba(24,24,27,.04),0_14px_30px_-24px_rgba(24,24,27,.35)] overflow-hidden">
+              <div className="bg-white border border-[#E4E4E7] shadow-[0_1px_2px_rgba(24,24,27,.04),0_14px_30px_-24px_rgba(24,24,27,.35)] overflow-hidden animate-fade-in">
                 {/* Column headers */}
                 <div className="bg-[#27272A] pl-1 pr-3 py-1.5 hidden sm:flex items-center gap-3">
                   <span className="w-9 flex-shrink-0" />
@@ -481,6 +507,7 @@ export default function StudentProfileManagerPage() {
                 />
               </div>
             )}
+            </SmoothHeight>
           </div>
 
           {/* Create Student Modal */}
@@ -512,7 +539,11 @@ export default function StudentProfileManagerPage() {
                         </div>
                       ) : (
                         <div className="space-y-4">
-                          {createError && <div className="bg-rose-50 border border-rose-200 text-rose-700 px-4 py-3 text-sm rounded-lg">{createError}</div>}
+                          {/* Grows into place (design language, "grow"); the
+                              gap below it grows with it, cancelled while shut. */}
+                          <GrowIn show={!!createError} className="-mb-4">
+                            <div className="pb-4"><div className="bg-rose-50 border border-rose-200 text-rose-700 px-4 py-3 text-sm rounded-lg">{createError}</div></div>
+                          </GrowIn>
 
                           <div>
                             <label className={lbl}>Email Address *</label>

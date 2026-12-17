@@ -6,6 +6,7 @@
 
 import React, { useEffect, useMemo, useState } from 'react'
 import { Loader2, Printer, RefreshCw } from 'lucide-react'
+import { SmoothHeight } from '@/components/ui/Grow'
 import { fetchAllHomerooms, type Homeroom } from '@/lib/homerooms'
 import { fetchAttendanceSheet, fetchAllTrackedStaff } from '@/lib/attendance'
 import { fetchSupportStaff } from '@/lib/supportStaff'
@@ -90,12 +91,27 @@ export default function QrCardSheet({ canReissue, schoolName }: { canReissue: bo
         </p>
       </div>
 
-      {loading && <p className="flex items-center gap-2 text-[13px] text-slate-500"><Loader2 size={14} className="animate-spin" /> Making the cards…</p>}
+      {/* A row of cards in grey while they are made, then the real ones fade
+          in as the panel eases to their height (design language, "grow").
+          On paper the sheet takes its own height, not the screen's. */}
+      <SmoothHeight className="print:!h-auto">
+      {loading && (
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3 print:hidden" aria-busy="true" aria-label="Making the cards">
+          {Array.from({ length: 4 }).map((_, i) => (
+            <div key={i} className="rounded-xl ring-1 ring-slate-900/[0.12] bg-white p-3 flex flex-col items-center">
+              <div className="skeleton h-2.5 w-24 rounded" />
+              <div className="skeleton w-[132px] h-[132px] rounded-lg my-2" />
+              <div className="skeleton h-3.5 w-28 rounded" />
+              <div className="skeleton h-3 w-16 rounded mt-1" />
+            </div>
+          ))}
+        </div>
+      )}
 
-      {people && people.length === 0 && <p className="text-[13px] text-slate-500">Nobody in that group.</p>}
+      {people && people.length === 0 && <p className="text-[13px] text-slate-500 animate-fade-in">Nobody in that group.</p>}
 
       {people && people.length > 0 && (
-        <div className="qr-card-sheet grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3 print:grid-cols-2 print:gap-4">
+        <div className="qr-card-sheet grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3 print:grid-cols-2 print:gap-4 animate-fade-in">
           {people.map(p => (
             <div key={`${p.kind}-${p.id}`} className="break-inside-avoid rounded-xl ring-1 ring-slate-900/[0.12] bg-white p-3 flex flex-col items-center text-center">
               <p className="text-[10.5px] font-semibold uppercase tracking-wide text-slate-500 truncate max-w-full">{schoolName}</p>
@@ -112,6 +128,7 @@ export default function QrCardSheet({ canReissue, schoolName }: { canReissue: bo
           ))}
         </div>
       )}
+      </SmoothHeight>
     </div>
   )
 }

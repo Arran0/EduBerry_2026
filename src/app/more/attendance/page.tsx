@@ -299,7 +299,7 @@ function StudentAttendanceView({ studentId, readOnly, refreshKey = 0 }: { studen
 
   if (homerooms.length === 0) {
     return (
-      <div className="lg-pane py-14 text-center px-6">
+      <div className="lg-pane py-14 text-center px-6 animate-fade-in">
         <div className="relative">
           <div className="w-14 h-14 rounded-2xl bg-white shadow-sm ring-1 ring-slate-900/[0.06] flex items-center justify-center mx-auto mb-3">
             <ClipboardList size={24} className="text-slate-300" />
@@ -697,12 +697,13 @@ const StudentEntryRow = React.memo(function StudentEntryRow({
   )
 })
 
-/** Placeholder rows for the student-wise report body while it loads. */
+/** Placeholder rows for the student-wise report body while it loads, at the
+ *  real rows' padding, so the list fades in where they stood. */
 function ReportBodySkeleton() {
   return (
     <div className="grid xl:grid-cols-2 gap-px bg-slate-100 rounded-xl overflow-hidden ring-1 ring-slate-900/[0.06]">
       {Array.from({ length: 10 }).map((_, i) => (
-        <div key={i} className="flex items-center gap-2.5 px-2.5 sm:px-3 py-2 bg-white">
+        <div key={i} className="flex items-center gap-2.5 px-2.5 sm:px-3 py-1.5 bg-white">
           <div className="skeleton w-[26px] h-[26px] rounded-full flex-shrink-0" />
           <div className="skeleton h-2.5 w-2/5 rounded" />
           <div className="flex-1" />
@@ -713,10 +714,14 @@ function ReportBodySkeleton() {
   )
 }
 
-/** Placeholder rows for the homeroom-wise report body while it loads. */
+/** Placeholder rows for the homeroom-wise report body while it loads: the
+ *  column-heading band, then rows at the real height. */
 function HomeroomReportSkeleton() {
   return (
     <div className="rounded-xl overflow-hidden ring-1 ring-slate-900/[0.06] divide-y divide-slate-100 bg-white">
+      <div className="flex items-center px-2.5 sm:px-3 h-8 bg-slate-50">
+        <div className="skeleton h-2.5 w-20 rounded" />
+      </div>
       {Array.from({ length: 12 }).map((_, i) => (
         <div key={i} className="flex items-center gap-2 px-2.5 sm:px-3 h-9">
           <div className="skeleton h-2.5 w-1/3 rounded" />
@@ -1399,7 +1404,7 @@ function StudentAttendanceReport({ scopeHomerooms }: StudentAttendanceReportProp
                   ) : loading ? (
                     <ReportBodySkeleton />
                   ) : isEmpty ? (
-                    <EmptyNote>No attendance recorded for this date.</EmptyNote>
+                    <div className="animate-fade-in"><EmptyNote>No attendance recorded for this date.</EmptyNote></div>
                   ) : (
                     <div className="animate-fade-in">
                       {/* ── Absent ── */}
@@ -1572,8 +1577,16 @@ function AttendanceContent({ user, isStaff, isManager, bannerEditing, refreshKey
           for a class teacher. Teachers who class-teach nothing have no students
           to report on, so the section is left out for them. */}
       {!studentParam && isManager && <StudentAttendanceReport />}
-      {!studentParam && isClassTeacherViewer && myHomerooms && myHomerooms.length > 0 && (
-        <StudentAttendanceReport scopeHomerooms={myHomerooms} />
+      {/* A class teacher's report is known only once their homerooms arrive,
+          so it grows from nothing into place (design language, "grow").
+          SmoothHeight rather than GrowIn: GrowIn clips for good, which would
+          cut the report's phone bleed and its shadow. */}
+      {!studentParam && isClassTeacherViewer && (
+        <SmoothHeight>
+          {myHomerooms && myHomerooms.length > 0 && (
+            <div className="animate-fade-in"><StudentAttendanceReport scopeHomerooms={myHomerooms} /></div>
+          )}
+        </SmoothHeight>
       )}
     </div>
   )

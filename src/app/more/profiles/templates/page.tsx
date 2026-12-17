@@ -4,6 +4,7 @@ import React, { useEffect, useRef, useState, useCallback } from 'react'
 import ProtectedLayout from '@/components/ProtectedLayout'
 import { useRouter } from 'next/navigation'
 import { Wand2, Plus, Save, Trash2, Loader2, ArrowLeft, Eye } from 'lucide-react'
+import { SmoothHeight } from '@/components/ui/Grow'
 import {
   CertificateTemplate, PLACEHOLDERS,
   fetchTemplates, saveTemplate, deleteTemplate,
@@ -112,12 +113,21 @@ export default function CertificateTemplatesPage() {
                 className="w-full flex items-center justify-center gap-1.5 px-3 py-2 mb-2 bg-[#27272A] hover:bg-[#18181B] text-white text-sm font-medium rounded-lg transition-colors">
                 <Plus size={15} /> New Template
               </button>
+              {/* Template rows in grey, then the list fades in as the box eases
+                  to its height (design language, "grow"). */}
+              <SmoothHeight>
               {loading ? (
-                <div className="flex items-center justify-center py-8 text-sm text-[#71717A] gap-2"><Loader2 size={14} className="animate-spin" /> Loading…</div>
+                <div className="space-y-1" aria-busy="true" aria-label="Loading templates">
+                  {Array.from({ length: 3 }).map((_, i) => (
+                    <div key={i} className="h-9 px-3 flex items-center rounded-lg border-l-2 border-l-transparent">
+                      <div className="h-3 rounded bg-[#F0F0F1] animate-pulse" style={{ width: `${45 + i * 15}%` }} />
+                    </div>
+                  ))}
+                </div>
               ) : templates.length === 0 ? (
-                <p className="text-xs text-[#A1A1AA] text-center py-6">No templates yet.</p>
+                <p className="text-xs text-[#A1A1AA] text-center py-6 animate-fade-in">No templates yet.</p>
               ) : (
-                <div className="space-y-1">
+                <div className="space-y-1 animate-fade-in">
                   {templates.map(t => (
                     <button key={t.id} onClick={() => edit(t)}
                       className={`w-full text-left px-3 py-2 rounded-lg text-sm transition-colors border-l-2 ${selectedId === t.id ? 'border-l-[#27272A] bg-[#F4F4F5] text-[#18181B] font-medium' : 'border-l-transparent text-[#71717A] hover:bg-[#FAFAFA]'}`}>
@@ -126,6 +136,7 @@ export default function CertificateTemplatesPage() {
                   ))}
                 </div>
               )}
+              </SmoothHeight>
             </div>
 
             {/* Editor */}

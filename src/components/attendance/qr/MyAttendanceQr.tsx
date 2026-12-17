@@ -7,6 +7,7 @@ import React, { useEffect, useState } from 'react'
 import { Printer, QrCode } from 'lucide-react'
 import { fetchQrToken, type PersonKind } from '@/lib/attendanceQr'
 import QrImage from './QrImage'
+import { GrowIn } from '@/components/ui/Grow'
 
 export default function MyAttendanceQr({ userId, name, role }: { userId: string; name: string; role: string }) {
   const kind: PersonKind = role === 'student' ? 'student' : 'staff'
@@ -35,7 +36,7 @@ export default function MyAttendanceQr({ userId, name, role }: { userId: string;
     <section className="rounded-2xl bg-white ring-1 ring-slate-900/[0.07] p-4 sm:p-5 flex items-center gap-4">
       <div className="flex-shrink-0 rounded-xl bg-white p-1.5 ring-1 ring-slate-900/[0.06]">
         {token ? (
-          <span id="my-attendance-qr-wrap"><QrImageWithId value={token} /></span>
+          <span id="my-attendance-qr-wrap" className="block animate-fade-in"><QrImageWithId value={token} /></span>
         ) : (
           <span className="w-[132px] h-[132px] flex items-center justify-center text-slate-300"><QrCode size={36} /></span>
         )}
@@ -45,7 +46,7 @@ export default function MyAttendanceQr({ userId, name, role }: { userId: string;
         <p className="mt-1 text-[12.5px] leading-snug text-slate-500">
           Show it to whoever scans attendance, or print it for your ID card. It holds a card number, not your details. Lost it? Ask the office for a new one; the old one stops working.
         </p>
-        {error && <p className="mt-1 text-[12px] text-amber-700">{error}</p>}
+        <GrowIn show={!!error}><p className="mt-1 text-[12px] text-amber-700">{error}</p></GrowIn>
         <button
           onClick={print}
           disabled={!token}

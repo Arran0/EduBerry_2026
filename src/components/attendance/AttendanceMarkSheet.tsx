@@ -12,6 +12,7 @@ import {
   fetchMyAttendanceByMonth,
   AttendanceDayRecord,
 } from '@/lib/attendance'
+import { SmoothHeight } from '@/components/ui/Grow'
 import StudentHolidayNotice from '@/components/attendance/StudentHolidayNotice'
 import RegisterMarkLine from '@/components/attendance/RegisterMarkLine'
 import {
@@ -196,12 +197,27 @@ function StudentCalendarModal({ student, initialYear, initialMonth, homeroomId, 
         </div>
 
         <div className="flex-1 overflow-y-auto">
+          {/* The month in grey first — the weekday strip and the month's own
+              number of days — then the real one fades in, and the popup eases
+              to fit the applications below it (design language, "grow"). */}
+          <SmoothHeight>
           {loading ? (
-            <div className="flex items-center justify-center py-12 gap-2 text-slate-400 text-sm">
-              <Loader2 size={16} className="animate-spin" /> Loading…
+            <div aria-busy="true" aria-label="Loading calendar">
+              <div className="grid grid-cols-7 bg-slate-50 border-b border-slate-200">
+                {CAL_DAY_HEADERS.map(h => (
+                  <div key={h} className={`py-1.5 text-center text-[9px] font-bold uppercase ${h === 'Sat' || h === 'Sun' ? 'text-slate-300' : 'text-slate-400'}`}>{h}</div>
+                ))}
+              </div>
+              <div className="grid grid-cols-7">
+                {cells.map((_, i) => (
+                  <div key={i} className="h-12 border-b border-r border-slate-100 flex items-center justify-center">
+                    <div className="skeleton w-5 h-3 rounded" />
+                  </div>
+                ))}
+              </div>
             </div>
           ) : (
-            <>
+            <div className="animate-fade-in">
               <div className="grid grid-cols-7 bg-slate-50 border-b border-slate-200">
                 {CAL_DAY_HEADERS.map(h => (
                   <div key={h} className={`py-1.5 text-center text-[9px] font-bold uppercase ${h === 'Sat' || h === 'Sun' ? 'text-slate-300' : 'text-slate-400'}`}>{h}</div>
@@ -253,8 +269,9 @@ function StudentCalendarModal({ student, initialYear, initialMonth, homeroomId, 
                   </div>
                 </div>
               )}
-            </>
+            </div>
           )}
+          </SmoothHeight>
         </div>
       </div>
 
@@ -452,18 +469,33 @@ export default function AttendanceMarkSheet({ homeroomId, homeroomName, markedBy
 
           {/* ── Roster ── */}
           <div className="flex-1 overflow-y-auto">
+            {/* The roster's own rows in grey, then the class fades in as the
+                sheet eases to its height (design language, "grow"). */}
+            <SmoothHeight>
             {loading ? (
-              <div className="flex items-center justify-center py-16 gap-2 text-slate-400">
-                <Loader2 size={18} className="animate-spin" />
-                <span className="text-sm">Loading roster…</span>
+              <div className="divide-y divide-slate-100" aria-busy="true" aria-label="Loading roster">
+                {Array.from({ length: 10 }).map((_, i) => (
+                  <div
+                    key={i}
+                    className="grid items-center gap-1 px-3 py-1"
+                    style={{ gridTemplateColumns: '28px 1fr repeat(4,36px) 26px 26px 26px' }}
+                  >
+                    <span className="skeleton h-2.5 w-3 rounded justify-self-end" />
+                    <span className="skeleton h-3 rounded" style={{ width: `${35 + ((i * 17) % 30)}%` }} />
+                    {STATUS_OPTIONS.map(s => <span key={s} className="skeleton h-7 rounded" />)}
+                    <span />
+                    <span />
+                    <span />
+                  </div>
+                ))}
               </div>
             ) : rows.length === 0 ? (
-              <div className="py-16 text-center">
+              <div className="py-16 text-center animate-fade-in">
                 <Users size={36} className="text-slate-200 mx-auto mb-3" />
                 <p className="text-sm text-slate-400">No students in this homeroom</p>
               </div>
             ) : (
-              <div className="divide-y divide-slate-100">
+              <div className="divide-y divide-slate-100 animate-fade-in">
                 {rows.map((row, idx) => {
                   const isLocked = row.leaveLinked && !row.overrideLeave
                   const showRemarks = expandedRemarks.has(row.student.id)
@@ -567,6 +599,7 @@ export default function AttendanceMarkSheet({ homeroomId, homeroomName, markedBy
                 })}
               </div>
             )}
+            </SmoothHeight>
           </div>
 
           {/* ── Footer ── */}

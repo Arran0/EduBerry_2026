@@ -838,7 +838,8 @@ export default function AllStaffAttendanceReport({
       onPointerMove={onPointerMove}
       // Always the height its host gives it (see the page): switching day,
       // list or roster changes what scrolls inside, never the section's size.
-      className="lg-deck lg-panel flex flex-col h-full"
+      // It fades in over the page's skeleton of it, at the same size.
+      className="lg-deck lg-panel flex flex-col h-full animate-fade-in"
       style={matchHeight ? { height: matchHeight } : undefined}
     >
       {/* Header, on the glass. Phone: the title and the date on one row, the
@@ -1028,7 +1029,9 @@ export default function AllStaffAttendanceReport({
         {loading || teamLoading ? (
           <ReportListSkeleton />
         ) : (
-          <div className="space-y-3.5">
+          // The box is a fixed height, so the day's list fades in over its
+          // skeleton instead of growing (design language, "grow").
+          <div className="space-y-3.5 animate-fade-in">
             {/* ── Absent — on_leave (auto-counts as absent) + real/derived absent ── */}
             {activeTab === 'absent' && (
               absentTabTotal === 0 ? (

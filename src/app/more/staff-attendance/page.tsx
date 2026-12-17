@@ -9,6 +9,7 @@ import { STAFF_ATTENDANCE_BANNER_DEFAULT } from '@/lib/pageConfig'
 import dynamic from 'next/dynamic'
 import { motion, AnimatePresence } from 'framer-motion'
 import { SmoothHeight } from '@/components/ui/Grow'
+import { ReportListSkeleton } from '@/components/attendance/reportKit'
 import { useStaffLeaveNotifications } from '@/hooks/useLeaveNotifications'
 
 const StaffCheckIn = dynamic(() => import('@/components/attendance/StaffCheckIn'), {
@@ -26,18 +27,37 @@ const StaffCheckIn = dynamic(() => import('@/components/attendance/StaffCheckIn'
   ),
 })
 
+// Its skeleton is the report's own layout in grey — the header, the summary,
+// the tabs and search, then rows — inside the same fixed box, so the real one
+// fades in over it with nothing moving (design language, "grow").
 const AllStaffAttendanceReport = dynamic(() => import('@/components/attendance/AllStaffAttendanceReport'), {
   loading: () => (
-    <section className="lg-deck lg-panel flex flex-col h-full">
-      <div className="relative z-[3] flex items-center gap-3 px-4 sm:px-5 pt-4 pb-3">
-        <div className="w-10 h-10 rounded-[0.85rem] bg-white/60 animate-pulse" />
-        <div className="h-5 w-24 bg-white/60 rounded-full animate-pulse" />
+    <section className="lg-deck lg-panel flex flex-col h-full" aria-busy="true">
+      <div className="relative z-[3] flex items-center justify-between gap-3 px-3 sm:px-5 pt-3 sm:pt-4 pb-2.5 sm:pb-3">
+        <div className="flex items-center gap-2 sm:gap-3">
+          <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-[0.85rem] bg-white/60 animate-pulse" />
+          <div className="space-y-1.5">
+            <div className="h-4 sm:h-5 w-20 bg-white/60 rounded-full animate-pulse" />
+            <div className="h-3 w-28 bg-white/50 rounded-full animate-pulse" />
+          </div>
+        </div>
+        <div className="h-8 sm:h-9 w-32 sm:w-40 bg-white/60 rounded-full animate-pulse" />
       </div>
-      <div className="relative z-[3] lg-content mx-2 sm:mx-2.5 mb-2 sm:mb-2.5 p-4 space-y-2 flex-1">
-        <div className="h-9 bg-[#F4F2EE] rounded-full animate-pulse" />
-        {Array.from({ length: 5 }).map((_, i) => (
-          <div key={i} className="h-12 bg-[#F4F2EE] rounded-2xl animate-pulse" />
-        ))}
+      <div className="relative z-[3] lg-content mx-2 sm:mx-2.5 mb-2 sm:mb-2.5 flex-1 min-h-0 flex flex-col overflow-hidden">
+        <div className="flex items-center gap-4 px-4 py-3 min-h-[4.25rem] border-b border-[#27272A]/[0.06]">
+          <div className="h-8 w-16 bg-[#EEEBE5] rounded-lg animate-pulse" />
+          <div className="flex-1 space-y-2">
+            <div className="h-2 bg-[#EEEBE5] rounded-full" />
+            <div className="h-3 w-40 bg-[#F4F2EE] rounded-full animate-pulse" />
+          </div>
+        </div>
+        <div className="px-3 sm:px-4 pt-3 space-y-2.5">
+          <div className="h-10 bg-[#F1EEE8] rounded-full" />
+          <div className="h-9 bg-[#F4F2EE] rounded-full" />
+        </div>
+        <div className="px-3 sm:px-4 pt-3 flex-1 min-h-0 overflow-hidden">
+          <ReportListSkeleton />
+        </div>
       </div>
     </section>
   ),

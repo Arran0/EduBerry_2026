@@ -50,16 +50,18 @@ export default function SmartboardAttendancePanel({ homeroomId, homeroomName, ma
               <div key={i} className="rounded-lg border border-slate-100 bg-slate-50 h-[52px] animate-pulse" />
             ))
           : (
+            // Same-size tiles, so the counts fade in over the grey ones
+            // (design language, "grow").
             <>
               {TILES.map(t => (
-                <div key={t.key} className={`rounded-lg border px-1.5 py-1.5 text-center flex flex-col items-center justify-center min-h-[52px] ${t.cls}`}>
+                <div key={t.key} className={`rounded-lg border px-1.5 py-1.5 text-center flex flex-col items-center justify-center min-h-[52px] animate-fade-in ${t.cls}`}>
                   <p className="text-lg font-bold leading-none">{counts?.[t.key] ?? 0}</p>
                   <p className="text-[9px] font-semibold uppercase tracking-wide mt-0.5 opacity-80">{t.label}</p>
                 </div>
               ))}
               <button
                 onClick={() => setSheetOpen(true)}
-                className="rounded-lg border border-indigo-600 bg-indigo-600 hover:bg-indigo-700 text-white px-1.5 py-1.5 text-center flex flex-col items-center justify-center gap-1 min-h-[52px] transition-colors"
+                className="rounded-lg border border-indigo-600 bg-indigo-600 hover:bg-indigo-700 text-white px-1.5 py-1.5 text-center flex flex-col items-center justify-center gap-1 min-h-[52px] transition-colors animate-fade-in"
                 title="Open attendance sheet"
               >
                 <ClipboardCheck size={16} />

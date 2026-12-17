@@ -188,6 +188,39 @@ export function SearchField({ value, onChange, placeholder }: { value: string; o
   )
 }
 
+/**
+ * A panel in grey while its settings load: Panel's sheet, padding and heading
+ * (icon tile, title, a two-line explanation), then `rows` list rows. Pages lay
+ * these out in their real grid, so the loaded panels fade in where the grey
+ * ones stood while the page eases to its height (design language, "grow").
+ */
+export function PanelSkeleton({ rows = 3, rowClass = 'h-14', className = '' }: {
+  rows?: number
+  /** The height of one row, to match the list the panel will hold. */
+  rowClass?: string
+  className?: string
+}) {
+  return (
+    <div className={`${AX.sheet} p-4 sm:p-5 flex flex-col ${className}`} aria-busy="true">
+      <div className="flex items-start gap-3">
+        <span className="w-9 h-9 rounded-lg flex-shrink-0 bg-[#E4E4E7] animate-pulse" />
+        <div className="flex-1 min-w-0">
+          <div className="h-[21px] flex items-center"><div className="h-3.5 w-36 max-w-full rounded bg-[#E4E4E7] animate-pulse" /></div>
+          <div className="mt-0.5 h-5 flex items-center"><div className="h-3 w-full rounded bg-[#F0F0F1] animate-pulse" /></div>
+          <div className="h-5 flex items-center"><div className="h-3 w-2/3 rounded bg-[#F0F0F1] animate-pulse" /></div>
+        </div>
+      </div>
+      {rows > 0 && (
+        <div className="mt-4 space-y-1.5">
+          {Array.from({ length: rows }).map((_, i) => (
+            <div key={i} className={`${rowClass} rounded-lg bg-[#F5F5F5] border border-[#E4E4E7]`} />
+          ))}
+        </div>
+      )}
+    </div>
+  )
+}
+
 /** The page-level loading state. */
 export function PageLoading({ children = 'Loading…' }: { children?: React.ReactNode }) {
   return (

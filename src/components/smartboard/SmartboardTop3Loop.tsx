@@ -87,7 +87,9 @@ export default function SmartboardTop3Loop({ classrooms }: { classrooms: Classro
   const top1 = current.top3[0]
 
   return (
-    <section className="relative overflow-hidden rounded-2xl border border-amber-200 bg-gradient-to-br from-amber-50 to-white p-5 shadow-sm min-h-[220px] h-full flex flex-col">
+    // The same box as the skeleton (it fills the grid row), so the standings
+    // fade in over it (design language, "grow").
+    <section className="relative overflow-hidden rounded-2xl border border-amber-200 bg-gradient-to-br from-amber-50 to-white p-5 shadow-sm min-h-[220px] h-full flex flex-col animate-fade-in">
       <div className="flex items-center gap-2 mb-3">
         <Trophy size={18} className="text-amber-500" />
         <h2 className="font-display text-lg font-bold text-slate-800 flex-1">Top of the Class</h2>

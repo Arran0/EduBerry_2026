@@ -8,6 +8,7 @@ import {
   AlertTriangle, FileSpreadsheet, Download, Eye, CalendarRange, HardHat, Briefcase, UsersRound,
 } from 'lucide-react'
 import ModalShell from '@/components/ui/ModalShell'
+import { GrowIn } from '@/components/ui/Grow'
 import { SETUP_SHEET_HEIGHT } from '@/components/attendance/reportKit'
 import { SmartSelect } from '@/components/workspace/ui'
 import type { SmartOption } from '@/components/workspace/ui'
@@ -352,18 +353,20 @@ export default function ReportsModal({ onClose, todayStr, teams, initialKind }: 
                     {dayCount} / {REPORT_MAX_DAYS} days
                   </span>
                 </div>
-                {rangeError && (
+                <GrowIn show={!!rangeError}>
                   <p className="mt-2 flex items-center gap-1.5 text-[12px] text-red-600">
                     <AlertTriangle size={13} className="flex-shrink-0" /> {rangeError}
                   </p>
-                )}
+                </GrowIn>
               </div>
 
-              {outcome.state === 'error' && (
-                <p className="flex items-start gap-2 text-[12.5px] text-red-700 bg-red-50 border border-red-100 rounded-xl px-3 py-2.5">
-                  <AlertTriangle size={14} className="flex-shrink-0 mt-0.5" /> {outcome.message}
-                </p>
-              )}
+              <GrowIn show={outcome.state === 'error'}>
+                {outcome.state === 'error' && (
+                  <p className="flex items-start gap-2 text-[12.5px] text-red-700 bg-red-50 border border-red-100 rounded-xl px-3 py-2.5">
+                    <AlertTriangle size={14} className="flex-shrink-0 mt-0.5" /> {outcome.message}
+                  </p>
+                )}
+              </GrowIn>
 
               {/* Too large to preview: say how large, offer the fix, and still
                   let the file through where a PDF is practical at all. */}
