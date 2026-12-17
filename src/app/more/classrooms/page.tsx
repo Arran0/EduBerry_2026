@@ -21,6 +21,8 @@ import { fetchClassTeachersForGradeSection } from '@/lib/homeroomClassTeachers'
 import { UserProfile, getDisplayRole } from '@/lib/supabase'
 import { CLASSROOMS_BANNER_DEFAULT } from '@/lib/pageConfig'
 import { classKey, classKeyLabel, classroomClassKeys, parseClassKey, parseClassList } from '@/lib/classroomClasses'
+import { classroomYearCode, fetchClassStudentIds, homeroomYearCode, loadAcademicYears } from '@/lib/classroomHomerooms'
+import { normalizeYearCode } from '@/lib/academicYear'
 import { ClassroomMember, ClassroomWithDetails, fetchClassroomManagerPage, createClassroom, updateClassroom, fetchClassroomById, addMemberByEmail, removeClassroomMember, deleteClassroom, isClassroomClosed } from '@/lib/classrooms'
 import { supabase } from '@/lib/supabase'
 import { useServerPagedList } from '@/hooks/useServerPagedList'
@@ -59,25 +61,29 @@ function readClasses(form: { grade: string; section: string; also: string }):
 }
 
 /** The create form's line on who joins, for the classes typed so far. */
-function classesNote(form: { grade: string; section: string; also: string }): React.ReactNode {
+function classesNote(form: { grade: string; section: string; also: string; academic_year: string }): React.ReactNode {
   const read = readClasses(form)
+  const year = form.academic_year ? ` of ${form.academic_year}` : ' of its academic year'
   if ('error' in read) {
-    return <>Every classroom needs its grade and section. Every homeroom for its classes joins: students, smart board and class teacher.</>
+    return <>Every classroom needs its grade and section. Every homeroom{year} for its classes joins: students, smart board and class teacher.</>
   }
   const labels = classroomClassKeys({ grade: read.grade, section: read.section, extra_classes: read.extra }).map(classKeyLabel)
-  return <>Every homeroom for <strong>{labels.length > 1 ? `Grades ${labels.join(', ')}` : `Grade ${labels[0]}`}</strong> joins: its students, its smart board and its class teacher.</>
+  return <>Every {form.academic_year || ''} homeroom for <strong>{labels.length > 1 ? `Grades ${labels.join(', ')}` : `Grade ${labels[0]}`}</strong> joins: its students, its smart board and its class teacher.</>
 }
 
 /** Who joins a classroom with its classes: each class's students, smart
- *  board(s) and homeroom class teacher(s). */
-async function startingMembersFor(keys: string[]): Promise<{ id: string; role: string }[]> {
+ *  board(s) and homeroom class teacher(s), from the classroom's own academic
+ *  year only (lib/classroomHomerooms). */
+async function startingMembersFor(keys: string[], academicYear: string): Promise<{ id: string; role: string }[]> {
+  const yearCode = normalizeYearCode(academicYear)
+  if (!yearCode) return []
   const perClass = await Promise.all(keys.map(parseClassKey).filter(c => c != null).map(c => Promise.all([
-    supabase.from('profiles').select('id').eq('role', 'student').eq('grade', c!.grade).eq('section', c!.section),
-    fetchSmartboardIdsForGradeSection(c!.grade, c!.section),
-    fetchClassTeachersForGradeSection(c!.grade, c!.section),
+    fetchClassStudentIds(c!.grade, c!.section, yearCode),
+    fetchSmartboardIdsForGradeSection(c!.grade, c!.section, yearCode),
+    fetchClassTeachersForGradeSection(c!.grade, c!.section, yearCode),
   ])))
   return [
-    ...perClass.flatMap(([students]) => ((students.data ?? []) as { id: string }[]).map(s => ({ id: s.id, role: 'student' }))),
+    ...perClass.flatMap(([students]) => students.map(id => ({ id, role: 'student' }))),
     ...perClass.flatMap(([, boards]) => boards.map(id => ({ id, role: 'teacher' }))),
     // A homeroom's class teacher comes with the homeroom, at their own staff
     // role — never as a student, so they stay out of rosters and mark sheets.
@@ -217,7 +223,7 @@ export default function ClassroomManagerPage() {
       // A class the classroom now teaches brings its students in, as on create.
       const added = classroomClassKeys({ grade: classes.grade, section: classes.section, extra_classes: classes.extra })
         .filter(k => !before.includes(k))
-      const joining = added.length ? await startingMembersFor(added) : []
+      const joining = added.length ? await startingMembersFor(added, editForm.academic_year) : []
       if (joining.length) {
         const rows = [...new Map(joining.map(m => [m.id, { classroom_id: classroomId, user_id: m.id, role: m.role }])).values()]
         const { error } = await supabase.from('classroom_members')
@@ -274,7 +280,10 @@ export default function ClassroomManagerPage() {
       // rather than the smart board query waiting behind two inserts.
       const [defaultRes, classMembers] = await Promise.all([
         supabase.from('profiles').select('id, role').in('role', ['principal', 'admin']),
-        startingMembersFor(classroomClassKeys({ grade: classes.grade, section: classes.section, extra_classes: classes.extra })),
+        startingMembersFor(
+          classroomClassKeys({ grade: classes.grade, section: classes.section, extra_classes: classes.extra }),
+          newClassroom.academic_year,
+        ),
       ])
       if (newClassroom.teacher_email.trim()) {
         await addMemberByEmail(result.id, newClassroom.teacher_email.trim())
@@ -588,7 +597,7 @@ export default function ClassroomManagerPage() {
               <div>
                 <SheetLabel htmlFor="ec-also" hint="optional">Also for other classes</SheetLabel>
                 <input id="ec-also" type="text" value={editForm.also} onChange={e => { setEditForm({ ...editForm, also: e.target.value }); setEditError('') }} className={SHEET_INPUT} placeholder="2B, 2C, 2D" />
-                <p className="mt-1 text-[12px] text-slate-500">A class added here brings its students, smart board and class teacher in.</p>
+                <p className="mt-1 text-[12px] text-slate-500">A class added here brings in its {editForm.academic_year || 'academic year'}&rsquo;s students, smart board and class teacher.</p>
               </div>
               <div>
                 <SheetLabel>Subject</SheetLabel>
@@ -934,7 +943,7 @@ function ClassroomRow({
 
               {/* Import homeroom (students + its smart board + its class teacher) */}
               {isAdmin && !closed && (
-                <HomeroomImport classroomId={classroom.id} onImported={onImported} />
+                <HomeroomImport classroomId={classroom.id} startDate={classroom.start_date} onImported={onImported} />
               )}
 
               {/* Smart boards already in the classroom, and a picker to add more */}
@@ -964,8 +973,9 @@ function ClassroomRow({
 // ── Import Homeroom ──
 // Adds every student of a homeroom into the classroom, plus the two accounts
 // that belong to the homeroom itself rather than to its roster — its smart
-// board and its class teacher — both at staff level (when they exist).
-function HomeroomImport({ classroomId, onImported }: { classroomId: string; onImported: () => void }) {
+// board and its class teacher — both at staff level (when they exist). Only
+// homerooms of the classroom's own academic year are offered.
+function HomeroomImport({ classroomId, startDate, onImported }: { classroomId: string; startDate: string | null; onImported: () => void }) {
   const [open, setOpen] = useState(false)
   const [query, setQuery] = useState('')
   const [results, setResults] = useState<Homeroom[]>([])
@@ -978,11 +988,15 @@ function HomeroomImport({ classroomId, onImported }: { classroomId: string; onIm
     let active = true
     setSearching(true)
     const t = setTimeout(async () => {
-      const data = await searchHomerooms(query)
-      if (active) { setResults(data); setSearching(false) }
+      const [data, years] = await Promise.all([searchHomerooms(query), loadAcademicYears()])
+      const yearCode = classroomYearCode(startDate, years)
+      if (active) {
+        setResults(yearCode ? data.filter(h => homeroomYearCode(h, years) === yearCode) : [])
+        setSearching(false)
+      }
     }, 200)
     return () => { active = false; clearTimeout(t) }
-  }, [query, open])
+  }, [query, open, startDate])
 
   const handleImport = async (hr: Homeroom) => {
     setImportingId(hr.id); setResult(null)
@@ -1045,7 +1059,7 @@ function HomeroomImport({ classroomId, onImported }: { classroomId: string; onIm
             {searching ? (
               <HomeroomRowsSkeleton />
             ) : results.length === 0 ? (
-              <p className="text-xs text-[#A1A1AA] py-2 px-1">No homerooms found.</p>
+              <p className="text-xs text-[#A1A1AA] py-2 px-1">No homerooms of this classroom&rsquo;s academic year{startDate ? ` (${startDate.slice(0, 4)}-${String(Number(startDate.slice(0, 4)) + 1).slice(-2)})` : ''} found.</p>
             ) : (
               results.map(hr => (
                 <div key={hr.id} className="flex items-center gap-2 py-1.5 px-2 border border-[#E4E4E7] rounded hover:bg-[#F5F5F5]">

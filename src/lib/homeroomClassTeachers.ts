@@ -1,5 +1,7 @@
 import { supabase } from './supabase'
 import { addClassroomMember, ClassroomMemberRole } from './classrooms'
+import { classroomTeachesFilter } from './classroomClasses'
+import { classroomYearCode, homeroomYearCode, homeroomsOfYearFilter, loadAcademicYears } from './classroomHomerooms'
 
 /**
  * A homeroom's class teacher follows the homeroom into every classroom it is
@@ -35,19 +37,23 @@ export async function staffRolesForClassTeachers(ids: string[]): Promise<{ id: s
 }
 
 /**
- * Class teachers of every homeroom for a grade + section. Used when a
- * classroom is created for that grade/section, mirroring how the matching
- * students and smart boards are auto-enrolled.
+ * Class teachers of every homeroom for a grade + section in one academic year.
+ * Used when a classroom is created for that grade/section, mirroring how the
+ * matching students and smart boards are auto-enrolled.
  */
 export async function fetchClassTeachersForGradeSection(
   grade: number,
   section: string,
+  /** The classroom's academic year: only that year's homerooms count. */
+  yearCode: string,
 ): Promise<{ id: string; role: ClassroomMemberRole }[]> {
+  const years = await loadAcademicYears()
   const { data, error } = await supabase
     .from('homerooms')
     .select('class_teacher_id')
     .eq('grade', grade)
     .ilike('section', section)
+    .or(homeroomsOfYearFilter(yearCode, years))
     .not('class_teacher_id', 'is', null)
 
   if (error) {
@@ -63,8 +69,8 @@ export async function fetchClassTeachersForGradeSection(
 }
 
 /**
- * Adds a homeroom's class teacher to every classroom of the homeroom's own
- * grade + section. Called when the class teacher is named or changed, so a
+ * Adds a homeroom's class teacher to every classroom teaching the homeroom's
+ * class (as its main class or an extra one) in the homeroom's academic year. Called when the class teacher is named or changed, so a
  * teacher assigned after the classrooms already exist still lands in them.
  * Returns how many classrooms they were added to (duplicates count as added).
  */
@@ -74,7 +80,7 @@ export async function enrolClassTeacherInMatchingClassrooms(
 ): Promise<number> {
   const { data: hr, error: hrErr } = await supabase
     .from('homerooms')
-    .select('grade, section')
+    .select('grade, section, academic_year, academic_year_id')
     .eq('id', homeroomId)
     .single()
 
@@ -85,12 +91,16 @@ export async function enrolClassTeacherInMatchingClassrooms(
 
   const { grade, section } = hr as { grade: number | null; section: string | null }
   if (grade == null || !section) return 0
+  const years = await loadAcademicYears()
+  const yearCode = homeroomYearCode(hr as { academic_year: string | null; academic_year_id: string | null }, years)
+  if (!yearCode) return 0
 
-  const { data: classrooms, error: cErr } = await supabase
+  const { data: found, error: cErr } = await supabase
     .from('classrooms')
-    .select('id')
-    .eq('grade', grade)
-    .ilike('section', section)
+    .select('id, start_date')
+    .or(classroomTeachesFilter(grade, section))
+  const classrooms = ((found ?? []) as { id: string; start_date: string | null }[])
+    .filter(c => classroomYearCode(c.start_date, years) === yearCode)
 
   if (cErr) {
     console.error('enrolClassTeacherInMatchingClassrooms classrooms error:', cErr)
@@ -101,8 +111,8 @@ export async function enrolClassTeacherInMatchingClassrooms(
   if (!teacher) return 0
 
   let added = 0
-  for (const c of classrooms ?? []) {
-    const ok = await addClassroomMember((c as { id: string }).id, teacher.id, teacher.role)
+  for (const c of classrooms) {
+    const ok = await addClassroomMember(c.id, teacher.id, teacher.role)
     if (ok) added++
   }
   return added

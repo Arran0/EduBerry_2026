@@ -4,6 +4,7 @@ import { addClassroomMember, Classroom } from './classrooms'
 import { staffRolesForClassTeachers } from './homeroomClassTeachers'
 import { compressImageIfNeeded } from './imageCompression'
 import { PROFILE_EMAIL } from './profileColumns'
+import { currentYearCode, homeroomsOfYearFilter, loadAcademicYears } from './classroomHomerooms'
 
 // Reuse the same four-state model as staff tasks / classroom progress.
 export type SmartboardTaskStatus = 'not_done' | 'partial' | 'done' | 'checked'
@@ -140,19 +141,26 @@ export async function addSmartboardToClassroom(classroomId: string, smartboardId
 export async function fetchSmartboardIdsForGradeSection(
   grade: number,
   section: string,
+  /** The classroom's academic year: only that year's homerooms count, and a
+   *  board's own profile class only for the year running now. */
+  yearCode: string,
 ): Promise<string[]> {
+  const years = await loadAcademicYears()
   const [profileRes, homeroomRes] = await Promise.all([
-    supabase
-      .from('profiles')
-      .select('id')
-      .eq('role', 'smartboard')
-      .eq('grade', grade)
-      .ilike('section', section),
+    yearCode === currentYearCode(years)
+      ? supabase
+          .from('profiles')
+          .select('id')
+          .eq('role', 'smartboard')
+          .eq('grade', grade)
+          .ilike('section', section)
+      : Promise.resolve({ data: [] as { id: string }[], error: null }),
     supabase
       .from('homerooms')
       .select('smartboard_id')
       .eq('grade', grade)
       .ilike('section', section)
+      .or(homeroomsOfYearFilter(yearCode, years))
       .not('smartboard_id', 'is', null),
   ])
 
