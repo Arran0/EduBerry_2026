@@ -55,7 +55,7 @@ import {
 } from '@/lib/attendance'
 import {
   PayrollCalibration, DEFAULT_PAYROLL_CALIBRATION, mergeCalibration, fetchPayrollCalibration,
-  computeStaffAttendanceStats, computePayrollRow, computeBonusAmounts, daysInMonth,
+  computeStaffAttendanceStats, computePayrollRow, computeBonusAmounts, daysInMonth, HALF_DAY_LEAVE_WEIGHT,
   PAYROLL_ITEM_LABELS, isAutoPayrollLabel,
 } from '@/lib/payroll'
 import {
@@ -907,7 +907,12 @@ export default function SalaryCycleDetailPage() {
       payByCash: r.pay_by_cash,
       baseAmount: Number(r.base_amount) || 0,
       workingDays,
-      daysWorked: workingDays - (leaveCount + lateCount + halfDayCount),
+      // A late day is a day worked; a half day is half of one (it is half a
+      // leave in the leave pool, see computePayrollRow). A closed cycle's sheet
+      // reads as it did when it was locked.
+      daysWorked: closed
+        ? workingDays - (leaveCount + lateCount + halfDayCount)
+        : workingDays - (leaveCount + halfDayCount * HALF_DAY_LEAVE_WEIGHT),
       leaveCount, lateCount, halfDayCount,
       lopAmount: lopLateRs + lopLeaveRs + lopHalfDayRs,
       salaryPerDay: c?.salaryPerDay ?? 0,
@@ -916,7 +921,7 @@ export default function SalaryCycleDetailPage() {
       extraOther: bonus + positiveManual,
       net,
     }
-  }), [records, computedRows, rowFigures])
+  }), [records, computedRows, rowFigures, closed])
 
   const period = cycle ? formatPeriod(cycle.period_month, cycle.period_year) : ''
 
@@ -1206,7 +1211,7 @@ export default function SalaryCycleDetailPage() {
                       const lopText = (
                         <span
                           className={`text-right text-[12px] font-semibold tabular-nums ${lopTotalRs > 0 ? 'text-[#BE123C]' : 'text-slate-400'}`}
-                          title={`${(c?.lopFromLeave ?? 0)} day(s) leave · ${(c?.lopFromLate ?? 0) + (c?.lopFromHalfDay ?? 0)} day(s) late or half day`}
+                          title={`Leave: ${c?.lopFromLeave ?? 0} day(s) after ${calibration.lop.leave.free_count} free · Half days, each half a leave in the same allowance: ${c?.lopFromHalfDay ?? 0} day(s) · Late: ${c?.lopFromLate ?? 0} day(s) after ${calibration.lop.late.free_count} free`}
                         >
                           {formatINR(lopTotalRs)}
                         </span>

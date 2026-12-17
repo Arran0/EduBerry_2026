@@ -169,3 +169,69 @@ export function validatePayment(
 
   return { ok: true }
 }
+
+// ── One payment across several bills ───────────────────────────────────────
+
+export type SpreadMode = 'oldest_first' | 'by_hand'
+
+export interface SpreadPlan {
+  /** What the ticked bills owe together. */
+  owed: Paise
+  /** Put against each bill, in the order shown; bills taking nothing left out. */
+  allocations: Allocation[]
+  allocated: Paise
+  /** Over what the bills owe: kept as the student's credit (if the school allows it). */
+  credited: Paise
+  check: { ok: true } | { ok: false; reason: string }
+}
+
+/**
+ * The counter's split of one payment over the bills the clerk ticked.
+ *
+ * Oldest first fills the bill due soonest, then the next. By hand, the clerk
+ * types each bill's share; no share may be more than that bill owes, and the
+ * amount taken is at least the shares' sum. Either way the school's rules on
+ * part payment, a minimum and overpayment apply to the whole payment against
+ * what the ticked bills owe together, as `validatePayment` does for one bill.
+ * fee_collect checks the bills again (school migration 0030).
+ */
+export function planSpread(
+  amount: Paise,
+  bills: PayableInvoice[],
+  rules: PaymentRules,
+  mode: SpreadMode = 'oldest_first',
+  byHand: Record<string, Paise> = {},
+  opts: { paidOn?: IsoDate; today?: IsoDate; canBackdate?: boolean } = {},
+): SpreadPlan {
+  const live = bills.filter(b => b.balance > 0)
+  const owed = live.reduce((s, b) => s + b.balance, 0)
+
+  if (mode === 'oldest_first') {
+    const r = allocate(amount, live, 'oldest_due_first')
+    return { owed, allocations: r.allocations, allocated: r.allocated, credited: r.credited,
+      check: live.length === 0 ? { ok: false, reason: 'None of the ticked bills owes anything.' } : validatePayment(amount, owed, rules, opts) }
+  }
+
+  const allocations: Allocation[] = []
+  let over: PayableInvoice | null = null
+  for (const b of orderInvoices(live, 'oldest_due_first')) {
+    const share = Math.max(0, Math.round(byHand[b.id] ?? 0))
+    if (share > b.balance) over = over ?? b
+    if (share > 0) allocations.push({ invoiceId: b.id, number: b.number, amount: Math.min(share, b.balance), remaining: b.balance - Math.min(share, b.balance) })
+  }
+  const allocated = allocations.reduce((s, a) => s + a.amount, 0)
+  const credited = Math.max(0, amount - allocated)
+  let check: SpreadPlan['check']
+  if (over) check = { ok: false, reason: `${over.number} owes ${over.balance / 100}; its share can't be more.` }
+  else if (allocated === 0) check = { ok: false, reason: 'Put an amount against at least one bill.' }
+  else if (amount < allocated) check = { ok: false, reason: 'The amount taken is less than the shares put against the bills.' }
+  else if (!rules.partialAllowed && allocations.some(a => a.remaining > 0)) {
+    check = { ok: false, reason: 'Part payment is switched off, so each bill paid has to be paid in full.' }
+  } else check = validatePayment(amount, owed, { ...rules, partialAllowed: true }, opts)
+  if (check.ok && !rules.partialAllowed && allocated < owed) {
+    // A ticked bill left out entirely is fine with part payment off: only the
+    // bills that take money must be cleared.
+    check = validatePayment(amount, allocated, rules, opts)
+  }
+  return { owed, allocations, allocated, credited, check }
+}

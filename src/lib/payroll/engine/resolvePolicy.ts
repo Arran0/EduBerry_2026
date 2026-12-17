@@ -184,7 +184,6 @@ export const BUILTIN_POLICY: PayrollPolicy = {
   lop: {
     late: { freeCount: 3, tiers: [{ count: null, lopDaysEach: 0.5 }] },
     leave: { freeCount: 1, tiers: [{ count: null, lopDaysEach: 1 }] },
-    halfDay: { freeCount: 0, tiers: [{ count: null, lopDaysEach: 0.5 }] },
   },
   leaveTreatment: {
     casual: 'paid', medical: 'paid', on_duty: 'paid', half_day: 'half', unapproved: 'lop',

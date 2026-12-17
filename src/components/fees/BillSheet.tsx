@@ -5,9 +5,10 @@
 //
 // Opened from a row on the Bills tab and from a bill on a student's fee
 // profile. Everything about the bill is here — what it charges, what has come
-// in against it and how, what is still owed — and so is the counter: the
-// amount is filled in with what this bill still owes, and what is recorded is
-// put against this bill, not spread across the family's others.
+// in against it and how, what is still owed — and so is the counter
+// (CounterPayment): the amount is filled in with what this bill still owes,
+// and what is recorded is put against this bill, not spread across the
+// family's others. Several bills at once are paid from the student's fee page.
 //
 // Cheques are cleared from here too. There is no separate cheque screen: a
 // bill paid by cheque shows the cheque, and the cheque's next step is a button
@@ -23,21 +24,20 @@ import ModalShell from '@/components/ui/ModalShell'
 import { useAcademicYear } from '@/contexts/AcademicYearContext'
 import { useFeePermissions } from '@/hooks/useFeePermissions'
 import { ADMIN, CHIP, FEE_ICON, fmtDate, inr } from '@/components/fees/ui'
-import { Notice, Segmented } from '@/components/fees/shell'
+import { Notice } from '@/components/fees/shell'
 import { DocNo } from '@/components/fees/glass'
 import { gradeLabel } from '@/lib/grades'
 import { todayIn } from '@/lib/fees/engine/dates'
-import { formatPaise, toPaise, toRupees } from '@/lib/fees/engine/money'
-import { validatePayment } from '@/lib/fees/engine/allocate'
 import { DEFAULT_FEE_SETTINGS, fetchFeeSettings, type PaymentRuleSettings } from '@/lib/fees/settings'
 import {
-  cancelInvoice, collectPayment, reversePayment, transitionInstrument,
-  type CollectResult, type PaymentMethod,
+  cancelInvoice, reversePayment, transitionInstrument,
+  type CollectResult,
 } from '@/lib/fees/invoices'
 import {
   MODE_LABEL, billState, fetchBillDetail, modeOf,
   type BillDetail, type BillPayment, type PayState, type Timing,
 } from '@/lib/fees/bills'
+import { CounterPayment, TakenPanel } from '@/components/fees/CounterPayment'
 import { buildInvoice, buildReceipt, printSpec } from '@/components/fees/statements/invoiceGenerate'
 import { downloadStatement } from '@/components/fees/statements/generate'
 
@@ -313,12 +313,12 @@ export default function BillSheet({
                 onDone={() => setTaken(null)}
               />
             ) : canCollect ? (
-              <RecordPayment
+              <CounterPayment
                 key={`${inv.id}-${inv.balance}`}
-                invoiceId={inv.id}
+                bills={[{ id: inv.id, number: inv.number, due_date: inv.due_date, seq: inv.seq ?? 0, balance: inv.balance }]}
                 studentId={inv.student_id}
+                studentName={student?.full_name ?? undefined}
                 yearId={inv.academic_year_id}
-                balance={inv.balance}
                 rules={rules}
                 today={today}
                 canBackdate={perms.can('fees.collect.backdate')}
@@ -475,252 +475,6 @@ function PaymentLine({
         </div>
       )}
     </div>
-  )
-}
-
-// ── Recording a payment ───────────────────────────────────────────────────
-
-type ModeKey = 'cash' | 'upi' | 'cheque' | 'bank_transfer' | 'other'
-
-const MODE_OPTIONS: { key: ModeKey; label: string }[] = [
-  { key: 'cash', label: 'Cash' },
-  { key: 'upi', label: 'UPI' },
-  { key: 'cheque', label: 'Cheque' },
-  { key: 'bank_transfer', label: 'Bank transfer' },
-  { key: 'other', label: 'Other' },
-]
-
-function RecordPayment({
-  invoiceId, studentId, yearId, balance, rules, today, canBackdate, showAmounts, onTaken,
-}: {
-  invoiceId: string
-  studentId: string
-  yearId: string
-  /** null when amounts are hidden from this account. */
-  balance: number | null
-  rules: PaymentRuleSettings
-  today: string
-  canBackdate: boolean
-  showAmounts: boolean
-  onTaken: (r: CollectResult) => void | Promise<void>
-}) {
-  const [amount, setAmount] = useState(balance !== null && showAmounts ? String(balance) : '')
-  const [mode, setMode] = useState<ModeKey>('cash')
-  const [instrumentKind, setInstrumentKind] = useState<'cheque' | 'dd'>('cheque')
-  const [other, setOther] = useState<'card' | 'wallet'>('card')
-  const [paidOn, setPaidOn] = useState(today)
-  const [reference, setReference] = useState('')
-  const [notes, setNotes] = useState('')
-  const [cheque, setCheque] = useState({ number: '', bank: '', instrument_date: today, is_postdated: false, present_on: '' })
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState<string | null>(null)
-
-  const method: PaymentMethod = mode === 'cheque' ? instrumentKind : mode === 'other' ? other : mode
-  const entered = toPaise(Number(amount) || 0)
-  const owed = balance === null ? null : toPaise(balance)
-
-  const validation = useMemo(() => validatePayment(entered, owed ?? entered, {
-    partialAllowed: rules.partial_allowed,
-    minPartialAmount: toPaise(rules.min_partial_amount),
-    allowOverpayment: rules.allow_overpayment,
-    allowBackdatedDays: rules.allow_backdated_days,
-  }, { paidOn, today, canBackdate }), [entered, owed, rules, paidOn, today, canBackdate])
-
-  const needsInstrument = mode === 'cheque'
-  const ready = validation.ok && entered > 0 && (!needsInstrument || cheque.number.trim().length > 0)
-  const extra = owed !== null && entered > owed ? entered - owed : 0
-
-  const submit = async () => {
-    setBusy(true); setError(null)
-    try {
-      const rupees = toRupees(entered)
-      const result = await collectPayment({
-        student_id: studentId,
-        academic_year_id: yearId,
-        amount: rupees,
-        method,
-        // Against this bill, never more than it owes. Anything over becomes a
-        // credit (the database does that). Without a visible balance the
-        // database splits it the usual way.
-        allocations: balance === null ? undefined : [{ invoice_id: invoiceId, amount: Math.min(rupees, balance) }],
-        paid_on: paidOn === today ? undefined : paidOn,
-        reference: reference.trim() || undefined,
-        notes: notes.trim() || undefined,
-        instrument: needsInstrument ? {
-          kind: instrumentKind,
-          number: cheque.number.trim(),
-          bank: cheque.bank.trim() || undefined,
-          instrument_date: cheque.instrument_date || undefined,
-          is_postdated: cheque.is_postdated,
-          present_on: cheque.is_postdated ? (cheque.present_on || undefined) : undefined,
-        } : null,
-      })
-      await onTaken(result)
-    } catch (e) {
-      setError(e instanceof Error ? e.message : 'That payment was not recorded.')
-    } finally {
-      setBusy(false)
-    }
-  }
-
-  const field = 'block'
-  const label = 'block text-[12px] font-medium text-slate-500 mb-1'
-
-  return (
-    <section className="px-4 sm:px-5 py-4 bg-[#FBFAF6]">
-      <h3 className="text-[13px] font-semibold text-slate-900">Record a payment</h3>
-      <p className="text-[12px] text-slate-500 mb-3">Put against this bill. The receipt is numbered the moment it is saved.</p>
-
-      <div className="grid gap-3 sm:grid-cols-2">
-        <label className={field}>
-          <span className={label}>Amount (₹)</span>
-          <input type="number" inputMode="decimal" min={0} value={amount} onChange={e => setAmount(e.target.value)}
-                 className={`${ADMIN.inputPlain} !text-[16px] font-semibold tabular-nums`} />
-        </label>
-        <label className={field}>
-          <span className={label}>Received on</span>
-          <input type="date" value={paidOn} max={today} disabled={!canBackdate}
-                 onChange={e => setPaidOn(e.target.value)} className={ADMIN.inputPlain} />
-        </label>
-        <div className="sm:col-span-2">
-          <span className={label}>Paid by</span>
-          {/* A grid of capsules rather than one switch, so five choices still
-              read in full on the narrowest phone. */}
-          <div role="radiogroup" aria-label="Paid by" className="grid grid-cols-3 sm:grid-cols-5 gap-1.5">
-            {MODE_OPTIONS.map(o => {
-              const on = o.key === mode
-              return (
-                <button key={o.key} type="button" role="radio" aria-checked={on} onClick={() => setMode(o.key)}
-                        className={`h-9 rounded-full px-2 text-[12.5px] font-semibold whitespace-nowrap transition active:scale-[0.97] ${
-                          on ? 'text-white bg-gradient-to-b from-[#3D3B40] to-[#27272A] shadow-[inset_0_1px_0_rgba(255,255,255,.16)]'
-                             : 'bg-white border border-[#E2DDD2] text-slate-700 hover:border-[#CFC8B8]'}`}>
-                  {o.key === 'bank_transfer'
-                    ? <><span className="min-[400px]:hidden">Bank</span><span className="max-[399px]:hidden">{o.label}</span></>
-                    : o.label}
-                </button>
-              )
-            })}
-          </div>
-        </div>
-
-        {mode === 'cheque' && (
-          <>
-            <div className="sm:col-span-2">
-              <Segmented<'cheque' | 'dd'> size="sm" value={instrumentKind} onChange={setInstrumentKind}
-                options={[{ key: 'cheque', label: 'Cheque' }, { key: 'dd', label: 'Demand draft' }]} />
-            </div>
-            <label className={field}>
-              <span className={label}>{instrumentKind === 'dd' ? 'Draft number' : 'Cheque number'}</span>
-              <input value={cheque.number} onChange={e => setCheque({ ...cheque, number: e.target.value })}
-                     className={ADMIN.inputPlain} inputMode="numeric" />
-            </label>
-            <label className={field}>
-              <span className={label}>Bank</span>
-              <input value={cheque.bank} onChange={e => setCheque({ ...cheque, bank: e.target.value })}
-                     className={ADMIN.inputPlain} />
-            </label>
-            <label className={field}>
-              <span className={label}>Dated</span>
-              <input type="date" value={cheque.instrument_date}
-                     onChange={e => setCheque({ ...cheque, instrument_date: e.target.value })} className={ADMIN.inputPlain} />
-            </label>
-            <label className={`${field} flex items-end`}>
-              <span className="flex items-center gap-2.5 h-9">
-                <input type="checkbox" checked={cheque.is_postdated}
-                       onChange={e => setCheque({ ...cheque, is_postdated: e.target.checked })}
-                       className="w-4 h-4 accent-[#27272A]" />
-                <span className="text-[13px] text-slate-700">Post-dated — present it later</span>
-              </span>
-            </label>
-            {cheque.is_postdated && (
-              <label className={`${field} sm:col-span-2`}>
-                <span className={label}>Present on</span>
-                <input type="date" value={cheque.present_on}
-                       onChange={e => setCheque({ ...cheque, present_on: e.target.value })}
-                       className={`${ADMIN.inputPlain} sm:max-w-[220px]`} />
-                <span className="block text-[12px] text-[#7A5D12] mt-1">
-                  The bill stays unpaid until the cheque clears. The receipt says so if anyone scans it.
-                </span>
-              </label>
-            )}
-          </>
-        )}
-
-        {mode === 'other' && (
-          <label className={field}>
-            <span className={label}>Method</span>
-            <select value={other} onChange={e => setOther(e.target.value as 'card' | 'wallet')} className={ADMIN.inputPlain}>
-              <option value="card">Card</option>
-              <option value="wallet">Wallet</option>
-            </select>
-          </label>
-        )}
-
-        {mode !== 'cash' && (
-          <label className={`${field} ${mode === 'other' ? '' : 'sm:col-span-2'}`}>
-            <span className={label}>Reference</span>
-            <input value={reference} onChange={e => setReference(e.target.value)}
-                   placeholder={mode === 'upi' ? 'UPI transaction ID' : mode === 'bank_transfer' ? 'UTR number' : 'Slip or transaction ID'}
-                   className={ADMIN.inputPlain} />
-          </label>
-        )}
-
-        <label className={`${field} sm:col-span-2`}>
-          <span className={label}>Note</span>
-          <input value={notes} onChange={e => setNotes(e.target.value)} className={ADMIN.inputPlain} />
-        </label>
-      </div>
-
-      {!canBackdate && (
-        <p className="text-[12px] text-slate-500 mt-2">Changing the date needs the backdating permission.</p>
-      )}
-      {!validation.ok && entered > 0 && (
-        <p className="mt-3 text-[12.5px] text-[#962C2C] flex items-start gap-1.5">
-          <AlertTriangle size={14} className="mt-0.5 flex-shrink-0" /> {validation.reason}
-        </p>
-      )}
-      {validation.ok && extra > 0 && (
-        <p className="mt-3 text-[12.5px] text-[#7A5D12]">
-          {formatPaise(extra)} more than this bill owes — kept as a credit for the student&rsquo;s next bill.
-        </p>
-      )}
-      {error && <p className="mt-3 text-[12.5px] text-[#962C2C]">{error}</p>}
-
-      <button onClick={() => void submit()} disabled={busy || !ready} className={`${ADMIN.goldBtn} mt-4 w-full sm:w-auto !h-10 !px-5 !text-[13.5px]`}>
-        {busy ? <Loader2 size={15} className="animate-spin" /> : <Receipt size={15} />}
-        {busy ? 'Recording' : `Record ${entered > 0 && showAmounts ? formatPaise(entered) : 'payment'}`}
-      </button>
-    </section>
-  )
-}
-
-function TakenPanel({ result, showAmounts, onPrint, onDone }: {
-  result: CollectResult
-  showAmounts: boolean
-  onPrint: (thermal: boolean) => void
-  onDone: () => void
-}) {
-  return (
-    <section className="px-4 sm:px-5 py-5 bg-[#F1F8F3] text-center">
-      <div className="w-11 h-11 mx-auto rounded-full bg-white border border-[#C6E3D2] flex items-center justify-center">
-        <Check size={20} className="text-[#1F6B42]" />
-      </div>
-      <p className="mt-2 text-[13px] text-slate-600">Payment recorded</p>
-      <p className="text-[17px] font-bold text-slate-900 break-words">{result.receipt_no}</p>
-      {result.status === 'pending' && (
-        <p className="text-[12.5px] text-[#7A5D12] mt-1.5 max-w-sm mx-auto">
-          Held against an uncleared cheque. The bill stays open until it clears.
-        </p>
-      )}
-      {showAmounts && result.credited > 0 && (
-        <p className="text-[12.5px] text-slate-600 mt-1.5">{inr(result.credited)} kept as a credit for the next bill.</p>
-      )}
-      <div className="mt-4 flex flex-wrap justify-center gap-2">
-        <button onClick={() => onPrint(true)} className={ADMIN.darkBtn}><Printer size={14} /> Print receipt</button>
-        <button onClick={() => onPrint(false)} className={ADMIN.ghostBtn}><FileText size={14} /> A4 receipt</button>
-        <button onClick={onDone} className={ADMIN.ghostBtn}>Done</button>
-      </div>
-    </section>
   )
 }
 

@@ -89,16 +89,15 @@ export default function CycleCalibrationCompact({ calibration, onChange }: {
             onChange={r => onChange({ ...calibration, lop: { ...lop, late: r } })} />
           <LopRow label="Leave days" rule={lop.leave}
             onChange={r => onChange({ ...calibration, lop: { ...lop, leave: r } })} />
-          <LopRow label="Half days" rule={lop.halfDay}
-            onChange={r => onChange({ ...calibration, lop: { ...lop, halfDay: r } })} />
         </div>
+        <p className="text-xs text-[#71717A] mt-1">A half day counts as half a leave day: it uses half a free leave, and the leave steps price the total.</p>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 mt-1 pt-2 border-t border-[#EEEAE1]">
           <Field label="Late grace" title="Arriving within this many minutes of the cutoff does not count as late.">
             <UnitInput value={lop.lateGraceMinutes} step={1} integer unit="min"
               onChange={v => onChange({ ...calibration, lop: { ...lop, lateGraceMinutes: num(v, true) } })} />
           </Field>
-          <Field label="Half-day grace" title="Leaving within this many minutes of the cutoff counts as a full day.">
+          <Field label="Half-day grace" title="Leaving within this many minutes of the cutoff is not a half day. If the morning was late, it counts as a late instead.">
             <UnitInput value={lop.halfDayGraceMinutes} step={1} integer unit="min"
               onChange={v => onChange({ ...calibration, lop: { ...lop, halfDayGraceMinutes: num(v, true) } })} />
           </Field>

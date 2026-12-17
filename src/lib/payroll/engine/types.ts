@@ -238,12 +238,14 @@ export interface LopRule {
 export type LeaveTreatment = 'paid' | 'unpaid' | 'half' | 'lop'
 
 export interface PayrollPolicy {
-  lop: { late: LopRule; leave: LopRule; halfDay: LopRule }
+  /** Half days have no rule of their own: each is `halfDayFraction` of a leave in `leave`. */
+  lop: { late: LopRule; leave: LopRule }
   /** How each leave type is paid. Keys match `LeaveType` in src/lib/leave.ts plus 'unapproved'. */
   leaveTreatment: Record<string, LeaveTreatment>
   /** What a day of pay is divided by. */
   lopBasis: 'calendar_days' | 'working_days' | 'fixed_days'
   fixedDays: number
+  /** What a half day weighs in the leave pool (0.5: half a leave). */
   halfDayFraction: number
   lateGraceMinutes: number
   /** LOP days are rounded to this granularity — 0.5 for half-day precision, 0 to disable. */
