@@ -8,6 +8,7 @@ import { UserCheck, CalendarDays } from 'lucide-react'
 import { STAFF_ATTENDANCE_BANNER_DEFAULT } from '@/lib/pageConfig'
 import dynamic from 'next/dynamic'
 import { motion, AnimatePresence } from 'framer-motion'
+import { SmoothHeight } from '@/components/ui/Grow'
 import { useStaffLeaveNotifications } from '@/hooks/useLeaveNotifications'
 
 const StaffCheckIn = dynamic(() => import('@/components/attendance/StaffCheckIn'), {
@@ -273,13 +274,16 @@ export default function StaffAttendancePage() {
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.25, ease: 'easeOut' }}
             >
-              <StaffCheckIn
-                staffId={user.id}
-                geofenceConfig={geofenceConfig}
-                lateCutoff={lateCutoff}
-                exempt={exempt}
-                onCheckedIn={bumpRefresh}
-              />
+              {/* Grows from its skeleton to the real hero (design language, "grow"). */}
+              <SmoothHeight>
+                <StaffCheckIn
+                  staffId={user.id}
+                  geofenceConfig={geofenceConfig}
+                  lateCutoff={lateCutoff}
+                  exempt={exempt}
+                  onCheckedIn={bumpRefresh}
+                />
+              </SmoothHeight>
             </motion.div>
 
             {/* A fixed box, a quarter taller than the screen under the navbar

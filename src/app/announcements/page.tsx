@@ -21,7 +21,7 @@ import {
 } from '@/lib/pageConfig'
 import { hexToLuminance, sampleImageLuminance } from '@/lib/luminance'
 import { BANNER_TEXTURE_URI, swatchBackground, isDarkLum } from '@/lib/bannerStyle'
-import BannerSlide from '@/components/BannerSlide'
+import BannerSlide, { BannerImage } from '@/components/BannerSlide'
 
 // ── Team → grade mapping ──────────────────────────────────────────────────────
 
@@ -142,7 +142,7 @@ export default function AnnouncementsPage() {
   const bannerOnDark = isDarkLum(bannerLum)
 
   const bannerBg: React.CSSProperties = activeCfg.imageUrl
-    ? { backgroundImage: `url(${activeCfg.imageUrl}), linear-gradient(140deg, ${activeCfg.gradFrom} 0%, ${activeCfg.gradTo} 100%)`, backgroundSize: 'cover, auto', backgroundPosition: 'center' }
+    ? { backgroundImage: `linear-gradient(140deg, ${activeCfg.gradFrom} 0%, ${activeCfg.gradTo} 100%)` }
     : { backgroundImage: `${BANNER_TEXTURE_URI}, linear-gradient(140deg, ${activeCfg.gradFrom} 0%, ${activeCfg.gradTo} 100%)`, backgroundSize: '180px, auto', backgroundBlendMode: 'soft-light' }
 
   if (!user || !profile) return null
@@ -155,6 +155,7 @@ export default function AnnouncementsPage() {
         {/* ── Immersive full-bleed banner ── */}
         <BannerSlide>
               <div className="relative overflow-hidden" style={bannerBg}>
+          {activeCfg.imageUrl && <BannerImage src={activeCfg.imageUrl} />}
           {/* Radial sheen */}
           <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top_right,rgba(255,255,255,0.12),transparent_65%)] pointer-events-none" />
 

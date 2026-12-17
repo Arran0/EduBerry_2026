@@ -588,7 +588,9 @@ function InlineSheet({
 // ─── Main Dashboard ───────────────────────────────────────────────────────────
 
 export default function StaffAttendanceDashboard({ staffId }: { staffId: string }) {
-  const [recents, setRecents] = useState<SlimHomeroom[]>([])
+  // Read at once, not after the first paint: an empty first frame showed "No
+  // recent homerooms" for a moment before the cards replaced it.
+  const [recents, setRecents] = useState<SlimHomeroom[]>(() => readRecents(staffId).slice(0, 3))
   const [expandedId, setExpandedId] = useState<string | null>(null)
   const [query, setQuery] = useState('')
   const [searchResults, setSearchResults] = useState<Homeroom[]>([])
@@ -643,7 +645,7 @@ export default function StaffAttendanceDashboard({ staffId }: { staffId: string 
   return (
     // One glass pane, like the student view and the report below it: the
     // header and the finder on the glass, each recent homeroom a solid card.
-    <div className="lg-pane p-2 sm:p-2.5">
+    <div className="lg-pane p-2 sm:p-2.5 animate-fade-in">
       <div className="relative space-y-2">
 
       {/* ── Header ── */}

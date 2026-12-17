@@ -1,6 +1,7 @@
 'use client'
 
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react'
+import { GrowIn } from '@/components/ui/Grow'
 import dynamic from 'next/dynamic'
 import { AnimatePresence } from 'framer-motion'
 import { Plus, AlertTriangle, Star, HelpCircle, FileSpreadsheet, Maximize2, ChevronDown, ChevronLeft, ChevronRight, CalendarDays, CalendarClock, Loader2 } from 'lucide-react'
@@ -596,7 +597,9 @@ export default function WeeklyCalendar({
         </div>
       </div>
 
-      {/* An empty week: the timetable offer, or why there isn't one. */}
+      {/* An empty week: the timetable offer, or why there isn't one. It grows
+          into place rather than appearing (design language, "grow"). */}
+      <GrowIn show={!!offer}>
       {offer && (
         <div className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-[14px] border border-amber-200/80 bg-amber-50/80 px-3.5 py-2">
           <CalendarClock size={16} className="text-amber-600 flex-shrink-0" />
@@ -615,6 +618,7 @@ export default function WeeklyCalendar({
           )}
         </div>
       )}
+      </GrowIn>
 
       {/* Day view: the seven days to pick from, then that day's periods. */}
       {showDay && !loading && (

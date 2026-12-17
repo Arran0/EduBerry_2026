@@ -12,7 +12,7 @@ import {
   uploadSiteAsset,
 } from '@/lib/pageConfig'
 import { sampleImageLuminance } from '@/lib/luminance'
-import BannerSlide from '@/components/BannerSlide'
+import BannerSlide, { BannerImage } from '@/components/BannerSlide'
 import { BANNER_TEXTURE_URI, swatchBackground, gradientLuminance, isDarkLum } from '@/lib/bannerStyle'
 
 interface PageBannerProps {
@@ -138,9 +138,9 @@ export default function PageBanner({
   const backColor = onDark ? 'text-white/70 hover:text-white' : 'text-slate-600 hover:text-slate-900'
   const iconBoxClass = onDark ? 'bg-white/20 border-white/20' : 'bg-white/60 border-white/50'
 
-  // An image sits over its gradient, so one still loading shows colour, not a gap.
+  // The photo (BannerImage) sits over its gradient and fades in once loaded.
   const bannerStyle: React.CSSProperties = activeCfg.imageUrl
-    ? { backgroundImage: `url(${activeCfg.imageUrl}), linear-gradient(140deg, ${activeCfg.gradFrom} 0%, ${activeCfg.gradTo} 100%)`, backgroundSize: 'cover, auto', backgroundPosition: 'center' }
+    ? { backgroundImage: `linear-gradient(140deg, ${activeCfg.gradFrom} 0%, ${activeCfg.gradTo} 100%)` }
     : { backgroundImage: `${BANNER_TEXTURE_URI}, linear-gradient(140deg, ${activeCfg.gradFrom} 0%, ${activeCfg.gradTo} 100%)`, backgroundSize: '180px, auto', backgroundBlendMode: 'soft-light' }
 
   return (
@@ -149,6 +149,8 @@ export default function PageBanner({
             className={`relative overflow-hidden${elevated ? ' sheen sheen-animate' : ''}`}
             style={bannerStyle}
           >
+      {activeCfg.imageUrl && <BannerImage src={activeCfg.imageUrl} />}
+
       {/* Scrim — stronger for photos */}
       {activeCfg.imageUrl && (
         <div className="absolute inset-0 bg-gradient-to-b from-black/20 via-black/10 to-transparent" />

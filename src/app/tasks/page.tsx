@@ -8,8 +8,8 @@ import { useAuth } from '@/contexts/AuthContext'
 import { canViewTeamAnalytics, UserProfile } from '@/lib/supabase'
 import { fetchTeamMembers } from '@/lib/tasks'
 import { useTaskNotifications } from '@/hooks/useTaskNotifications'
-import { motion, AnimatePresence, animate, useMotionValue, useReducedMotion } from 'framer-motion'
-import BannerSlide, { BANNER_SLIDE_IN } from '@/components/BannerSlide'
+import { motion, AnimatePresence, useReducedMotion } from 'framer-motion'
+import BannerSlide, { BannerImage, BANNER_SLIDE_OUT, slide } from '@/components/BannerSlide'
 import {
   CalendarDays,
   BarChart3,
@@ -94,35 +94,37 @@ function TasksPageContent() {
   const imageInputRef = useRef<HTMLInputElement>(null)
   const [bannerLum, setBannerLum] = useState(0)
 
-  /* The banner greets, then makes way for the week: it glides in, holds
-     still for half a second, then slides slowly up under the navbar, taking
-     the page up with it. The move is a transform on the banner and the page
-     together; once it lands the banner is removed and the transform reset in
-     the same frame, so the page is laid out once, not on every frame. Kept
-     open while an admin edits it (Admin Space → Design edits it any time). */
+  /* The banner greets, then makes way for the week: it is there, in place,
+     when the page opens, holds still for a moment, then slides slowly up
+     under the navbar with the page attached. The move is a compositor
+     transform on the banner and page together; when it lands the banner is
+     removed and the transform dropped in the same frame, so the page is laid
+     out once. Kept while an admin edits it (Admin Space → Design edits it any
+     time). */
   const reduceMotion = useReducedMotion()
   const bannerRef = useRef<HTMLDivElement>(null)
-  const pageY = useMotionValue(0)
+  const pageRef = useRef<HTMLDivElement>(null)
   const [bannerHidden, setBannerHidden] = useState(false)
   const editingBannerRef = useRef(false)
   editingBannerRef.current = editingBanner
   useEffect(() => {
     let cancelled = false
-    let slide: ReturnType<typeof animate> | null = null
+    let anims: Animation[] = []
     const hold = window.setTimeout(() => {
-      const el = bannerRef.current
-      if (cancelled || !el || editingBannerRef.current) return
+      const banner = bannerRef.current
+      const page = pageRef.current
+      if (cancelled || !banner || !page || editingBannerRef.current) return
       const hide = () => {
         if (cancelled) return
         flushSync(() => setBannerHidden(true))
-        pageY.set(0)
+        anims.forEach(a => a.cancel())
       }
       if (reduceMotion) { hide(); return }
-      slide = animate(pageY, -el.offsetHeight, { duration: 1.8, ease: [0.65, 0, 0.35, 1] })
-      slide.then(hide)
-    }, (reduceMotion ? 0 : BANNER_SLIDE_IN.duration * 1000) + 500)
-    return () => { cancelled = true; window.clearTimeout(hold); slide?.stop() }
-  }, [pageY, reduceMotion])
+      anims = slide([page], 0, -banner.offsetHeight, BANNER_SLIDE_OUT, true)
+      anims[0].onfinish = hide
+    }, 700)
+    return () => { cancelled = true; window.clearTimeout(hold); anims.forEach(a => a.cancel()) }
+  }, [reduceMotion])
 
   const showTeamAnalytics  = profile ? canViewTeamAnalytics(profile.role) : false
   const canAssignToOthers  = profile ? ['coordinator', 'principal', 'admin'].includes(profile.role) : false
@@ -277,7 +279,7 @@ function TasksPageContent() {
   const bannerOnDark = isDarkLum(bannerLum)
 
   const bannerBg: React.CSSProperties = activeCfg.imageUrl
-    ? { backgroundImage: `url(${activeCfg.imageUrl}), linear-gradient(140deg, ${activeCfg.gradFrom} 0%, ${activeCfg.gradTo} 100%)`, backgroundSize: 'cover, auto', backgroundPosition: 'center' }
+    ? { backgroundImage: `linear-gradient(140deg, ${activeCfg.gradFrom} 0%, ${activeCfg.gradTo} 100%)` }
     : { backgroundImage: `${BANNER_TEXTURE_URI}, linear-gradient(140deg, ${activeCfg.gradFrom} 0%, ${activeCfg.gradTo} 100%)`, backgroundSize: '180px, auto', backgroundBlendMode: 'soft-light' }
 
   // ── Render ──
@@ -285,12 +287,13 @@ function TasksPageContent() {
   return (
     <ProtectedLayout staffOnly>
       <div data-page-theme="tasks">
-      <motion.div style={{ y: pageY }}>
+      <div ref={pageRef}>
 
         {/* ── Full-bleed banner ── */}
         {!bannerHidden && (
-            <BannerSlide ref={bannerRef}>
+            <BannerSlide ref={bannerRef} slideIn={false}>
               <div className="relative overflow-hidden sheen sheen-animate" style={bannerBg}>
+          {activeCfg.imageUrl && <BannerImage src={activeCfg.imageUrl} />}
           {/* Radial sheen */}
           <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top_right,rgba(255,255,255,0.12),transparent_65%)] pointer-events-none" />
           {/* Decorative background icon */}
@@ -571,7 +574,7 @@ function TasksPageContent() {
         </motion.div>
         </div>
 
-      </motion.div>
+      </div>
       </div>
     </ProtectedLayout>
   )

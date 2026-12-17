@@ -1,40 +1,96 @@
 'use client'
 
-import React, { forwardRef } from 'react'
-import { motion, useReducedMotion } from 'framer-motion'
+import React, { forwardRef, useImperativeHandle, useLayoutEffect, useRef, useState } from 'react'
+import { useReducedMotion } from 'framer-motion'
 
-/** The banner's glide: slow, and easing out so it settles rather than stops. */
-export const BANNER_SLIDE_IN = { duration: 1.3, ease: [0.16, 1, 0.3, 1] } as const
+/** The banner's entrance: slow, easing out so it settles rather than stops. */
+export const BANNER_SLIDE_IN = { durationMs: 1400, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' }
+/** Task Manager's exit: eased at both ends, slower still. */
+export const BANNER_SLIDE_OUT = { durationMs: 1800, easing: 'cubic-bezier(0.65, 0, 0.35, 1)' }
+
+/**
+ * What moves with the banner: the banner and everything after it on the page.
+ * When the banner opens its container, the container moves as one piece;
+ * otherwise the banner and each later sibling move together.
+ */
+export function bannerAndPage(banner: HTMLElement): HTMLElement[] {
+  const parent = banner.parentElement
+  if (parent && parent.firstElementChild === banner && parent !== document.body) return [parent]
+  const els: HTMLElement[] = [banner]
+  for (let el = banner.nextElementSibling; el; el = el.nextElementSibling) els.push(el as HTMLElement)
+  return els
+}
+
+/** Moves `els` by the same keyframes on the compositor (Web Animations), so a
+ *  busy page (data arriving, lists rendering) cannot make the motion stutter. */
+export function slide(els: HTMLElement[], from: number, to: number, timing: { durationMs: number; easing: string }, keep = false): Animation[] {
+  return els.map(el => el.animate(
+    [{ transform: `translateY(${from}px)` }, { transform: `translateY(${to}px)` }],
+    { duration: timing.durationMs, easing: timing.easing, fill: keep ? 'forwards' : 'none' },
+  ))
+}
 
 interface BannerSlideProps {
   children: React.ReactNode
   className?: string
+  /** False when the banner is to be shown already in place (Task Manager). */
+  slideIn?: boolean
 }
 
 /**
- * A page banner's slot. It is laid out at the banner's full height from the
- * first frame, so nothing under it ever moves; the banner glides down into it
- * from under the navbar. Only a transform runs, so the page is never re-laid
- * out while it moves, which keeps it smooth on low-end phones.
+ * A page banner's place. It is laid out at the banner's full height from the
+ * first frame; the banner then slides down from under the navbar and the
+ * page below comes down with it, attached, as one piece. Only a transform
+ * moves, so the page is laid out once.
  *
- * It used to wait for the banner's settings and image, then grow from height
- * 0 on a spring: everything below jumped down once it arrived and bounced as
- * the spring overshot.
+ * It used to wait for the banner's settings and image and then grow from
+ * height 0 on a spring, pushing the page down and bouncing; then (briefly) the
+ * banner slid inside its own box while the page stood still beneath it.
  */
-const BannerSlide = forwardRef<HTMLDivElement, BannerSlideProps>(function BannerSlide({ children, className = '' }, ref) {
+const BannerSlide = forwardRef<HTMLDivElement, BannerSlideProps>(function BannerSlide({ children, className = '', slideIn = true }, ref) {
+  const box = useRef<HTMLDivElement>(null)
+  useImperativeHandle(ref, () => box.current as HTMLDivElement)
   const reduceMotion = useReducedMotion()
+
+  useLayoutEffect(() => {
+    const el = box.current
+    if (!el || !slideIn || reduceMotion) return
+    const anims = slide(bannerAndPage(el), -el.offsetHeight, 0, BANNER_SLIDE_IN)
+    return () => anims.forEach(a => a.cancel())
+    // Once, on arrival: later changes to the banner do not replay it.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
   return (
-    <div ref={ref} className={`relative overflow-hidden ${className}`}>
-      <motion.div
-        initial={reduceMotion ? false : { y: '-100%' }}
-        animate={{ y: 0 }}
-        transition={BANNER_SLIDE_IN}
-        style={{ willChange: 'transform' }}
-      >
-        {children}
-      </motion.div>
+    <div ref={box} className={`relative ${className}`}>
+      {children}
     </div>
   )
 })
 
 export default BannerSlide
+
+/**
+ * A banner's photo, over its gradient. It fades in once it has loaded, so a
+ * slow image never pops in; one already in the browser's cache shows at once.
+ */
+export function BannerImage({ src }: { src: string }) {
+  const img = useRef<HTMLImageElement>(null)
+  const [loaded, setLoaded] = useState(false)
+  useLayoutEffect(() => {
+    setLoaded(!!img.current?.complete && (img.current?.naturalWidth ?? 0) > 0)
+  }, [src])
+  return (
+    // eslint-disable-next-line @next/next/no-img-element
+    <img
+      ref={img}
+      src={src}
+      alt=""
+      aria-hidden
+      decoding="async"
+      onLoad={() => setLoaded(true)}
+      className="absolute inset-0 w-full h-full object-cover pointer-events-none select-none"
+      style={{ opacity: loaded ? 1 : 0, transition: 'opacity 700ms ease-out' }}
+    />
+  )
+}

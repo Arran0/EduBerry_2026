@@ -1,18 +1,22 @@
 'use client'
 
-import React, { Suspense, useState, useEffect, useCallback, useMemo, useRef, useId } from 'react'
+import React, { Suspense, lazy, useState, useEffect, useCallback, useMemo, useRef, useId } from 'react'
 import { createPortal } from 'react-dom'
 import { motion, AnimatePresence, useReducedMotion } from 'framer-motion'
 import { useRouter, useSearchParams } from 'next/navigation'
 import ProtectedLayout from '@/components/ProtectedLayout'
 import PageBanner from '@/components/PageBanner'
+import { SmoothHeight } from '@/components/ui/Grow'
+import RecentHomeroomsSkeleton, { recentHomeroomCount } from '@/components/attendance/RecentHomeroomsSkeleton'
 import { useAuth } from '@/contexts/AuthContext'
 import { isStaffRole } from '@/lib/supabase'
 import { ClipboardList, Home, CheckCircle2, BookOpen, Briefcase, AlertCircle, Clock, MinusCircle, Plane, CalendarDays, ChevronLeft, ChevronsRight, Users, X, Search, Check } from 'lucide-react'
 import { ATTENDANCE_BANNER_DEFAULT } from '@/lib/pageConfig'
 import dynamic from 'next/dynamic'
 import DonutChart from '@/components/charts/DonutChart'
-const StaffAttendanceDashboard = dynamic(() => import('@/components/attendance/StaffAttendanceDashboard'))
+// Lazy, so the page owns its placeholder: a skeleton with the real number of
+// cards, that the real pane grows from (design language, "grow").
+const StaffAttendanceDashboard = lazy(() => import('@/components/attendance/StaffAttendanceDashboard'))
 const AttendanceCalendar       = dynamic(() => import('@/components/attendance/AttendanceCalendar'), { loading: () => <CalendarSkeleton /> })
 // The whole Student OD / Leave app, hosted here in a popup. Loaded on demand —
 // its lists and form are dead weight until someone opens it.
@@ -375,8 +379,10 @@ function StudentAttendanceView({ studentId, readOnly, refreshKey = 0 }: { studen
           )}
 
           {/* ── The year so far ── */}
-          {!yearlySummary && selectedHomeroomId && <YearlySummarySkeleton />}
-          {yearlySummary && <YearOverview summary={yearlySummary} />}
+          <SmoothHeight>
+            {!yearlySummary && selectedHomeroomId && <YearlySummarySkeleton />}
+            {yearlySummary && <div className="animate-fade-in"><YearOverview summary={yearlySummary} /></div>}
+          </SmoothHeight>
         </div>
 
         {/* ── Monthly calendar ── */}
@@ -1499,7 +1505,13 @@ function StudentAttendanceReport({ scopeHomerooms }: StudentAttendanceReportProp
 // ─── Staff View ───────────────────────────────────────────────────────────────
 
 function StaffAttendanceView({ staffId }: { staffId: string }) {
-  return <StaffAttendanceDashboard staffId={staffId} />
+  return (
+    <SmoothHeight>
+      <Suspense fallback={<RecentHomeroomsSkeleton count={recentHomeroomCount(staffId)} />}>
+        <StaffAttendanceDashboard staffId={staffId} />
+      </Suspense>
+    </SmoothHeight>
+  )
 }
 
 // ─── Page (inner content — isolated so useSearchParams is inside Suspense) ────
@@ -1548,12 +1560,12 @@ function AttendanceContent({ user, isStaff, isManager, bannerEditing, refreshKey
           >
             <ChevronLeft size={14} /> Back
           </button>
-          <StudentAttendanceView studentId={studentParam} readOnly refreshKey={refreshKey} />
+          <SmoothHeight><StudentAttendanceView studentId={studentParam} readOnly refreshKey={refreshKey} /></SmoothHeight>
         </>
       ) : isStaff && user ? (
         <StaffAttendanceView staffId={user.id} />
       ) : user ? (
-        <StudentAttendanceView studentId={user.id} refreshKey={refreshKey} />
+        <SmoothHeight><StudentAttendanceView studentId={user.id} refreshKey={refreshKey} /></SmoothHeight>
       ) : null}
 
       {/* Student attendance report — whole school for managers, own homerooms

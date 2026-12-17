@@ -18,7 +18,7 @@ import { sortByLastVisited } from '@/lib/classroomVisits'
 import ClassroomGridItems from '@/components/classrooms/ClassroomGridItems'
 import { useAutoLoadMore } from '@/hooks/useAutoLoadMore'
 import ScrollRailFrame from '@/components/ui/ScrollRailFrame'
-import BannerSlide from '@/components/BannerSlide'
+import BannerSlide, { BannerImage } from '@/components/BannerSlide'
 import ShowOnHomeToggle from '@/components/ui/ShowOnHomeToggle'
 import { readCachedClassrooms, writeCachedClassrooms } from '@/lib/classroomsCache'
 import { useGridColumns } from '@/hooks/useGridColumns'
@@ -366,14 +366,7 @@ export default function AcademicsPage() {
           className="relative overflow-hidden"
           style={{ backgroundImage: gradientBg, backgroundSize: '180px, auto', backgroundBlendMode: 'soft-light' }}
         >
-          {bannerImage && (
-            <img
-              src={bannerImage}
-              alt=""
-              decoding="async"
-              className="absolute inset-0 w-full h-full object-cover"
-            />
-          )}
+          {bannerImage && <BannerImage src={bannerImage} />}
           <div className="absolute -bottom-8 -right-6 opacity-[0.08] pointer-events-none select-none" aria-hidden>
             <GraduationCap size={150} className={onDark ? 'text-white' : 'text-slate-900'} />
           </div>
