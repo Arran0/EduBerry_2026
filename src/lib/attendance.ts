@@ -3075,7 +3075,10 @@ export async function fetchAttendanceTimingDeltas(
     let lateByMinutes = 0
     let earlyByMinutes = 0
 
-    if (r.status === 'late' && r.check_in_time) {
+    // A half day's morning is measured too: if its early checkout is excused
+    // by the half-day grace, payroll charges what the morning was instead
+    // (chargeForDay in payroll.ts), so it has to know whether that was late.
+    if ((r.status === 'late' || r.status === 'half_day') && r.check_in_time) {
       const cutoff = resolveLateCutoff(timings, r.staff_id, globalConfig.late_cutoff)
       const cutoffMinutes = minutesFromCutoff(cutoff)
       if (cutoffMinutes !== null) {

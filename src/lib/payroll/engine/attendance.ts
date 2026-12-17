@@ -82,6 +82,51 @@ export function calcLopDays(count: number, rule: LopRule): number {
   return round2(priceOccurrences(count, rule).reduce((s, o) => s + o.lopDays, 0))
 }
 
+/** LOP days for the excess stretch [from, to): the last tier's rate carries on for ever. */
+function excessCost(from: number, to: number, rule: LopRule): number {
+  const a = Math.max(0, from)
+  const b = Math.max(0, to)
+  if (b <= a || rule.tiers.length === 0) return 0
+  let days = 0
+  let start = 0
+  for (let i = 0; i < rule.tiers.length; i++) {
+    const t = rule.tiers[i]
+    const end = t.count === null || i === rule.tiers.length - 1 ? Infinity : start + t.count
+    const lo = Math.max(a, start)
+    const hi = Math.min(b, end)
+    if (hi > lo) days += (hi - lo) * t.lopDaysEach
+    if (end >= b) break
+    start = end
+  }
+  return days
+}
+
+/**
+ * Prices a run of leave-pool occurrences of different weights, in date order:
+ * a full day weighs 1, a half day 0.5 (P5, 9 Dec 2026). Each one first uses
+ * whatever free leave is left, then its excess is priced along the tiers, so
+ * a half day can be half free and half charged. The total depends only on the
+ * total weight, which is what keeps it equal to the Salary module's
+ * `computePayrollRow`.
+ */
+export function priceWeighted(weights: number[], rule: LopRule): { lopDays: number; note: string }[] {
+  const free = Math.max(0, rule.freeCount)
+  let used = 0
+  return weights.map(w => {
+    const before = used
+    used += w
+    const freePart = Math.max(0, Math.min(used, free) - before)
+    const lopDays = round2(excessCost(before - free, used - free, rule))
+    const left = Math.max(0, free - used)
+    let note: string
+    if (lopDays === 0 && freePart > 0) note = `uses ${freePart} of the ${free} free leave; ${left} left`
+    else if (rule.tiers.length === 0) note = 'no LOP tiers are configured, so nothing is charged'
+    else if (freePart > 0) note = `${freePart} from the free leave, the rest charged`
+    else note = `free leave of ${free} already used`
+    return { lopDays, note }
+  })
+}
+
 interface Classified {
   day: CalendarDay
   record: EngineAttendanceDay | undefined
@@ -129,26 +174,32 @@ function classifyOne(
   }
 
   if (status === 'late') {
-    const graced = (record?.lateByMinutes ?? 0) <= policy.lateGraceMinutes
+    // Lateness not measured (null) is not inside any grace: reading it as 0
+    // minutes excused every late day, so the engine never charged lateness.
+    const by = record?.lateByMinutes ?? null
+    const graced = by !== null && by <= policy.lateGraceMinutes
     return {
       day, record, occurrence: graced ? null : 'late',
       verdict: {
         ...base, paidFraction: dayWeight, lopFraction: 0,
         countsAsLateOccurrence: !graced,
         reason: graced
-          ? `Late by ${record?.lateByMinutes ?? 0} min, inside the ${policy.lateGraceMinutes} min grace. Not counted.`
-          : `Late by ${record?.lateByMinutes ?? 0} min — counted as a late occurrence.`,
+          ? `Late by ${by} min, inside the ${policy.lateGraceMinutes} min grace. Not counted.`
+          : `Late${by !== null ? ` by ${by} min` : ''} — counted as a late occurrence.`,
       },
     }
   }
 
+  // A half day is half a leave in the one leave pool: it is never also a late
+  // (the day holds one status; the punch turns a late morning into a half day
+  // when the checkout is early), and it uses the free leave like any absence.
   if (status === 'half_day') {
     return {
       day, record, occurrence: 'half_day',
       verdict: {
         ...base, paidFraction: dayWeight * (1 - policy.halfDayFraction), lopFraction: 0,
-        countsAsLeaveOccurrence: false,
-        reason: `Half day — ${policy.halfDayFraction * 100}% of the day treated as leave.`,
+        countsAsLeaveOccurrence: true,
+        reason: `Half day — counts as ${policy.halfDayFraction} of a leave.`,
       },
     }
   }
@@ -170,7 +221,7 @@ function classifyOne(
     if (treatment === 'half') {
       return {
         day, record, occurrence: 'half_day',
-        verdict: { ...base, paidFraction: dayWeight * 0.5, lopFraction: 0, reason: `${labelFor(kind)} — treated as a half day.` },
+        verdict: { ...base, paidFraction: dayWeight * 0.5, lopFraction: 0, countsAsLeaveOccurrence: true, reason: `${labelFor(kind)} — treated as a half day, ${policy.halfDayFraction} of a leave.` },
       }
     }
     return {
@@ -230,30 +281,32 @@ export function calcAttendance(args: AttendanceArgs): AttendanceResult & { onRol
 
   // Phase two: price the occurrences in date order and write the cost back onto
   // the day that caused it, so the grid can show "leave #2 — 1 day" per row.
+  // Leave and half days share one pool: a full day weighs 1 (half on a
+  // half-working day), a half day `halfDayFraction` of that.
   const lateDays = classified.filter(c => c.occurrence === 'late')
-  const leaveDays = classified.filter(c => c.occurrence === 'leave')
-  const halfDays = classified.filter(c => c.occurrence === 'half_day')
+  const poolDays = classified.filter(c => c.occurrence === 'leave' || c.occurrence === 'half_day')
+  const leaveDays = poolDays.filter(c => c.occurrence === 'leave')
+  const halfDays = poolDays.filter(c => c.occurrence === 'half_day')
+  const weightOf = (c: Classified) =>
+    (c.day.status === 'half_working' ? 0.5 : 1) * (c.occurrence === 'half_day' ? policy.halfDayFraction : 1)
 
   const latePriced = priceOccurrences(lateDays.length, policy.lop.late)
-  const leavePriced = priceOccurrences(leaveDays.length, policy.lop.leave)
+  const poolPriced = priceWeighted(poolDays.map(weightOf), policy.lop.leave)
 
   lateDays.forEach((c, i) => {
     const p = latePriced[i]
     c.verdict.lopFraction = p.lopDays
     c.verdict.reason += ` Late #${i + 1} — ${p.lopDays === 0 ? 'no LOP' : `${p.lopDays} day(s) LOP`} (${p.note}).`
   })
-  leaveDays.forEach((c, i) => {
-    const p = leavePriced[i]
+  poolDays.forEach((c, i) => {
+    const p = poolPriced[i]
     c.verdict.lopFraction = p.lopDays
-    c.verdict.reason += ` Leave #${i + 1} — ${p.lopDays === 0 ? 'no LOP' : `${p.lopDays} day(s) LOP`} (${p.note}).`
+    c.verdict.reason += ` Leave rule: ${weightOf(c)} of a leave — ${p.lopDays === 0 ? 'no LOP' : `${p.lopDays} day(s) LOP`} (${p.note}).`
   })
-  // Half days are charged directly at the configured fraction rather than through
-  // the tier schedule — a half day is a known quantity, not an escalating offence.
-  halfDays.forEach(c => { c.verdict.lopFraction = policy.halfDayFraction })
 
   const lopFromLate = round2(latePriced.reduce((s, p) => s + p.lopDays, 0))
-  const lopFromLeave = round2(leavePriced.reduce((s, p) => s + p.lopDays, 0))
-  const lopFromHalf = round2(halfDays.length * policy.halfDayFraction)
+  const lopFromLeave = round2(poolDays.reduce((s, c, i) => s + (c.occurrence === 'leave' ? poolPriced[i].lopDays : 0), 0))
+  const lopFromHalf = round2(poolDays.reduce((s, c, i) => s + (c.occurrence === 'half_day' ? poolPriced[i].lopDays : 0), 0))
 
   let lopDays = round2(lopFromLate + lopFromLeave + lopFromHalf)
   if (policy.roundLopTo > 0) {
@@ -286,15 +339,15 @@ export function calcAttendance(args: AttendanceArgs): AttendanceResult & { onRol
       },
       {
         label: 'LOP from leave and absence', value: lopFromLeave, unit: 'days', policy: policySource,
-        formula: `${leaveDays.length} leave occurrence(s), ${policy.lop.leave.freeCount} free per period`,
-        children: leaveDays.map((c, i) => ({
-          label: c.verdict.date, value: leavePriced[i].lopDays, unit: 'days', note: c.verdict.reason,
+        formula: `${leaveDays.length} leave occurrence(s) in one pool with the half days, ${policy.lop.leave.freeCount} free per period`,
+        children: leaveDays.map(c => ({
+          label: c.verdict.date, value: c.verdict.lopFraction, unit: 'days', note: c.verdict.reason,
         })),
       },
       ...(halfDays.length > 0 ? [{
         label: 'LOP from half days', value: lopFromHalf, unit: 'days' as const, policy: policySource,
-        formula: `${halfDays.length} half day(s) × ${policy.halfDayFraction}`,
-        children: halfDays.map(c => ({ label: c.verdict.date, value: policy.halfDayFraction, unit: 'days' as const, note: c.verdict.reason })),
+        formula: `${halfDays.length} half day(s), each ${policy.halfDayFraction} of a leave in the same pool`,
+        children: halfDays.map(c => ({ label: c.verdict.date, value: c.verdict.lopFraction, unit: 'days' as const, note: c.verdict.reason })),
       }] : []),
       ...(policy.roundLopTo > 0 ? [{
         label: 'Rounded', value: lopDays, unit: 'days' as const,

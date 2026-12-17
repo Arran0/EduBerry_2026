@@ -31,9 +31,15 @@ export interface PayrollCalibration {
   esi: { rate: number; wage_ceiling: number }             // e.g. 0.0075 = 0.75%, ceiling ₹21,000
   lop: {
     late: LopRule
+    /**
+     * The one leave pool. A full-day absence is one occurrence and a half day is
+     * half of one, so a half day uses up half a free leave and the leave tiers
+     * price the combined total (P5, 9 Dec 2026). There is no separate half-day
+     * rule any more: the old `lop.halfDay` charged a half day a second time,
+     * outside the free leave. A stored calibration that still carries it is
+     * read without it (`mergeCalibration`).
+     */
     leave: LopRule
-    /** Same shape as late/leave — each half-day beyond the free quota costs its tier's days. */
-    halfDay: LopRule
     /** A late arrival within this many minutes of the effective late cutoff isn't counted as a Late occurrence. */
     lateGraceMinutes: number
     /** A checkout within this many minutes of the effective checkout cutoff is excused — treated as a normal (full) day, not a Half Day. */
@@ -48,7 +54,6 @@ export const DEFAULT_PAYROLL_CALIBRATION: PayrollCalibration = {
   lop: {
     late: { free_count: 3, tiers: [{ count: null, lop_days_each: 0.5 }] },
     leave: { free_count: 1, tiers: [{ count: null, lop_days_each: 1 }] },
-    halfDay: { free_count: 0, tiers: [{ count: null, lop_days_each: 0.5 }] },
     // 0 minutes = today's exact behavior (no excuses), so existing cycles are
     // unaffected until an admin opts in.
     lateGraceMinutes: 0,
@@ -123,7 +128,6 @@ export function mergeCalibration(
     lop: {
       late: override.lop?.late ?? base.lop.late,
       leave: override.lop?.leave ?? base.lop.leave,
-      halfDay: override.lop?.halfDay ?? base.lop.halfDay,
       lateGraceMinutes: override.lop?.lateGraceMinutes ?? base.lop.lateGraceMinutes,
       halfDayGraceMinutes: override.lop?.halfDayGraceMinutes ?? base.lop.halfDayGraceMinutes,
     },
@@ -155,20 +159,38 @@ export function mergeCalibration(
  * escalating schedules are meant to get harsher, never to cap out.
  */
 export function calcLopDays(occurrences: number, freeCount: number, tiers: LopTier[]): number {
-  let remaining = Math.max(0, occurrences - Math.max(0, freeCount))
-  if (remaining <= 0 || tiers.length === 0) return 0
+  return excessCost(0, occurrences - Math.max(0, freeCount), tiers)
+}
 
+/**
+ * LOP days for the stretch of excess occurrences from `from` to `to` (both
+ * counted past the free quota, and either may be fractional: a half day is
+ * half an occurrence). Tier n covers the excess between the end of tier n−1
+ * and `count` more; the last tier's rate carries on for ever. Charging a
+ * stretch rather than whole occurrences is what lets a half day sit across a
+ * tier boundary, or half inside the free leave, and still be priced exactly.
+ */
+export function excessCost(from: number, to: number, tiers: LopTier[]): number {
+  const a = Math.max(0, from)
+  const b = Math.max(0, to)
+  if (b <= a || tiers.length === 0) return 0
   let days = 0
-  for (const tier of tiers) {
-    if (remaining <= 0) break
-    const take = tier.count == null ? remaining : Math.min(remaining, tier.count)
-    days += take * tier.lop_days_each
-    remaining -= take
+  let start = 0
+  for (let i = 0; i < tiers.length; i++) {
+    const t = tiers[i]
+    const last = i === tiers.length - 1
+    const end = t.count == null || last ? Infinity : start + t.count
+    const lo = Math.max(a, start)
+    const hi = Math.min(b, end)
+    if (hi > lo) days += (hi - lo) * t.lop_days_each
+    if (end >= b) break
+    start = end
   }
-  // Anything past the last configured tier keeps that tier's rate.
-  if (remaining > 0) days += remaining * tiers[tiers.length - 1].lop_days_each
   return days
 }
+
+/** What a half day weighs in the leave pool. */
+export const HALF_DAY_LEAVE_WEIGHT = 0.5
 
 // ============================================
 // Bonus points → rupees
@@ -266,15 +288,9 @@ export function computeStaffAttendanceStats(
   for (let d = 1; d <= lastDay; d++) {
     const dateStr = `${year}-${String(month).padStart(2, '0')}-${String(d).padStart(2, '0')}`
     const status = deriveDayStatus(dateStr, recordByDate.get(dateStr), holidaySet, nonWorkingSet, today)
-    if (status === 'late') {
-      const delta = grace?.timingDeltas.get(`${staffId}|${dateStr}`)
-      const excused = !!grace && (delta?.lateByMinutes ?? Infinity) <= grace.lateGraceMinutes
-      if (!excused) lateCount++
-    } else if (status === 'half_day') {
-      const delta = grace?.timingDeltas.get(`${staffId}|${dateStr}`)
-      const excused = !!grace && (delta?.earlyByMinutes ?? Infinity) <= grace.halfDayGraceMinutes
-      if (!excused) halfDayCount++
-    }
+    const charge = chargeForDay(status, grace?.timingDeltas.get(`${staffId}|${dateStr}`), grace)
+    if (charge === 'late') lateCount++
+    else if (charge === 'half_day') halfDayCount++
   }
   // The one number the Leave column shows and every calculation below it uses:
   // the calendar's own Absent count for this staff member and month.
@@ -282,6 +298,29 @@ export function computeStaffAttendanceStats(
     year, month, myRecords, holidays, today, nonWorkingDays,
   )
   return { lateCount, leaveCount, halfDayCount }
+}
+
+/**
+ * What one day is charged as: one thing at most. A day holds a single status,
+ * and the punch (staff_attendance_punch_at, school migration 0016) turns a late
+ * arrival into a half day when the person also leaves before the checkout
+ * cutoff, so a half day is never also a late. The grace minutes are where the
+ * two could part: a half day excused by its grace falls back to what the
+ * morning was, a late (charged only if outside the late grace), rather than
+ * vanishing or being charged as both.
+ */
+export function chargeForDay(
+  status: string | null,
+  delta: AttendanceTimingDelta | undefined,
+  grace?: Pick<AttendanceGrace, 'lateGraceMinutes' | 'halfDayGraceMinutes'>,
+): 'late' | 'half_day' | null {
+  const lateCounts = () => !grace || (delta?.lateByMinutes ?? Infinity) > grace.lateGraceMinutes
+  if (status === 'late') return lateCounts() ? 'late' : null
+  if (status !== 'half_day') return null
+  const halfExcused = !!grace && (delta?.earlyByMinutes ?? Infinity) <= grace.halfDayGraceMinutes
+  if (!halfExcused) return 'half_day'
+  // Excused half day: charge the morning only if it was late past its grace.
+  return (delta?.lateByMinutes ?? 0) > 0 && lateCounts() ? 'late' : null
 }
 
 // ============================================
@@ -318,8 +357,16 @@ export function computePayrollRow(inputs: PayrollRowInputs): PayrollRowResult {
 
   const salaryPerDay = workingDaysInMonth > 0 ? baseAmount / workingDaysInMonth : 0
   const lopFromLate = calcLopDays(lateCount, calibration.lop.late.free_count, calibration.lop.late.tiers)
-  const lopFromLeave = calcLopDays(leaveCount, calibration.lop.leave.free_count, calibration.lop.leave.tiers)
-  const lopFromHalfDay = calcLopDays(halfDayCount, calibration.lop.halfDay.free_count, calibration.lop.halfDay.tiers)
+  // One leave pool: full days first, then each half day as half a leave. The
+  // half days' share is what they add on top of the full days, so a month of
+  // leave only is priced exactly as before and the free leave is never spent
+  // twice. With escalating tiers the total is the same in any order; only the
+  // split between the two lines depends on it.
+  const leave = calibration.lop.leave
+  const free = Math.max(0, leave.free_count)
+  const leaveUnits = leaveCount + halfDayCount * HALF_DAY_LEAVE_WEIGHT
+  const lopFromLeave = calcLopDays(leaveCount, leave.free_count, leave.tiers)
+  const lopFromHalfDay = excessCost(leaveCount - free, leaveUnits - free, leave.tiers)
   const lopTotal = lopFromLate + lopFromLeave + lopFromHalfDay
   const daysWorked = Math.max(0, workingDaysInMonth - lopTotal)
   const earnedWage = Math.round(daysWorked * salaryPerDay)
