@@ -12,6 +12,7 @@ import {
   Paperclip, ImageIcon, File, AlertTriangle, CalendarDays, Layers,
 } from 'lucide-react'
 import LeaveAppList from './LeaveAppList'
+import { LateNoticeWarning } from './LateNotice'
 import LeaveApplicationDetailModal from './LeaveApplicationDetailModal'
 import {
   LeaveType,
@@ -548,6 +549,7 @@ const StaffLeaveWorkspace = forwardRef<StaffLeaveWorkspaceHandle, StaffLeaveWork
                   {leaveDays} day{leaveDays !== 1 ? 's' : ''}
                 </p>
               )}
+              <LateNoticeWarning startDate={startDate} />
 
               {/* Reason */}
               <div>

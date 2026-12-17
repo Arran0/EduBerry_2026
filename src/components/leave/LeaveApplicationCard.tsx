@@ -30,6 +30,7 @@ import {
   isImageFile,
 } from '@/lib/leave'
 import ApproverDecisionPanel from '@/components/leave/ApproverDecisionPanel'
+import { LateTag } from '@/components/leave/LateNotice'
 import { SHEET_MOTION } from '@/lib/sheetMotion'
 import { usePrivateFileUrl } from '@/hooks/usePrivateFileUrl'
 
@@ -305,6 +306,12 @@ export default function LeaveApplicationCard({
    */
   const detailBody = (
     <>
+      {/* Sent less than a day before it started — the approver should know
+          before deciding. The applicant was warned in the form already. */}
+      {!isOwnApplication && (
+        <LateTag startDate={application.start_date} sentAt={application.created_at} detail />
+      )}
+
       {/* Reason */}
       <p className={`text-slate-600 leading-relaxed whitespace-pre-wrap ${isRow ? 'text-[13px]' : 'text-sm'}`}>
         {application.reason}
@@ -463,6 +470,10 @@ export default function LeaveApplicationCard({
                 </span>
               )}
               <span className="ml-auto flex items-center gap-1 flex-shrink-0">
+                {/* Late sits beside the time it was sent: it is about when it came in. */}
+                {!isOwnApplication && (
+                  <LateTag startDate={application.start_date} sentAt={application.created_at} />
+                )}
                 <span className="text-[10.5px] text-slate-400 tabular-nums">
                   {formatListDate(application.created_at)}
                 </span>
@@ -556,6 +567,9 @@ export default function LeaveApplicationCard({
             </p>
           </div>
           <div className="flex items-center gap-1.5 flex-shrink-0">
+            {!isOwnApplication && (
+              <LateTag startDate={application.start_date} sentAt={application.created_at} />
+            )}
             <span className="text-[11px] text-slate-400">{formatSubmittedAt(application.created_at)}</span>
             {canDelete && (
               <button

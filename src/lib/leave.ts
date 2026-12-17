@@ -97,6 +97,47 @@ export const LEAVE_TYPE_SHORT: Record<LeaveType, string> = {
   late: 'Late',
 }
 
+// ============================================
+// Late applications — sent less than a day before they start
+// ============================================
+
+/** An application sent less than this long before its first day is late. */
+export const LATE_NOTICE_HOURS = 24
+
+/** India Standard Time, the zone a school's dates are kept in (no daylight saving). */
+const SCHOOL_UTC_OFFSET = '+05:30'
+
+/** When a leave starting on `startDate` ('YYYY-MM-DD') begins: midnight at the start of that day. */
+export function leaveStartsAt(startDate: string): number {
+  return Date.parse(`${startDate}T00:00:00${SCHOOL_UTC_OFFSET}`)
+}
+
+/** Hours between sending an application and the start of its first day; negative once that day has begun. */
+export function noticeHours(startDate: string, sentAt: string | number = Date.now()): number {
+  const sent = typeof sentAt === 'number' ? sentAt : Date.parse(sentAt)
+  return (leaveStartsAt(startDate) - sent) / 3_600_000
+}
+
+/**
+ * Whether an application for `startDate`, sent at `sentAt` (now, when it is
+ * still being written), gives less than a day's notice. The form warns the
+ * applicant before they send it; the approver sees it tagged Late.
+ */
+export function isLateApplication(startDate: string, sentAt: string | number = Date.now()): boolean {
+  if (!startDate) return false
+  const hours = noticeHours(startDate, sentAt)
+  return Number.isFinite(hours) && hours < LATE_NOTICE_HOURS
+}
+
+/** How much notice an application gave, in words: "6 hours before it started", "after it had started". */
+export function describeNotice(startDate: string, sentAt: string | number): string {
+  const hours = noticeHours(startDate, sentAt)
+  if (hours <= 0) return 'after it had started'
+  if (hours < 1) return 'less than an hour before it started'
+  const whole = Math.floor(hours)
+  return `${whole} hour${whole === 1 ? '' : 's'} before it started`
+}
+
 export const LEAVE_STATUS_LABELS: Record<LeaveStatus, string> = {
   pending: 'Pending',
   approved: 'Approved',
