@@ -17,7 +17,7 @@ import {
   fetchRemarksForStudent,
 } from '@/lib/classrooms'
 import { fetchBranding, SiteBranding, BRANDING_DEFAULTS } from '@/lib/pageConfig'
-import { gradeLetter, formatShortDate, markPercent, roundMark } from '@/lib/reportCardGrading'
+import { gradeLetter, formatShortDate, markPercent, roundMark, reportCardSubjectRows, ReportCardSubjectRow } from '@/lib/reportCardGrading'
 import { AssessmentBreakdown } from '@/components/academics/AssessmentBreakdown'
 import RemarksPanel from '@/components/academics/RemarksPanel'
 import PublishedPill from '@/components/academics/PublishedPill'
@@ -244,15 +244,6 @@ export default function AcademicRecordPage() {
 
 // ─── Single report card block ──────────────────────────────────────────────────
 
-interface SubjectRow {
-  classroomId: string
-  classroomTitle: string
-  obtained: number
-  max: number
-  hasAnyMark: boolean
-  assessments: StudentReportCardEntry[]
-}
-
 function ReportCardBlock({
   title, entries, published, student, branding, remarks, viewerId, viewer, canEditRemarks, onRemarksChanged,
 }: {
@@ -269,29 +260,55 @@ function ReportCardBlock({
   canEditRemarks: boolean
   onRemarksChanged: () => void
 }) {
-  const subjects: SubjectRow[] = useMemo(() => {
-    const map = new Map<string, SubjectRow>()
-    for (const e of entries) {
-      const row = map.get(e.classroom_id) ?? {
-        classroomId: e.classroom_id,
-        classroomTitle: e.classroom_title,
-        obtained: 0, max: 0, hasAnyMark: false, assessments: [],
-      }
-      row.assessments.push(e)
-      if (e.mark && e.mark.marks != null) {
-        row.obtained += Number(e.mark.marks)
-        row.max += Number(e.mark.max_marks)
-        row.hasAnyMark = true
-      }
-      map.set(e.classroom_id, row)
-    }
-    return Array.from(map.values()).sort((a, b) => a.classroomTitle.localeCompare(b.classroomTitle))
-  }, [entries])
+  // Lighter subjects kept out of the overall (add_assessment_in_overall.sql) come
+  // after the total, and add nothing to it.
+  const { counted: subjects, outside: lighterSubjects } = useMemo(
+    () => reportCardSubjectRows(entries),
+    [entries],
+  )
 
   const totalObtained = subjects.reduce((s, r) => s + r.obtained, 0)
   const totalMax      = subjects.reduce((s, r) => s + r.max, 0)
   const overallPct    = markPercent(totalObtained, totalMax) ?? 0
   const overallGrade  = gradeLetter(overallPct)
+
+  const subjectRow = (row: ReportCardSubjectRow, idx: number) => {
+    // Whole marks on the page, and a percentage taken from those
+    // same two whole numbers — see roundMark.
+    const obtained = roundMark(row.obtained) ?? 0
+    const max      = roundMark(row.max) ?? 0
+    const pct   = markPercent(row.obtained, row.max)
+    const grade = pct != null ? gradeLetter(pct) : null
+    return (
+      <tr key={row.key} className={`border-b border-slate-100 ${idx % 2 === 0 ? 'bg-white' : 'bg-slate-50/50'} hover:bg-slate-50 transition-colors`}>
+        <td className="px-2 py-2 sm:px-4 sm:py-3 align-top">
+          <p className="font-semibold text-slate-800">{row.classroomTitle}</p>
+        </td>
+        <td className="px-2 py-2 sm:px-4 sm:py-3 align-top">
+          <AssessmentBreakdown entries={row.assessments} />
+        </td>
+        <td className="px-2 py-2 sm:px-4 sm:py-3 text-center align-top font-bold text-slate-800 tabular-nums">
+          {row.hasAnyMark ? obtained : '—'}
+          {row.hasAnyMark && (
+            <span className="sm:hidden font-normal text-slate-400">/{max}</span>
+          )}
+        </td>
+        <td className="hidden sm:table-cell px-2 py-2 sm:px-4 sm:py-3 text-center align-top text-slate-500 tabular-nums">
+          {row.hasAnyMark ? max : '—'}
+        </td>
+        <td className="px-2 py-2 sm:px-4 sm:py-3 text-center align-top tabular-nums font-semibold text-slate-700">
+          {pct != null ? `${pct.toFixed(1)}%` : '—'}
+        </td>
+        <td className="px-2 py-2 sm:px-4 sm:py-3 text-center align-top">
+          {grade ? (
+            <span className={`inline-block min-w-[34px] px-2 py-0.5 rounded-md text-xs font-bold ${grade.bg} ${grade.fg}`}>
+              {grade.letter}
+            </span>
+          ) : <span className="text-slate-400">—</span>}
+        </td>
+      </tr>
+    )
+  }
 
   const dates = entries.map(e => e.assessment.date).filter((d): d is string => !!d).sort()
 
@@ -367,45 +384,9 @@ function ReportCardBlock({
             </tr>
           </thead>
           <tbody>
-            {subjects.map((row, idx) => {
-              // Whole marks on the page, and a percentage taken from those
-              // same two whole numbers — see roundMark.
-              const obtained = roundMark(row.obtained) ?? 0
-              const max      = roundMark(row.max) ?? 0
-              const pct   = markPercent(row.obtained, row.max)
-              const grade = pct != null ? gradeLetter(pct) : null
-              return (
-                <tr key={row.classroomId} className={`border-b border-slate-100 ${idx % 2 === 0 ? 'bg-white' : 'bg-slate-50/50'} hover:bg-slate-50 transition-colors`}>
-                  <td className="px-2 py-2 sm:px-4 sm:py-3 align-top">
-                    <p className="font-semibold text-slate-800">{row.classroomTitle}</p>
-                  </td>
-                  <td className="px-2 py-2 sm:px-4 sm:py-3 align-top">
-                    <AssessmentBreakdown entries={row.assessments} />
-                  </td>
-                  <td className="px-2 py-2 sm:px-4 sm:py-3 text-center align-top font-bold text-slate-800 tabular-nums">
-                    {row.hasAnyMark ? obtained : '—'}
-                    {row.hasAnyMark && (
-                      <span className="sm:hidden font-normal text-slate-400">/{max}</span>
-                    )}
-                  </td>
-                  <td className="hidden sm:table-cell px-2 py-2 sm:px-4 sm:py-3 text-center align-top text-slate-500 tabular-nums">
-                    {row.hasAnyMark ? max : '—'}
-                  </td>
-                  <td className="px-2 py-2 sm:px-4 sm:py-3 text-center align-top tabular-nums font-semibold text-slate-700">
-                    {pct != null ? `${pct.toFixed(1)}%` : '—'}
-                  </td>
-                  <td className="px-2 py-2 sm:px-4 sm:py-3 text-center align-top">
-                    {grade ? (
-                      <span className={`inline-block min-w-[34px] px-2 py-0.5 rounded-md text-xs font-bold ${grade.bg} ${grade.fg}`}>
-                        {grade.letter}
-                      </span>
-                    ) : <span className="text-slate-400">—</span>}
-                  </td>
-                </tr>
-              )
-            })}
+            {subjects.map(subjectRow)}
           </tbody>
-          <tfoot>
+          <tbody>
             <tr className="bg-slate-50 border-t-2 border-slate-200">
               <td className="px-2 py-2 sm:px-4 sm:py-3 font-bold text-slate-700 text-[11px] sm:text-sm uppercase tracking-wide" colSpan={2}>Total</td>
               <td className="px-2 py-2 sm:px-4 sm:py-3 text-center font-bold text-slate-800 tabular-nums">
@@ -422,7 +403,17 @@ function ReportCardBlock({
                 ) : <span className="text-slate-400">—</span>}
               </td>
             </tr>
-          </tfoot>
+          </tbody>
+          {lighterSubjects.length > 0 && (
+            <tbody>
+              <tr className="border-t border-slate-200">
+                <td colSpan={6} className="px-2 pt-3 pb-1.5 sm:px-4 text-[9px] sm:text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+                  Not counted in the overall
+                </td>
+              </tr>
+              {lighterSubjects.map(subjectRow)}
+            </tbody>
+          )}
         </table>
       </div>
 

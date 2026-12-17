@@ -33,7 +33,7 @@ import { useKeyboardInset } from '@/hooks/useKeyboardInset'
 import { useProfileCard } from '@/contexts/ProfileCardContext'
 import { recordReportCardVisit, getRecentReportCardStudentIds } from '@/lib/reportCardVisits'
 import { gradeLabel } from '@/lib/grades'
-import { gradeLetter, formatShortDate, markPercent, roundMark } from '@/lib/reportCardGrading'
+import { gradeLetter, formatShortDate, markPercent, roundMark, reportCardSubjectRows, ReportCardSubjectRow } from '@/lib/reportCardGrading'
 import { Homeroom, fetchHomeroomsForClassTeacher } from '@/lib/homerooms'
 import {
   ReportCardPublication, canPublishReportCards, fetchPublication, fetchPublishedKeys,
@@ -1064,7 +1064,7 @@ function ClasswiseMarksView({
   )
 
   const overallColumnMax = useMemo(
-    () => subjects.reduce((sum, s) => sum + s.maxMarks, 0),
+    () => subjects.reduce((sum, s) => sum + (s.inOverall ? s.maxMarks : 0), 0),
     [subjects]
   )
 
@@ -1080,6 +1080,114 @@ function ClasswiseMarksView({
   }
 
   const isSubjectSort = (classroomId: string) => sort.by === 'subject' && sort.classroomId === classroomId
+
+  // A lighter subject kept out of the overall gets its column after the
+  // overall, behind a divider, as on the student's report card.
+  const countedSubjects = subjects.filter(s => s.inOverall)
+  const outsideSubjects = subjects.filter(s => !s.inOverall)
+
+  const subjectHead = (s: ClasswiseSubject, first: boolean) => (
+    <th
+      key={s.classroomId}
+      className={`px-1.5 sm:px-3 py-1.5 font-bold text-slate-600 uppercase tracking-wide text-[9px] sm:text-[10px] min-w-[72px] sm:min-w-[104px] align-bottom ${first ? 'border-l-2 border-slate-300' : ''}`}
+    >
+      {/* The whole heading sorts — on a phone there is no
+          room for a separate control. */}
+      <button
+        onClick={() => toggleSort({ by: 'subject', classroomId: s.classroomId, dir: 'desc' })}
+        className={`flex flex-col items-center gap-0.5 mx-auto transition-colors ${
+    isSubjectSort(s.classroomId) ? 'text-slate-900' : 'hover:text-slate-800'
+    }`}
+        title={`Sort by ${s.subject}`}
+      >
+        <span className="flex items-center gap-1 leading-tight">
+          <span className="min-w-0 break-words max-w-[84px] sm:max-w-none">{s.subject}</span>
+          <SortArrow active={isSubjectSort(s.classroomId)} dir={sort.dir} />
+        </span>
+        <span className="text-[8px] sm:text-[9px] font-semibold text-slate-400 normal-case tracking-normal">
+          /{roundMark(s.maxMarks)}
+        </span>
+        {!s.inOverall && (
+          <span className="text-[8px] sm:text-[9px] font-semibold text-amber-600 normal-case tracking-normal">
+            not in overall
+          </span>
+        )}
+      </button>
+    </th>
+  )
+
+  const subjectCell = (student: UserProfile, s: ClasswiseSubject, first: boolean) => {
+    const cell = cellData[student.id]?.[s.classroomId]
+    if (!cell?.hasAnyMark) {
+      return <td key={s.classroomId} className={`px-1.5 sm:px-3 py-1.5 text-center text-slate-300 ${isSubjectSort(s.classroomId) ? 'bg-slate-50/80' : ''}${first ? ' border-l-2 border-slate-300' : ''}`}>—</td>
+    }
+    const pct = markPercent(cell.obtained, cell.max) ?? 0
+    const g = gradeLetter(pct)
+    const short = Math.abs(cell.max - s.maxMarks) > 0.005
+    return (
+      <td key={s.classroomId} className={`px-1.5 sm:px-3 py-1.5 text-center align-top ${isSubjectSort(s.classroomId) ? 'bg-slate-50/80' : ''}${first ? ' border-l-2 border-slate-300' : ''}`}>
+        <div className="flex flex-col items-center leading-tight">
+          <span className="font-bold text-slate-800 tabular-nums">
+            {roundMark(cell.obtained)}
+            {short && <span className="font-normal text-slate-400">/{roundMark(cell.max)}</span>}
+          </span>
+          <span className="flex items-center gap-1 text-slate-500 tabular-nums text-[9px] sm:text-[10px]">
+            {pct.toFixed(1)}%
+            <span className={`px-1 rounded font-bold ${g.bg} ${g.fg}`}>{g.letter}</span>
+          </span>
+          {/* Component-wise split, read exactly as the
+              student's own report card reads it. */}
+          {splitVisible && cell.components.length > 0 && (
+            <span className="mt-0.5 pt-0.5 border-t border-slate-200/80 w-full flex flex-col items-center gap-px">
+              {cell.components.map(part => (
+                <span key={part.name} className="flex items-baseline justify-center gap-1 text-[8px] sm:text-[9px] text-slate-400 leading-tight">
+                  <span className="min-w-0 break-words max-w-[52px] sm:max-w-[70px]">{part.name}</span>
+                  <span className="tabular-nums font-semibold text-slate-500">
+                    {roundMark(part.obtained)}/{roundMark(part.max)}
+                  </span>
+                </span>
+              ))}
+            </span>
+          )}
+        </div>
+      </td>
+    )
+  }
+
+  const averageCell = (s: ClasswiseSubject, first: boolean) => {
+    const i = subjects.indexOf(s)
+    const stat = columnAverages[i]
+    if (stat.pct == null) {
+      return <td key={s.classroomId} className={`px-1.5 sm:px-3 py-1.5 text-center text-slate-300 ${first ? 'border-l-2 border-slate-300' : ''}`}>—</td>
+    }
+    const g = gradeLetter(stat.pct)
+    return (
+      <td key={s.classroomId} className={`px-1.5 sm:px-3 py-1.5 text-center align-top ${isSubjectSort(s.classroomId) ? 'bg-slate-100' : ''}${first ? ' border-l-2 border-slate-300' : ''}`}>
+        <div className="flex flex-col items-center leading-tight">
+          <span className="font-bold text-slate-700 tabular-nums">{num(stat.mean)}</span>
+          <span className="flex items-center gap-1 text-slate-500 font-semibold tabular-nums text-[9px] sm:text-[10px]">
+            {stat.pct.toFixed(1)}%
+            <span className={`px-1 rounded font-bold ${g.bg} ${g.fg}`}>{g.letter}</span>
+          </span>
+          {splitVisible && s.componentNames.length > 0 && (
+            <span className="mt-0.5 pt-0.5 border-t border-slate-200 w-full flex flex-col items-center gap-px">
+              {s.componentNames.map(name => {
+                const avg = componentAverages[i][name]
+                return (
+                  <span key={name} className="flex items-baseline justify-center gap-1 text-[8px] sm:text-[9px] text-slate-400 leading-tight">
+                    <span className="min-w-0 break-words max-w-[52px] sm:max-w-[70px]">{name}</span>
+                    <span className="tabular-nums font-semibold text-slate-500">
+                      {avg && avg.pct != null ? `${num(avg.mean)}/${num(avg.meanMax)}` : '—'}
+                    </span>
+                  </span>
+                )
+              })}
+            </span>
+          )}
+        </div>
+      </td>
+    )
+  }
 
   return (
     <div className="space-y-4">
@@ -1224,30 +1332,7 @@ function ClasswiseMarksView({
                           <SortArrow active={sort.by === 'name'} dir={sort.dir} />
                         </button>
                       </th>
-                      {subjects.map(s => (
-                        <th
-                          key={s.classroomId}
-                          className="px-1.5 sm:px-3 py-1.5 font-bold text-slate-600 uppercase tracking-wide text-[9px] sm:text-[10px] min-w-[72px] sm:min-w-[104px] align-bottom"
-                        >
-                          {/* The whole heading sorts — on a phone there is no
-                              room for a separate control. */}
-                          <button
-                            onClick={() => toggleSort({ by: 'subject', classroomId: s.classroomId, dir: 'desc' })}
-                            className={`flex flex-col items-center gap-0.5 mx-auto transition-colors ${
- isSubjectSort(s.classroomId) ? 'text-slate-900' : 'hover:text-slate-800'
- }`}
-                            title={`Sort by ${s.subject}`}
-                          >
-                            <span className="flex items-center gap-1 leading-tight">
-                              <span className="min-w-0 break-words max-w-[84px] sm:max-w-none">{s.subject}</span>
-                              <SortArrow active={isSubjectSort(s.classroomId)} dir={sort.dir} />
-                            </span>
-                            <span className="text-[8px] sm:text-[9px] font-semibold text-slate-400 normal-case tracking-normal">
-                              /{roundMark(s.maxMarks)}
-                            </span>
-                          </button>
-                        </th>
-                      ))}
+                      {countedSubjects.map(s => subjectHead(s, false))}
                       <th className="px-1.5 sm:px-3 py-1.5 font-bold text-slate-700 uppercase tracking-wide text-[9px] sm:text-[10px] min-w-[76px] sm:min-w-[104px] border-l border-slate-200 align-bottom">
                         <button
                           onClick={() => toggleSort({ by: 'overall', dir: 'desc' })}
@@ -1264,6 +1349,7 @@ function ClasswiseMarksView({
                           </span>
                         </button>
                       </th>
+                      {outsideSubjects.map((s, i) => subjectHead(s, i === 0))}
                     </tr>
                   </thead>
                   <tbody>
@@ -1302,43 +1388,7 @@ function ClasswiseMarksView({
                             </button>
                           </td>
 
-                          {subjects.map(s => {
-                            const cell = cellData[student.id]?.[s.classroomId]
-                            if (!cell?.hasAnyMark) {
-                              return <td key={s.classroomId} className={`px-1.5 sm:px-3 py-1.5 text-center text-slate-300 ${isSubjectSort(s.classroomId) ? 'bg-slate-50/80' : ''}`}>—</td>
-                            }
-                            const pct = markPercent(cell.obtained, cell.max) ?? 0
-                            const g = gradeLetter(pct)
-                            const short = Math.abs(cell.max - s.maxMarks) > 0.005
-                            return (
-                              <td key={s.classroomId} className={`px-1.5 sm:px-3 py-1.5 text-center align-top ${isSubjectSort(s.classroomId) ? 'bg-slate-50/80' : ''}`}>
-                                <div className="flex flex-col items-center leading-tight">
-                                  <span className="font-bold text-slate-800 tabular-nums">
-                                    {roundMark(cell.obtained)}
-                                    {short && <span className="font-normal text-slate-400">/{roundMark(cell.max)}</span>}
-                                  </span>
-                                  <span className="flex items-center gap-1 text-slate-500 tabular-nums text-[9px] sm:text-[10px]">
-                                    {pct.toFixed(1)}%
-                                    <span className={`px-1 rounded font-bold ${g.bg} ${g.fg}`}>{g.letter}</span>
-                                  </span>
-                                  {/* Component-wise split, read exactly as the
-                                      student's own report card reads it. */}
-                                  {splitVisible && cell.components.length > 0 && (
-                                    <span className="mt-0.5 pt-0.5 border-t border-slate-200/80 w-full flex flex-col items-center gap-px">
-                                      {cell.components.map(part => (
-                                        <span key={part.name} className="flex items-baseline justify-center gap-1 text-[8px] sm:text-[9px] text-slate-400 leading-tight">
-                                          <span className="min-w-0 break-words max-w-[52px] sm:max-w-[70px]">{part.name}</span>
-                                          <span className="tabular-nums font-semibold text-slate-500">
-                                            {roundMark(part.obtained)}/{roundMark(part.max)}
-                                          </span>
-                                        </span>
-                                      ))}
-                                    </span>
-                                  )}
-                                </div>
-                              </td>
-                            )
-                          })}
+                          {countedSubjects.map(s => subjectCell(student, s, false))}
 
                           <td className={`px-1.5 sm:px-3 py-1.5 text-center align-top border-l border-slate-200 ${sort.by === 'overall' ? 'bg-slate-50/80' : ''}`}>
                             {overallPct != null ? (
@@ -1356,6 +1406,7 @@ function ClasswiseMarksView({
                               </div>
                             ) : <span className="text-slate-300">—</span>}
                           </td>
+                          {outsideSubjects.map((s, i) => subjectCell(student, s, i === 0))}
                         </tr>
                       )
                     })}
@@ -1369,39 +1420,7 @@ function ClasswiseMarksView({
                           Class Avg
                         </span>
                       </td>
-                      {columnAverages.map((stat, i) => {
-                        const s = subjects[i]
-                        if (stat.pct == null) {
-                          return <td key={s.classroomId} className="px-1.5 sm:px-3 py-1.5 text-center text-slate-300">—</td>
-                        }
-                        const g = gradeLetter(stat.pct)
-                        return (
-                          <td key={s.classroomId} className={`px-1.5 sm:px-3 py-1.5 text-center align-top ${isSubjectSort(s.classroomId) ? 'bg-slate-100' : ''}`}>
-                            <div className="flex flex-col items-center leading-tight">
-                              <span className="font-bold text-slate-700 tabular-nums">{num(stat.mean)}</span>
-                              <span className="flex items-center gap-1 text-slate-500 font-semibold tabular-nums text-[9px] sm:text-[10px]">
-                                {stat.pct.toFixed(1)}%
-                                <span className={`px-1 rounded font-bold ${g.bg} ${g.fg}`}>{g.letter}</span>
-                              </span>
-                              {splitVisible && s.componentNames.length > 0 && (
-                                <span className="mt-0.5 pt-0.5 border-t border-slate-200 w-full flex flex-col items-center gap-px">
-                                  {s.componentNames.map(name => {
-                                    const avg = componentAverages[i][name]
-                                    return (
-                                      <span key={name} className="flex items-baseline justify-center gap-1 text-[8px] sm:text-[9px] text-slate-400 leading-tight">
-                                        <span className="min-w-0 break-words max-w-[52px] sm:max-w-[70px]">{name}</span>
-                                        <span className="tabular-nums font-semibold text-slate-500">
-                                          {avg && avg.pct != null ? `${num(avg.mean)}/${num(avg.meanMax)}` : '—'}
-                                        </span>
-                                      </span>
-                                    )
-                                  })}
-                                </span>
-                              )}
-                            </div>
-                          </td>
-                        )
-                      })}
+                      {countedSubjects.map(s => averageCell(s, false))}
                       <td className={`px-1.5 sm:px-3 py-1.5 text-center align-top border-l border-slate-200 ${sort.by === 'overall' ? 'bg-slate-100' : ''}`}>
                         {overallAverage.pct != null ? (
                           <div className="flex flex-col items-center leading-tight">
@@ -1415,6 +1434,7 @@ function ClasswiseMarksView({
                           </div>
                         ) : <span className="text-slate-300">—</span>}
                       </td>
+                      {outsideSubjects.map((s, i) => averageCell(s, i === 0))}
                     </tr>
                   </tfoot>
                 </table>
@@ -1621,45 +1641,59 @@ interface ReportCardProps {
   onRemarksChanged: () => void
 }
 
-interface SubjectRow {
-  classroomId: string
-  classroomTitle: string
-  obtained: number
-  max: number
-  hasAnyMark: boolean
-  assessments: StudentReportCardEntry[]
-}
-
 function ReportCard({
   title, entries, published, studentProfile, remarks, viewerId, viewer, canEditRemarks,
   branding, onRemarksChanged,
 }: ReportCardProps) {
-  const subjects: SubjectRow[] = useMemo(() => {
-    const map = new Map<string, SubjectRow>()
-    for (const e of entries) {
-      const row = map.get(e.classroom_id) ?? {
-        classroomId: e.classroom_id,
-        classroomTitle: e.classroom_title,
-        obtained: 0,
-        max: 0,
-        hasAnyMark: false,
-        assessments: [],
-      }
-      row.assessments.push(e)
-      if (e.mark && e.mark.marks != null) {
-        row.obtained += Number(e.mark.marks)
-        row.max += Number(e.mark.max_marks)
-        row.hasAnyMark = true
-      }
-      map.set(e.classroom_id, row)
-    }
-    return Array.from(map.values()).sort((a, b) => a.classroomTitle.localeCompare(b.classroomTitle))
-  }, [entries])
+  // Lighter subjects kept out of the overall (add_assessment_in_overall.sql) come
+  // after the total, and add nothing to it.
+  const { counted: subjects, outside: lighterSubjects } = useMemo(
+    () => reportCardSubjectRows(entries),
+    [entries],
+  )
 
   const totalObtained = subjects.reduce((s, r) => s + r.obtained, 0)
   const totalMax = subjects.reduce((s, r) => s + r.max, 0)
   const overallPct = markPercent(totalObtained, totalMax) ?? 0
   const overallGrade = gradeLetter(overallPct)
+
+  const subjectRow = (row: ReportCardSubjectRow, rowIdx: number) => {
+    // Whole marks on the page, and a percentage taken from those
+    // same two whole numbers — see roundMark.
+    const obtained = roundMark(row.obtained) ?? 0
+    const max = roundMark(row.max) ?? 0
+    const pct = markPercent(row.obtained, row.max)
+    const grade = pct != null ? gradeLetter(pct) : null
+    return (
+      <tr key={row.key} className={`border-b border-slate-100 transition-colors ${rowIdx % 2 === 0 ? 'bg-white' : 'bg-slate-50/50'} hover:bg-slate-50`}>
+        <td className="px-2 py-2 sm:px-4 sm:py-3 align-top">
+          <p className="font-semibold text-slate-800">{row.classroomTitle}</p>
+        </td>
+        <td className="px-2 py-2 sm:px-4 sm:py-3 align-top">
+          <AssessmentBreakdown entries={row.assessments} />
+        </td>
+        <td className="px-2 py-2 sm:px-4 sm:py-3 text-center align-top font-bold text-slate-800 tabular-nums">
+          {row.hasAnyMark ? obtained : '—'}
+          {row.hasAnyMark && (
+            <span className="sm:hidden font-normal text-slate-400">/{max}</span>
+          )}
+        </td>
+        <td className="hidden sm:table-cell px-2 py-2 sm:px-4 sm:py-3 text-center align-top text-slate-500 tabular-nums">
+          {row.hasAnyMark ? max : '—'}
+        </td>
+        <td className="px-2 py-2 sm:px-4 sm:py-3 text-center align-top tabular-nums font-semibold text-slate-700">
+          {pct != null ? `${pct.toFixed(1)}%` : '—'}
+        </td>
+        <td className="px-2 py-2 sm:px-4 sm:py-3 text-center align-top">
+          {grade ? (
+            <span className={`inline-block min-w-[34px] px-2 py-0.5 rounded-md text-xs font-bold ${grade.bg} ${grade.fg}`}>
+              {grade.letter}
+            </span>
+          ) : <span className="text-slate-400">—</span>}
+        </td>
+      </tr>
+    )
+  }
 
   const dates = entries.map(e => e.assessment.date).filter((d): d is string => !!d).sort()
   const periodStart = dates[0]
@@ -1745,45 +1779,9 @@ function ReportCard({
             </tr>
           </thead>
           <tbody>
-            {subjects.map((row, rowIdx) => {
-              // Whole marks on the page, and a percentage taken from those
-              // same two whole numbers — see roundMark.
-              const obtained = roundMark(row.obtained) ?? 0
-              const max = roundMark(row.max) ?? 0
-              const pct = markPercent(row.obtained, row.max)
-              const grade = pct != null ? gradeLetter(pct) : null
-              return (
-                <tr key={row.classroomId} className={`border-b border-slate-100 transition-colors ${rowIdx % 2 === 0 ? 'bg-white' : 'bg-slate-50/50'} hover:bg-slate-50`}>
-                  <td className="px-2 py-2 sm:px-4 sm:py-3 align-top">
-                    <p className="font-semibold text-slate-800">{row.classroomTitle}</p>
-                  </td>
-                  <td className="px-2 py-2 sm:px-4 sm:py-3 align-top">
-                    <AssessmentBreakdown entries={row.assessments} />
-                  </td>
-                  <td className="px-2 py-2 sm:px-4 sm:py-3 text-center align-top font-bold text-slate-800 tabular-nums">
-                    {row.hasAnyMark ? obtained : '—'}
-                    {row.hasAnyMark && (
-                      <span className="sm:hidden font-normal text-slate-400">/{max}</span>
-                    )}
-                  </td>
-                  <td className="hidden sm:table-cell px-2 py-2 sm:px-4 sm:py-3 text-center align-top text-slate-500 tabular-nums">
-                    {row.hasAnyMark ? max : '—'}
-                  </td>
-                  <td className="px-2 py-2 sm:px-4 sm:py-3 text-center align-top tabular-nums font-semibold text-slate-700">
-                    {pct != null ? `${pct.toFixed(1)}%` : '—'}
-                  </td>
-                  <td className="px-2 py-2 sm:px-4 sm:py-3 text-center align-top">
-                    {grade ? (
-                      <span className={`inline-block min-w-[34px] px-2 py-0.5 rounded-md text-xs font-bold ${grade.bg} ${grade.fg}`}>
-                        {grade.letter}
-                      </span>
-                    ) : <span className="text-slate-400">—</span>}
-                  </td>
-                </tr>
-              )
-            })}
+            {subjects.map(subjectRow)}
           </tbody>
-          <tfoot>
+          <tbody>
             <tr className="bg-slate-50 border-t-2 border-slate-200">
               <td className="px-2 py-2 sm:px-4 sm:py-3 font-bold text-slate-700 text-[11px] sm:text-sm uppercase tracking-wide" colSpan={2}>Total</td>
               <td className="px-2 py-2 sm:px-4 sm:py-3 text-center font-bold text-slate-800 tabular-nums">
@@ -1804,7 +1802,17 @@ function ReportCard({
                 ) : <span className="text-slate-400">—</span>}
               </td>
             </tr>
-          </tfoot>
+          </tbody>
+          {lighterSubjects.length > 0 && (
+            <tbody>
+              <tr className="border-t border-slate-200">
+                <td colSpan={6} className="px-2 pt-3 pb-1.5 sm:px-4 text-[9px] sm:text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+                  Not counted in the overall
+                </td>
+              </tr>
+              {lighterSubjects.map(subjectRow)}
+            </tbody>
+          )}
         </table>
       </div>
 

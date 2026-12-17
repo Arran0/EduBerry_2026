@@ -50,7 +50,8 @@ export function markCell(obtained: number, attemptedMax: number, columnMax: numb
     : `${shown} (${pct.toFixed(1)}%)`
 }
 
-/** A student's row totalled across every subject. */
+/** A student's row totalled across every subject that counts toward the
+ *  overall — a lighter subject kept out of it (inOverall false) adds nothing. */
 export function overallOf(
   studentId: string,
   subjects: ClasswiseSubject[],
@@ -59,6 +60,7 @@ export function overallOf(
   let obtained = 0
   let max = 0
   for (const s of subjects) {
+    if (!s.inOverall) continue
     const cell = cellData[studentId]?.[s.classroomId]
     if (cell?.hasAnyMark) { obtained += cell.obtained; max += cell.max }
   }
@@ -225,23 +227,30 @@ export function buildExportTable(
 
   const keptNames = (s: ClasswiseSubject) => s.componentNames.filter(n => !excluded.includes(n))
   const columnMaxOf = new Map(subjects.map(s => [s.classroomId, subjectColumnMax(s, excluded)]))
+  // The lighter subjects kept out of the overall come after it, as on the
+  // report card, and add nothing to it.
+  const counted = subjects.filter(s => s.inOverall)
+  const outside = subjects.filter(s => !s.inOverall)
   const overallColumnMax = round2(
-    subjects.reduce((sum, s) => sum + (columnMaxOf.get(s.classroomId) ?? 0), 0)
+    counted.reduce((sum, s) => sum + (columnMaxOf.get(s.classroomId) ?? 0), 0)
   )
+
+  const subjectHeaders = (list: ClasswiseSubject[], note = '') => list.flatMap(s => [
+    ...(withComponents
+      ? keptNames(s).map(name => `${s.subject}${note} · ${name} (out of ${roundMark(s.componentMax[name] ?? 0)})`)
+      : []),
+    `${s.subject}${note} (out of ${roundMark(columnMaxOf.get(s.classroomId) ?? 0)})`,
+  ])
 
   const headers = [
     'Student Name',
     'Grade',
     'Section',
-    ...subjects.flatMap(s => [
-      ...(withComponents
-        ? keptNames(s).map(name => `${s.subject} · ${name} (out of ${roundMark(s.componentMax[name] ?? 0)})`)
-        : []),
-      `${s.subject} (out of ${roundMark(columnMaxOf.get(s.classroomId) ?? 0)})`,
-    ]),
+    ...subjectHeaders(counted),
     `Overall (out of ${roundMark(overallColumnMax)})`,
     'Overall %',
     'Grade Band',
+    ...subjectHeaders(outside, ' (not in overall)'),
   ]
 
   const rows = sortStudents(students, opts.sort, subjects, cellData).map(student => {
@@ -254,7 +263,7 @@ export function buildExportTable(
     let totalObtained = 0
     let totalMax = 0
 
-    for (const s of subjects) {
+    const subjectCells = (s: ClasswiseSubject) => {
       const cell = cellData[student.id]?.[s.classroomId]
       if (withComponents) {
         for (const name of keptNames(s)) {
@@ -266,6 +275,11 @@ export function buildExportTable(
       cells.push(figures.hasAnyMark
         ? markCell(figures.obtained, figures.max, columnMaxOf.get(s.classroomId) ?? figures.max)
         : '—')
+      return figures
+    }
+
+    for (const s of counted) {
+      const figures = subjectCells(s)
       if (figures.hasAnyMark) { totalObtained += figures.obtained; totalMax += figures.max }
     }
 
@@ -275,6 +289,7 @@ export function buildExportTable(
     cells.push(totalMax > 0 ? markCell(totalObtained, totalMax, overallColumnMax) : '—')
     cells.push(pct != null ? `${pct.toFixed(1)}%` : '—')
     cells.push(pct != null ? gradeLetter(pct).letter : '—')
+    for (const s of outside) subjectCells(s)
     return cells
   })
 

@@ -5,6 +5,8 @@
  * section, the full-page academic record and the classroom marksheet.
  */
 
+import type { StudentReportCardEntry } from './classrooms'
+
 export interface GradeBand {
   letter: string
   /** Tailwind background class for the grade chip. */
@@ -85,4 +87,55 @@ export function rescaleMark(
   if (marks == null || !isFinite(marks)) return null
   if (!isFinite(fromMax) || fromMax <= 0 || !isFinite(toMax) || toMax < 0) return null
   return Math.round((marks / fromMax) * toMax * 100) / 100
+}
+
+/** One subject row of a student's report card: a classroom's assessments under
+ *  one title, on one side of the overall. */
+export interface ReportCardSubjectRow {
+  /** The classroom's id, or that id with ':outside' for its assessments kept
+   *  out of the overall — a classroom with both has a row on each side. */
+  key: string
+  classroomId: string
+  classroomTitle: string
+  obtained: number
+  max: number
+  hasAnyMark: boolean
+  inOverall: boolean
+  assessments: StudentReportCardEntry[]
+}
+
+/**
+ * A report card's subject rows, by classroom title: those that make the
+ * overall, and the lighter subjects kept out of it (an assessment with
+ * `in_overall` false — Value Education, say), which the card shows after the
+ * overall and leaves out of its total, percentage and grade.
+ */
+export function reportCardSubjectRows(entries: StudentReportCardEntry[]): {
+  counted: ReportCardSubjectRow[]
+  outside: ReportCardSubjectRow[]
+} {
+  const rows = new Map<string, ReportCardSubjectRow>()
+  for (const e of entries) {
+    const inOverall = e.assessment.in_overall !== false
+    const key = inOverall ? e.classroom_id : `${e.classroom_id}:outside`
+    const row = rows.get(key) ?? {
+      key,
+      classroomId: e.classroom_id,
+      classroomTitle: e.classroom_title,
+      obtained: 0,
+      max: 0,
+      hasAnyMark: false,
+      inOverall,
+      assessments: [],
+    }
+    row.assessments.push(e)
+    if (e.mark && e.mark.marks != null) {
+      row.obtained += Number(e.mark.marks)
+      row.max += Number(e.mark.max_marks)
+      row.hasAnyMark = true
+    }
+    rows.set(key, row)
+  }
+  const sorted = [...rows.values()].sort((a, b) => a.classroomTitle.localeCompare(b.classroomTitle))
+  return { counted: sorted.filter(r => r.inOverall), outside: sorted.filter(r => !r.inOverall) }
 }

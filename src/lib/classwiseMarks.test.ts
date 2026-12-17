@@ -26,6 +26,7 @@ function subject(
     maxMarks,
     componentNames: Object.keys(componentMax),
     componentMax,
+    inOverall: true,
   }
 }
 
@@ -375,5 +376,40 @@ describe('buildExportTable with half marks', () => {
       expect(markCells.length).toBeGreaterThan(0)
       for (const c of markCells) expect(c.split(' (')[0]).not.toContain('.')
     }
+  })
+})
+
+describe('a lighter subject kept out of the overall', () => {
+  // Value Education is on the card but adds nothing to the overall (school
+  // add_assessment_in_overall.sql), so Ada's overall is still Physics + Maths.
+  const valueEd: ClasswiseSubject = { ...subject('c-val:outside', 'Value Education', 50), inOverall: false }
+  const withValueEd = [physics, maths, valueEd]
+  const marks: Record<string, Record<string, ClasswiseCellData>> = {
+    ...cellData,
+    's-ada': { ...cellData['s-ada'], 'c-val:outside': cell(45, 50) },
+    's-brij': { ...cellData['s-brij'], 'c-val:outside': cell(10, 50) },
+  }
+
+  it('adds nothing to the overall', () => {
+    expect(overallOf('s-ada', withValueEd, marks)).toEqual({ obtained: 170, max: 200 })
+  })
+
+  it('does not move a student in the overall order', () => {
+    const order = sortStudents(students, { by: 'overall', dir: 'desc' }, withValueEd, marks).map(s => s.full_name)
+    expect(order).toEqual(['Ada Lovelace', 'Chen Wei', 'Brij Kumar'])
+  })
+
+  it('comes after the overall in the export, marked as not in it', () => {
+    const t = buildExportTable(students, withValueEd, marks, { includeComponents: false, sort: byName })
+    expect(t.headers).toEqual([
+      'Student Name', 'Grade', 'Section',
+      'Physics (out of 100)', 'Maths (out of 100)',
+      'Overall (out of 200)', 'Overall %', 'Grade Band',
+      'Value Education (not in overall) (out of 50)',
+    ])
+    expect(t.rows[0]).toEqual([
+      'Ada Lovelace', '9', 'A', '90 (90.0%)', '80 (80.0%)', '170 (85.0%)', '85.0%', 'A2', '45 (90.0%)',
+    ])
+    for (const row of t.rows) expect(row).toHaveLength(t.headers.length)
   })
 })

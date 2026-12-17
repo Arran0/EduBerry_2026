@@ -108,6 +108,13 @@ export interface ClassroomAssessment {
    *  marked out of 120 that a school reports out of 50. Null means the marks
    *  are only ever shown at their own scale. */
   conversion_total: number | null
+  /** False for a lighter subject's assessment (Value Education, say): shown on
+   *  the report card after the overall, and left out of its total, percentage
+   *  and grade band (add_assessment_in_overall.sql). */
+  in_overall: boolean
+  /** EduPoints a student earns per mark scored, for this classroom; 0 for
+   *  none (add_edu_points_from_marks.sql). */
+  edu_points_per_mark: number
   created_by: string
   created_at: string
   updated_at: string
@@ -848,6 +855,8 @@ export async function createAssessment(input: {
   tag: AssessmentTag
   report_card_title?: string | null
   max_marks?: number
+  in_overall?: boolean
+  edu_points_per_mark?: number
 }, createdBy: string): Promise<ClassroomAssessment | null> {
   const id = crypto.randomUUID()
   const maxMarks = input.max_marks && input.max_marks > 0 ? input.max_marks : 100
@@ -862,6 +871,8 @@ export async function createAssessment(input: {
       tag: input.tag,
       report_card_title: input.report_card_title || null,
       max_marks: maxMarks,
+      in_overall: input.in_overall ?? true,
+      edu_points_per_mark: input.edu_points_per_mark ?? 0,
       created_by: createdBy,
     })
 
@@ -880,6 +891,8 @@ export async function createAssessment(input: {
     report_card_title: input.report_card_title || null,
     max_marks: maxMarks,
     conversion_total: null,
+    in_overall: input.in_overall ?? true,
+    edu_points_per_mark: input.edu_points_per_mark ?? 0,
     created_by: createdBy,
     created_at: new Date().toISOString(),
     updated_at: new Date().toISOString(),
@@ -910,7 +923,7 @@ export async function deleteAssessment(assessmentId: string): Promise<boolean> {
 
 export async function updateAssessment(
   assessmentId: string,
-  updates: Partial<Pick<ClassroomAssessment, 'title' | 'description' | 'date' | 'tag' | 'report_card_title' | 'max_marks' | 'conversion_total'>>
+  updates: Partial<Pick<ClassroomAssessment, 'title' | 'description' | 'date' | 'tag' | 'report_card_title' | 'max_marks' | 'conversion_total' | 'in_overall' | 'edu_points_per_mark'>>
 ): Promise<boolean> {
   const { error } = await supabase
     .from('classroom_assessments')
@@ -2306,6 +2319,9 @@ export async function deleteRemark(remarkId: string): Promise<boolean> {
 // ─── Class-wise Marks ─────────────────────────────────────────────────────────
 
 export interface ClasswiseSubject {
+  /** The column's key: the classroom's id, or for the classroom's assessments
+   *  kept out of the overall, that id with OUTSIDE_OVERALL_SUFFIX — so a
+   *  classroom with assessments on both sides has a column on each. */
   classroomId: string
   classroomTitle: string
   subject: string
@@ -2319,7 +2335,14 @@ export interface ClasswiseSubject {
   componentNames: string[]
   /** Full max per component name, on the same basis as `maxMarks`. */
   componentMax: Record<string, number>
+  /** False for a lighter subject kept out of the overall: its column comes
+   *  after the overall and adds nothing to it. */
+  inOverall: boolean
 }
+
+/** Marks a class marks column as a classroom's assessments kept out of the
+ *  overall (`ClasswiseSubject.classroomId`). */
+export const OUTSIDE_OVERALL_SUFFIX = ':outside'
 
 /** One component name's marks within a subject, rolled up across that
  *  subject's assessments — the same shape the student's card shows. */
@@ -2407,6 +2430,29 @@ export function classwiseSubjectName(
   return stripped || title
 }
 
+/** The most rows one select answers (PostgREST's max-rows). */
+const SELECT_PAGE = 1000
+
+/** Every row of a select, a page at a time, in a total order (the caller sorts
+ *  by id) so pages neither overlap nor skip. Null when any page fails: a
+ *  partial answer must not be mistaken for the whole. */
+async function everyRow<T>(
+  label: string,
+  page: (from: number, to: number) => PromiseLike<{ data: unknown; error: { message: string } | null }>,
+): Promise<T[] | null> {
+  const rows: T[] = []
+  for (let from = 0; ; from += SELECT_PAGE) {
+    const { data, error } = await page(from, from + SELECT_PAGE - 1)
+    if (error) {
+      console.error(`Failed to fetch ${label}:`, error.message)
+      return null
+    }
+    const batch = (data ?? []) as T[]
+    rows.push(...batch)
+    if (batch.length < SELECT_PAGE) return rows
+  }
+}
+
 /** Fetches the class-wide marks matrix for a given grade, section, and report card title.
  *  Students are pulled from profiles; subjects from the grade-section's classrooms.
  *
@@ -2461,35 +2507,56 @@ export async function fetchClasswiseMarks(
   const assessments = assessmentData as ClassroomAssessment[]
   const assessmentIds = assessments.map(a => a.id)
 
-  // Only keep classrooms that have at least one assessment under this report card title
-  const classroomsWithAssessments = new Set(assessments.map(a => a.classroom_id))
-  const classroomsInScope = (classroomData as Array<{ id: string; title: string; subject: string | null }>)
-    .filter(c => classroomsWithAssessments.has(c.id))
-    .map(c => ({ ...c, subject: classwiseSubjectName(c, grade, section) }))
-    .sort((a, b) => a.subject.localeCompare(b.subject))
+  // One column per classroom with an assessment under this title — two when
+  // some of its assessments are kept out of the overall. Columns that count
+  // come first, by subject; the lighter ones follow the overall.
+  const columnOf = (a: ClassroomAssessment) =>
+    a.in_overall === false ? a.classroom_id + OUTSIDE_OVERALL_SUFFIX : a.classroom_id
+  const classroomById = new Map(
+    (classroomData as Array<{ id: string; title: string; subject: string | null }>).map(c => [c.id, c])
+  )
+  const columns = new Map<string, { id: string; title: string; subject: string; inOverall: boolean }>()
+  for (const a of assessments) {
+    const key = columnOf(a)
+    const c = classroomById.get(a.classroom_id)
+    if (columns.has(key) || !c) continue
+    columns.set(key, { id: key, title: c.title, subject: classwiseSubjectName(c, grade, section), inOverall: a.in_overall !== false })
+  }
+  const classroomsInScope = [...columns.values()]
+    .sort((a, b) => Number(b.inOverall) - Number(a.inOverall) || a.subject.localeCompare(b.subject))
 
   if (classroomsInScope.length === 0) return { ...empty, students }
 
-  // Map assessmentId → classroomId for fast lookup
+  // Map assessmentId → column key for fast lookup
   const assessmentToClassroom = new Map<string, string>(
-    assessments.map(a => [a.id, a.classroom_id])
+    assessments.map(a => [a.id, columnOf(a)])
   )
 
   // 4. The marks themselves, plus the component breakdown behind them. All
   //    three key off the assessment ids, so they go out together.
-  const [{ data: markData }, componentsByAssessment, { data: componentMarkData }] = await Promise.all([
-    supabase
+  //    Read a page at a time: a select answers at most 1,000 rows, and a class
+  //    of 60 with six subjects and three assessments each has 1,080 marks (more
+  //    again by component). Read in one go, the rows past the first thousand
+  //    were dropped and those students' totals came out short.
+  const [markData, componentsByAssessment, componentMarkData] = await Promise.all([
+    everyRow<AssessmentMark>('class marks', (from, to) => supabase
       .from('classroom_assessment_marks')
       .select('*')
       .in('assessment_id', assessmentIds)
-      .in('student_id', studentIds),
+      .in('student_id', studentIds)
+      .order('id', { ascending: true })
+      .range(from, to)),
     fetchAssessmentComponents(assessmentIds),
-    supabase
+    everyRow<AssessmentComponentMark>('class component marks', (from, to) => supabase
       .from('classroom_assessment_component_marks')
       .select('*, classroom_assessment_components!inner(assessment_id)')
       .in('classroom_assessment_components.assessment_id', assessmentIds)
-      .in('student_id', studentIds),
+      .in('student_id', studentIds)
+      .order('id', { ascending: true })
+      .range(from, to)),
   ])
+  // A matrix with some marks missing reads as real totals; show none instead.
+  if (!markData || !componentMarkData) return { ...empty, students }
 
   /** An assessment reported at a conversion total contributes at that scale,
    *  not the one it was marked at — and so do its components, by the same
@@ -2510,7 +2577,7 @@ export async function fetchClasswiseMarks(
   }
 
   // 5a. Totals.
-  for (const mark of markData ?? []) {
+  for (const mark of markData) {
     const assessment = assessmentById.get(mark.assessment_id)
     const classroomId = assessmentToClassroom.get(mark.assessment_id)
     if (!assessment || !classroomId || mark.marks == null) continue
@@ -2548,10 +2615,10 @@ export async function fetchClasswiseMarks(
   const subjectMax = new Map<string, number>()
   for (const a of assessments) {
     const effective = Number(a.conversion_total ?? a.max_marks)
-    subjectMax.set(a.classroom_id, (subjectMax.get(a.classroom_id) ?? 0) + effective)
+    subjectMax.set(columnOf(a), (subjectMax.get(columnOf(a)) ?? 0) + effective)
   }
 
-  for (const row of componentMarkData ?? []) {
+  for (const row of componentMarkData) {
     const component = componentById.get(row.component_id)
     if (!component || row.is_absent || row.marks == null) continue
     const assessment = assessmentById.get(component.assessment_id)
@@ -2592,6 +2659,7 @@ export async function fetchClasswiseMarks(
       maxMarks: round2(subjectMax.get(c.id) ?? 0),
       componentNames: componentNamesBySubject.get(c.id) ?? [],
       componentMax: maxes,
+      inOverall: c.inOverall,
     }
   })
 

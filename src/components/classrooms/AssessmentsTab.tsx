@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect, useCallback, useRef } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
-import { Plus, Trash2, ClipboardList, Calendar, Save, Edit3, Award, Download, Bookmark, ArrowUpDown, ChevronUp, ChevronDown, UserX, AlertTriangle, Pencil, Check, X, User, SplitSquareHorizontal, Scale, FileInput, Loader2, Search } from 'lucide-react'
+import { Plus, Trash2, ClipboardList, Calendar, Save, Edit3, Award, Download, Bookmark, ArrowUpDown, ChevronUp, ChevronDown, UserX, AlertTriangle, Pencil, Check, X, User, SplitSquareHorizontal, Scale, FileInput, Loader2, Search, Star } from 'lucide-react'
 import {
   ClassroomAssessment, AssessmentMark, AssessmentComponent, AssessmentComponentMark,
   createAssessment, fetchAssessments, deleteAssessment, updateAssessment,
@@ -100,6 +100,12 @@ function markError(value: string, max: number): string | null {
   return null
 }
 
+/** The EduPoints per mark typed into an assessment form (0 to 100), or 0. */
+function pointsPerMarkOf(text: string): number {
+  const n = Number(text)
+  return text.trim() !== '' && Number.isFinite(n) && n >= 0 && n <= 100 ? n : 0
+}
+
 export default function AssessmentsTab({ classroomId, userId, userRole, classroom }: AssessmentsTabProps) {
   const [assessments, setAssessments] = useState<ClassroomAssessment[]>([])
   const [loading, setLoading] = useState(true)
@@ -158,7 +164,9 @@ export default function AssessmentsTab({ classroomId, userId, userRole, classroo
   const [editDesc, setEditDesc] = useState('')
   const [editDate, setEditDate] = useState('')
   const [editReportCardTitle, setEditReportCardTitle] = useState<string | null>(null)
+  const [editInOverall, setEditInOverall] = useState(true)
   const [editMaxMarks, setEditMaxMarks] = useState('100')
+  const [editPointsPerMark, setEditPointsPerMark] = useState('')
   const [editSaving, setEditSaving] = useState(false)
 
   // New assessment form
@@ -166,7 +174,11 @@ export default function AssessmentsTab({ classroomId, userId, userRole, classroo
   const [newDesc, setNewDesc] = useState('')
   const [newDate, setNewDate] = useState('')
   const [newReportCardTitle, setNewReportCardTitle] = useState<string | null>(null)
+  // "Don't add to overall" — a lighter subject's assessment (add_assessment_in_overall.sql).
+  const [newInOverall, setNewInOverall] = useState(true)
   const [newMaxMarks, setNewMaxMarks] = useState('100')
+  // EduPoints per mark scored (add_edu_points_from_marks.sql); empty for none.
+  const [newPointsPerMark, setNewPointsPerMark] = useState('')
 
   const isStudent = userRole === 'student'
   // Only an admin prunes the report card title suggestions.
@@ -207,6 +219,8 @@ export default function AssessmentsTab({ classroomId, userId, userRole, classroo
       tag: 'other',
       report_card_title: newReportCardTitle,
       max_marks: maxMarks,
+      in_overall: newReportCardTitle ? newInOverall : true,
+      edu_points_per_mark: pointsPerMarkOf(newPointsPerMark),
     }, userId)
 
     if (result) {
@@ -222,6 +236,7 @@ export default function AssessmentsTab({ classroomId, userId, userRole, classroo
       setNewDate('')
       setNewReportCardTitle(null)
       setNewMaxMarks('100')
+      setNewPointsPerMark('')
       setShowNewForm(false)
     }
   }
@@ -240,7 +255,9 @@ export default function AssessmentsTab({ classroomId, userId, userRole, classroo
     setEditDesc(a.description || '')
     setEditDate(a.date || '')
     setEditReportCardTitle(a.report_card_title)
+    setEditInOverall(a.in_overall !== false)
     setEditMaxMarks(String(a.max_marks))
+    setEditPointsPerMark(a.edu_points_per_mark ? String(a.edu_points_per_mark) : '')
   }
 
   const handleSaveEdit = async () => {
@@ -254,6 +271,8 @@ export default function AssessmentsTab({ classroomId, userId, userRole, classroo
       date: editDate || undefined,
       report_card_title: editReportCardTitle,
       max_marks: maxMarks,
+      in_overall: editReportCardTitle ? editInOverall : true,
+      edu_points_per_mark: pointsPerMarkOf(editPointsPerMark),
     })
     if (ok) {
       setAssessments(prev => prev.map(a => a.id === editingId
@@ -264,6 +283,8 @@ export default function AssessmentsTab({ classroomId, userId, userRole, classroo
             date: editDate || null,
             report_card_title: editReportCardTitle,
             max_marks: maxMarks,
+            in_overall: editReportCardTitle ? editInOverall : true,
+            edu_points_per_mark: pointsPerMarkOf(editPointsPerMark),
           }
         : a
       ))
@@ -723,7 +744,12 @@ export default function AssessmentsTab({ classroomId, userId, userRole, classroo
         </div>
         {isStaff && (
           <button
-            onClick={() => setShowNewForm(!showNewForm)}
+            onClick={() => {
+              // A Value Education classroom's next assessment starts out of
+              // the overall too, as its last report card assessment was.
+              if (!showNewForm) setNewInOverall(assessments.find(a => a.report_card_title)?.in_overall !== false)
+              setShowNewForm(!showNewForm)
+            }}
             className="keep-round flex items-center gap-1.5 px-3 py-2 bg-amber-500 hover:bg-amber-600 text-white rounded-full text-xs font-semibold transition-all shadow-lg shadow-amber-500/25 active:scale-95 flex-shrink-0"
           >
             <Plus size={13} /> New assessment
@@ -756,6 +782,20 @@ export default function AssessmentsTab({ classroomId, userId, userRole, classroo
                 userId={userId}
                 canDelete={canDeleteTitle}
               />
+              {newReportCardTitle && (
+                <label className="flex items-start gap-2 mt-1.5 text-xs text-slate-600 cursor-pointer select-none">
+                  <input
+                    type="checkbox"
+                    checked={!newInOverall}
+                    onChange={(e) => setNewInOverall(!e.target.checked)}
+                    className="mt-0.5 accent-amber-500"
+                  />
+                  <span>
+                    <span className="font-medium text-slate-700">Don&rsquo;t add to overall</span>
+                    {' '}— a lighter subject like Value Education: shown on the report card after the overall, not counted in it.
+                  </span>
+                </label>
+              )}
             </div>
             <input
               type="text"
@@ -792,6 +832,21 @@ export default function AssessmentsTab({ classroomId, userId, userRole, classroo
                   min={1}
                   value={newMaxMarks}
                   onChange={(e) => setNewMaxMarks(e.target.value)}
+                  className="w-20 border border-slate-200 rounded-xl px-3 py-2 text-sm text-center focus:outline-none focus:ring-2 focus:ring-amber-400/50"
+                />
+              </div>
+              <div className="flex items-center gap-1.5">
+                <label htmlFor="new-assessment-points" className="text-xs font-medium text-slate-500 whitespace-nowrap" title="EduPoints a student earns per mark scored, rounded. Empty for none.">EduPoints / mark</label>
+                <input
+                  id="new-assessment-points"
+                  type="number"
+                  min={0}
+                  max={100}
+                  step={0.1}
+                  inputMode="decimal"
+                  value={newPointsPerMark}
+                  onChange={(e) => setNewPointsPerMark(e.target.value)}
+                  placeholder="0"
                   className="w-20 border border-slate-200 rounded-xl px-3 py-2 text-sm text-center focus:outline-none focus:ring-2 focus:ring-amber-400/50"
                 />
               </div>
@@ -839,6 +894,8 @@ export default function AssessmentsTab({ classroomId, userId, userRole, classroo
               editDesc={editDesc}
               editDate={editDate}
               editReportCardTitle={editReportCardTitle}
+              editInOverall={editInOverall}
+              editPointsPerMark={editPointsPerMark}
               editMaxMarks={editMaxMarks}
               editSaving={editSaving}
               onEdit={handleStartEdit}
@@ -848,6 +905,8 @@ export default function AssessmentsTab({ classroomId, userId, userRole, classroo
               onEditDescChange={setEditDesc}
               onEditDateChange={setEditDate}
               onEditReportCardTitleChange={setEditReportCardTitle}
+              onEditInOverallChange={setEditInOverall}
+              onEditPointsPerMarkChange={setEditPointsPerMark}
               onEditMaxMarksChange={setEditMaxMarks}
               onSaveEdit={handleSaveEdit}
               onCancelEdit={() => setEditingId(null)}
@@ -1720,6 +1779,8 @@ interface AssessmentCardProps {
   editDesc: string
   editDate: string
   editReportCardTitle: string | null
+  editInOverall: boolean
+  editPointsPerMark: string
   editMaxMarks: string
   editSaving: boolean
   onEdit: (a: ClassroomAssessment) => void
@@ -1729,6 +1790,8 @@ interface AssessmentCardProps {
   onEditDescChange: (v: string) => void
   onEditDateChange: (v: string) => void
   onEditReportCardTitleChange: (v: string | null) => void
+  onEditInOverallChange: (v: boolean) => void
+  onEditPointsPerMarkChange: (v: string) => void
   onEditMaxMarksChange: (v: string) => void
   onSaveEdit: () => void
   onCancelEdit: () => void
@@ -1736,10 +1799,10 @@ interface AssessmentCardProps {
 
 function AssessmentCard({
   assessment, isStudent, isStaff, canDeleteTitle, userId, creatorName, myMark, myMarkLoading, components, myComponentMarks,
-  editingId, editTitle, editDesc, editDate, editReportCardTitle, editMaxMarks, editSaving,
+  editingId, editTitle, editDesc, editDate, editReportCardTitle, editInOverall, editPointsPerMark, editMaxMarks, editSaving,
   onEdit, onDelete, onMarksheet,
   onEditTitleChange, onEditDescChange, onEditDateChange,
-  onEditReportCardTitleChange, onEditMaxMarksChange,
+  onEditReportCardTitleChange, onEditInOverallChange, onEditPointsPerMarkChange, onEditMaxMarksChange,
   onSaveEdit, onCancelEdit,
 }: AssessmentCardProps) {
   const isEditing = editingId === assessment.id
@@ -1750,6 +1813,11 @@ function AssessmentCard({
 
   const convertedMark = assessment.conversion_total != null && myMark && !myMark.is_absent
     ? rescaleMark(myMark.marks, Number(myMark.max_marks), Number(assessment.conversion_total))
+    : null
+
+  // What the student's mark earned, at the teacher's rate (add_edu_points_from_marks.sql).
+  const earnedPoints = assessment.edu_points_per_mark > 0 && myMark && !myMark.is_absent && myMark.marks != null
+    ? Math.round(Number(myMark.marks) * assessment.edu_points_per_mark)
     : null
 
   return (
@@ -1775,9 +1843,19 @@ function AssessmentCard({
                   <Bookmark size={9} /> {assessment.report_card_title}
                 </span>
               )}
+              {assessment.report_card_title && assessment.in_overall === false && (
+                <span className="inline-flex items-center text-[10px] px-2 py-0.5 bg-amber-50 text-amber-700 rounded-full font-semibold">
+                  Not in overall
+                </span>
+              )}
               <span className="inline-flex items-center text-[10px] px-2 py-0.5 bg-slate-100 text-slate-500 rounded-full font-semibold">
                 Max {assessment.max_marks}
               </span>
+              {assessment.edu_points_per_mark > 0 && (
+                <span className="inline-flex items-center gap-0.5 text-[10px] px-2 py-0.5 bg-amber-50 text-amber-700 rounded-full font-semibold">
+                  <Star size={9} /> {assessment.edu_points_per_mark} EP / mark
+                </span>
+              )}
               {components.length > 0 && (
                 <span
                   className="inline-flex items-center gap-1 text-[10px] px-2 py-0.5 bg-indigo-50 text-indigo-700 rounded-full font-semibold"
@@ -1840,6 +1918,11 @@ function AssessmentCard({
  'bg-red-100 text-red-700'
  }`}>
                       {pct}%
+                    </span>
+                  )}
+                  {earnedPoints != null && (
+                    <span className="inline-flex items-center gap-1 text-sm font-bold px-2.5 py-1 rounded-xl bg-amber-500 text-white">
+                      <Star size={12} className="fill-current" /> +{earnedPoints} EP
                     </span>
                   )}
                 </div>
@@ -1926,6 +2009,20 @@ function AssessmentCard({
                   userId={userId}
                   canDelete={canDeleteTitle}
                 />
+                {editReportCardTitle && (
+                  <label className="flex items-start gap-2 mt-1.5 text-xs text-slate-600 cursor-pointer select-none">
+                    <input
+                      type="checkbox"
+                      checked={!editInOverall}
+                      onChange={(e) => onEditInOverallChange(!e.target.checked)}
+                      className="mt-0.5 accent-amber-500"
+                    />
+                    <span>
+                      <span className="font-medium text-slate-700">Don&rsquo;t add to overall</span>
+                      {' '}— a lighter subject like Value Education: shown on the report card after the overall, not counted in it.
+                    </span>
+                  </label>
+                )}
               </div>
               <input
                 type="text"
@@ -1966,6 +2063,21 @@ function AssessmentCard({
                     disabled={components.length > 0}
                     title={components.length > 0 ? 'Set by the component weights — edit them in the marksheet' : undefined}
                     className="w-20 border border-slate-200 rounded-xl px-3 py-1.5 text-sm text-center focus:outline-none focus:ring-2 focus:ring-amber-400/50 disabled:bg-slate-100 disabled:text-slate-400"
+                  />
+                </div>
+                <div className="flex items-center gap-1.5">
+                  <label htmlFor={`edit-points-${assessment.id}`} className="text-xs font-medium text-slate-500 whitespace-nowrap" title="EduPoints a student earns per mark scored, rounded. Empty for none.">EduPoints / mark</label>
+                  <input
+                    id={`edit-points-${assessment.id}`}
+                    type="number"
+                    min={0}
+                    max={100}
+                    step={0.1}
+                    inputMode="decimal"
+                    value={editPointsPerMark}
+                    onChange={(e) => onEditPointsPerMarkChange(e.target.value)}
+                    placeholder="0"
+                    className="w-20 border border-slate-200 rounded-xl px-3 py-1.5 text-sm text-center focus:outline-none focus:ring-2 focus:ring-amber-400/50"
                   />
                 </div>
                 <div className="flex-1" />

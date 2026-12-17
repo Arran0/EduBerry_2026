@@ -71,6 +71,9 @@ export interface Exam {
   auto_close_at: string | null
   is_closed: boolean
   closed_at: string | null
+  /** EduPoints a student earns per mark scored, in their classroom for the
+   *  exam's subject, once their result is out (add_edu_points_from_marks.sql). */
+  edu_points_per_mark: number
   created_at: string
   updated_at: string
 }
@@ -307,6 +310,7 @@ export interface CreateExamInput {
   exam_mode?: ExamMode
   immediate_results?: boolean
   auto_close_at?: string | null
+  edu_points_per_mark?: number
 }
 
 /**

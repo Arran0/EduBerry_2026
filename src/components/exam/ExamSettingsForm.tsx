@@ -18,6 +18,8 @@ export interface SettingsState {
   exam_mode: ExamMode
   immediate_results: boolean
   auto_close_at: string
+  /** EduPoints per mark scored; empty for none. */
+  edu_points_per_mark: string
 }
 
 export function emptySettings(): SettingsState {
@@ -26,6 +28,7 @@ export function emptySettings(): SettingsState {
     duration_minutes: '', start_at: '', due_at: '',
     exam_mode: 'school',
     immediate_results: false, auto_close_at: '',
+    edu_points_per_mark: '',
   }
 }
 
@@ -49,6 +52,7 @@ export function settingsFromExam(exam: Exam): SettingsState {
     exam_mode: exam.exam_mode ?? 'school',
     immediate_results: exam.immediate_results ?? false,
     auto_close_at: toLocalInput(exam.auto_close_at),
+    edu_points_per_mark: exam.edu_points_per_mark ? String(exam.edu_points_per_mark) : '',
   }
 }
 
@@ -66,6 +70,7 @@ export function settingsToInput(s: SettingsState): CreateExamInput {
     exam_mode: s.exam_mode,
     immediate_results: s.immediate_results,
     auto_close_at: s.immediate_results ? ts(s.auto_close_at) : null,
+    edu_points_per_mark: num(s.edu_points_per_mark) ?? 0,
   }
 }
 
@@ -85,6 +90,10 @@ export type AutoGradable = 'yes' | 'has_manual' | 'no_questions'
 
 /** Settings that are incomplete and should block saving, or null when valid. */
 export function settingsError(s: SettingsState): string | null {
+  const rate = s.edu_points_per_mark.trim()
+  if (rate && !(Number(rate) >= 0 && Number(rate) <= 100)) {
+    return 'EduPoints per mark must be between 0 and 100.'
+  }
   if (s.immediate_results && !s.auto_close_at.trim()) {
     return 'Choose when to auto-close the exam — immediate-results exams need a close date.'
   }
@@ -170,6 +179,26 @@ export function ExamSettingsForm({
             ))}
           </select>
         </Field>
+        <div className="mt-3 sm:w-1/3">
+          <Field
+            label="EduPoints per mark"
+            hint={value.subject.trim()
+              ? `Each mark earns this many EduPoints, rounded, in the student's ${value.subject.trim()} classroom once their result is out. Empty for none.`
+              : 'Each mark earns this many EduPoints once the result is out. Set a subject: the points go to each student\u2019s classroom for it.'}
+          >
+            <input
+              className={field}
+              type="number"
+              min={0}
+              max={100}
+              step={0.1}
+              inputMode="decimal"
+              value={value.edu_points_per_mark}
+              onChange={e => set({ edu_points_per_mark: e.target.value })}
+              placeholder="0"
+            />
+          </Field>
+        </div>
       </div>
 
       {/* Window */}

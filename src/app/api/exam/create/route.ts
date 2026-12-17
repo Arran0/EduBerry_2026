@@ -46,6 +46,9 @@ export async function POST(request: NextRequest) {
   }
 
   const examMode = (getExamMode(input.exam_mode).id) as ExamMode
+  // EduPoints per mark scored (supabase-migrations/add_edu_points_from_marks.sql): 0 to 100, else none.
+  const rate = Number(input.edu_points_per_mark ?? 0)
+  const pointsPerMark = Number.isFinite(rate) && rate >= 0 && rate <= 100 ? rate : 0
 
   const { data: exam, error: insErr } = await admin
     .from('exams')
@@ -62,6 +65,7 @@ export async function POST(request: NextRequest) {
       immediate_results: input.immediate_results ?? false,
       auto_close_at: input.auto_close_at ?? null,
       created_by: user.id,
+      edu_points_per_mark: pointsPerMark,
     })
     .select()
     .single()

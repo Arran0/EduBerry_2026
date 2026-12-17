@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest'
-import { gradeLetter, markPercent, rescaleMark, roundMark } from './reportCardGrading'
+import { gradeLetter, markPercent, rescaleMark, reportCardSubjectRows, roundMark } from './reportCardGrading'
+import type { StudentReportCardEntry } from './classrooms'
 
 // ─── Tests ────────────────────────────────────────────────────────────────────
 
@@ -99,5 +100,42 @@ describe('markPercent', () => {
   it('has no answer without a maximum', () => {
     expect(markPercent(10, 0)).toBeNull()
     expect(markPercent(10, 0.4)).toBeNull()
+  })
+})
+
+describe('reportCardSubjectRows', () => {
+  const entry = (classroomId: string, title: string, marks: number, max: number, inOverall = true) => ({
+    classroom_id: classroomId,
+    classroom_title: title,
+    classroom_grade: 2,
+    classroom_section: 'A',
+    assessment: { in_overall: inOverall } as StudentReportCardEntry['assessment'],
+    mark: { marks, max_marks: max } as StudentReportCardEntry['mark'],
+    components: [],
+    componentMarks: {},
+  })
+
+  it('keeps a lighter subject out of the counted rows', () => {
+    const { counted, outside } = reportCardSubjectRows([
+      entry('c-mat', 'Maths 2A', 40, 50),
+      entry('c-val', 'Value Education 2A', 18, 20, false),
+      entry('c-eng', 'English 2A', 45, 50),
+    ])
+    expect(counted.map(r => [r.classroomTitle, r.obtained, r.max])).toEqual([
+      ['English 2A', 45, 50], ['Maths 2A', 40, 50],
+    ])
+    expect(outside.map(r => [r.classroomTitle, r.obtained, r.max, r.inOverall])).toEqual([
+      ['Value Education 2A', 18, 20, false],
+    ])
+  })
+
+  it('gives a classroom with assessments on both sides a row on each', () => {
+    const { counted, outside } = reportCardSubjectRows([
+      entry('c-mat', 'Maths 2A', 40, 50),
+      entry('c-mat', 'Maths 2A', 9, 10, false),
+    ])
+    expect(counted.map(r => r.key)).toEqual(['c-mat'])
+    expect(outside.map(r => r.key)).toEqual(['c-mat:outside'])
+    expect(counted[0].obtained).toBe(40)
   })
 })
