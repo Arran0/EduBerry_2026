@@ -11,10 +11,15 @@ import {
 } from '@/lib/classrooms'
 import { askConfirm } from '@/components/ui/sheet'
 
+export const CREATE_HINT = 'Only a coordinator, principal or admin can add a new title.'
+
 interface ReportCardTitlePickerProps {
   value: string | null
   onChange: (value: string | null) => void
   userId: string
+  /** Whether the viewer may add a new title. Only a coordinator, principal or
+   *  admin may (supabase-migrations/report_card_titles_coordinators_add.sql);
+   *  a teacher picks from the titles that exist and is told who can add one. */
   allowStaffCreate?: boolean
   placeholder?: string
   className?: string
@@ -25,14 +30,14 @@ interface ReportCardTitlePickerProps {
 
 /** Smart search input + dropdown for choosing a report card title. Users can
  *  type to filter; if the typed text doesn't match any existing title an
- *  "Add new tag …" option appears. Selecting a value writes back via
+ *  "Add new tag …" option appears for those allowed to add one. Selecting a value writes back via
  *  onChange; clearing the input writes null. */
 export default function ReportCardTitlePicker({
   value,
   onChange,
   userId,
-  allowStaffCreate = true,
-  placeholder = 'Search or create report card tag…',
+  allowStaffCreate = false,
+  placeholder,
   className,
   canDelete = false,
 }: ReportCardTitlePickerProps) {
@@ -172,6 +177,11 @@ export default function ReportCardTitlePicker({
           )}
         </div>
       ))}
+      {!exactMatch && query.trim() && !allowStaffCreate && (
+        <p className="px-3 py-2 text-xs text-slate-500 border-t border-slate-100">
+          {CREATE_HINT}
+        </p>
+      )}
       {!exactMatch && query.trim() && allowStaffCreate && (
         <button
           type="button"
@@ -206,7 +216,7 @@ export default function ReportCardTitlePicker({
             if (e.target.value.trim() === '') onChange(null)
           }}
           onFocus={() => { setOpen(true); reposition() }}
-          placeholder={placeholder}
+          placeholder={placeholder ?? (allowStaffCreate ? 'Search or create report card tag…' : 'Search report card titles…')}
           className="flex-1 bg-transparent focus:outline-none text-slate-700 placeholder:text-slate-400"
         />
         {query && (
