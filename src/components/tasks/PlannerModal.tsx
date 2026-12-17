@@ -11,6 +11,7 @@ import { fetchTeacherTimetable } from '@/lib/taskTimetable'
 import { TaskPeriod, taskPeriods } from '@/lib/taskSlots'
 import { UserProfile } from '@/lib/supabase'
 import { Btn, Seg, Stepper, Notice, TaskSheet } from './ui'
+import { GrowIn } from '@/components/ui/Grow'
 
 const MONTH_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
 const MONTH_LONG = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
@@ -263,7 +264,7 @@ export default function PlannerModal({
                 <span className="block text-[12px] text-slate-500 mt-0.5">Needs DATE, DAY and PERIOD-N columns. Up to 2 MB.</span>
               </button>
               <input ref={fileRef} type="file" accept=".xlsx,.xls" className="sr-only" onChange={handleFile} />
-              {parseError && <Notice>{parseError}</Notice>}
+              <GrowIn show={!!parseError}><Notice>{parseError}</Notice></GrowIn>
 
               <div className="tk-card !rounded-[14px] overflow-hidden">
                 <button

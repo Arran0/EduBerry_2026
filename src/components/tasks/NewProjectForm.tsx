@@ -6,6 +6,7 @@ import Avatar from '@/components/Avatar'
 import { createProject, NewProjectInput } from '@/lib/projects'
 import { UserProfile } from '@/lib/supabase'
 import { Btn, FormCard, FormRow, Toggle, Notice, TaskSheet, Field } from './ui'
+import { GrowIn } from '@/components/ui/Grow'
 
 interface NewProjectFormProps {
   onClose: () => void
@@ -151,7 +152,7 @@ export default function NewProjectForm({ onClose, onProjectCreated, currentUserI
           )}
         </FormCard>
 
-        {error && <Notice>{error}</Notice>}
+        <GrowIn show={!!error}><Notice>{error}</Notice></GrowIn>
       </form>
     </TaskSheet>
   )

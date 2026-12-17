@@ -16,6 +16,7 @@ import {
 } from 'lucide-react'
 import { EXAM_MAX_W } from '@/components/exam/ExamNav'
 import { EXAM, Skeleton, QuestionImage } from '@/components/exam/examUi'
+import { GrowIn } from '@/components/ui/Grow'
 import {
   Exam,
   StudentExamQuestion,
@@ -289,7 +290,7 @@ export default function TakeExamPage() {
                 onReview={() => router.push(`/more/exam/${examId}/review`)}
               />
             ) : exam ? (
-              <>
+              <div className="animate-fade-in">
                 {/* Header + sticky timer */}
                 <div className="sticky top-0 z-10 -mx-4 sm:-mx-6 px-4 sm:px-6 py-3 bg-[#FDFCF9]/85 backdrop-blur border-b border-[#E4E1D8] mb-5">
                   <div className="flex items-center justify-between gap-3">
@@ -315,11 +316,11 @@ export default function TakeExamPage() {
                   </div>
                 </div>
 
-                {error && (
+                <GrowIn show={!!error}>
                   <div className="mb-4 px-4 py-3 bg-rose-50 border border-rose-200 text-sm text-rose-700 flex items-center gap-2">
                     <AlertCircle size={15} /> {error}
                   </div>
-                )}
+                </GrowIn>
 
                 {/* Questions */}
                 <div className="space-y-4">
@@ -356,7 +357,7 @@ export default function TakeExamPage() {
                     Submit Exam
                   </button>
                 </div>
-              </>
+              </div>
             ) : null}
           </div>
         </div>

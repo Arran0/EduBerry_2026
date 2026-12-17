@@ -35,6 +35,7 @@ import { getDisplayRole, isStaffRole, UserRole } from '@/lib/supabase'
 import GroupedMemberList from '@/components/GroupedMemberList'
 import Avatar from '@/components/Avatar'
 import ModalShell from '@/components/ui/ModalShell'
+import { SmoothHeight } from '@/components/ui/Grow'
 import {
   Sk, SkeletonRegion, FolderListSkeleton, AssessmentListSkeleton, DiscussionSkeleton, AnalysisSkeleton,
 } from '@/components/classrooms/ClassroomSkeletons'
@@ -481,9 +482,13 @@ function ClassroomDetailPageContent() {
                 </div>
               )}
 
-              {/* ── Tab Content ── */}
+              {/* ── Tab Content ──
+                  Eases from each tab's skeleton to its loaded height, and from
+                  one tab's height to the next (design language, "grow"). */}
+              <SmoothHeight>
               <motion.div
                 key={activeTab}
+                className="flow-root"
                 initial={{ opacity: 0, y: 6 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ duration: 0.15 }}
@@ -528,6 +533,7 @@ function ClassroomDetailPageContent() {
                   />
                 )}
               </motion.div>
+              </SmoothHeight>
             </div>
 
             {/* ── AI Assistant floating button ── */}

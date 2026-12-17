@@ -29,8 +29,10 @@ import { useTimetableDraft } from '../draft/TimetableDraftContext'
 import { OverloadedTeachersNotice } from '../draft/TeacherLoad'
 import {
   BTN_PRIMARY, BTN_NEUTRAL, BTN_GO, BTN_SM, SM_QUIET, SM_DANGER, SM_GHOST, SmartSelect, INPUT, ICON_BTN,
-  Notice, Chip, Loading, askConfirm,
+  Notice, Chip, askConfirm,
 } from '../ui'
+import { TimetableSheetSkeleton } from '../TimetableSkeletons'
+import { GrowIn } from '@/components/ui/Grow'
 import type { SmartOption } from '../ui'
 
 export type View = 'class' | 'teacher' | 'master'
@@ -536,11 +538,13 @@ export default function GenerateTab({ view, onViewChange, renderDeck, viewSwitch
     subjects: `${subjects.length} subject${subjects.length === 1 ? '' : 's'} · ${rooms.length} room${rooms.length === 1 ? '' : 's'}`,
   }
 
+  // The deck is real at once; below it, a skeleton of the view switch and the
+  // grid's sheet, that the loaded ones grow from (design language, "grow").
   if (loading) {
     return (
       <div className="space-y-4">
         {renderDeck({})}
-        <Loading />
+        <TimetableSheetSkeleton />
       </div>
     )
   }
@@ -549,7 +553,7 @@ export default function GenerateTab({ view, onViewChange, renderDeck, viewSwitch
     return (
       <div className="space-y-4">
         {renderDeck({ counts })}
-        <div className="fx-card fx-bleed px-4 py-12 text-center">
+        <div className="fx-card fx-bleed px-4 py-12 text-center animate-fade-in">
           <p className="text-[14px] font-semibold text-slate-800">Nothing to generate yet</p>
           <p className="mt-1 mx-auto max-w-md text-[12.5px] leading-relaxed text-slate-500">
             Add the periods of the day in Configuration and each class&rsquo;s lessons in Classes.
@@ -634,8 +638,10 @@ export default function GenerateTab({ view, onViewChange, renderDeck, viewSwitch
     ? <Chip tone="good" title="Students and staff see this timetable"><CheckCircle2 size={11} /> Published</Chip>
     : <Chip tone="neutral" title="Only admins see this until it is published">Not published</Chip>
 
+  // Everything under the deck fades in as it replaces the skeleton, and so
+  // does a notice that turns up later (design language, "grow").
   return (
-    <div className="space-y-3 sm:space-y-4">
+    <div className="space-y-3 sm:space-y-4 [&>*:not(:first-child)]:animate-fade-in">
       {renderDeck({ status, actions, counts })}
 
       {/* ── Tools ─────────────────────────────────────────────
@@ -735,61 +741,67 @@ export default function GenerateTab({ view, onViewChange, renderDeck, viewSwitch
         />
       )}
 
-      {solverError && <Notice tone="warn">{solverError}</Notice>}
+      <GrowIn show={!!solverError}>
+        <Notice tone="warn">{solverError}</Notice>
+      </GrowIn>
 
       {/* What the solver found. Kept apart from the health score: health is a
-          judgement about a week, this is a fact about the rules. */}
-      {proof && (
-        <div className="fx-card min-w-0">
-          <div className="flex flex-wrap items-center gap-x-2 gap-y-1 pl-3.5 pr-1.5 py-1.5 border-b border-[#EEEAE1]">
-            <span className="text-[13px] font-semibold text-slate-900">
-              {proof.status === 'feasible' ? 'Possible' : proof.status === 'impossible' ? 'Not possible' : 'Undecided'}
-            </span>
-            <span className="text-[11.5px] text-slate-400 tabular-nums">
-              {(proof.wallTimeMs / 1000).toFixed(1)}s · {proof.variables.toLocaleString()} variables
-            </span>
-            <button onClick={() => setProof(null)} aria-label="Dismiss" className={`ml-auto ${ICON_BTN}`}>
-              <X size={14} />
-            </button>
-          </div>
-          {proof.status === 'feasible' ? (
-            <p className="px-3.5 py-2.5 text-[12.5px] leading-relaxed text-[#1F6B42] flex items-start gap-2">
-              <CheckCircle2 size={14} className="flex-shrink-0 mt-0.5" />
-              <span>
-                Every required period can be placed. If Generate still leaves some out, run it
-                again or use Tidy up.
+          judgement about a week, this is a fact about the rules. It arrives
+          after a check, so it grows into place (design language, "grow"); the
+          padding/negative-margin pair leaves the card's shadow room. */}
+      <GrowIn show={!!proof} className="-mx-2 px-2 -mb-5 pb-5">
+        {proof && (
+          <div className="fx-card min-w-0">
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-1 pl-3.5 pr-1.5 py-1.5 border-b border-[#EEEAE1]">
+              <span className="text-[13px] font-semibold text-slate-900">
+                {proof.status === 'feasible' ? 'Possible' : proof.status === 'impossible' ? 'Not possible' : 'Undecided'}
               </span>
-            </p>
-          ) : proof.status === 'impossible' ? (
-            <div className="px-3.5 py-2.5 space-y-2.5">
-              <p className="text-[12.5px] text-slate-600">
-                Each group below clashes on its own. Relaxing any one rule in a group fixes it.
-              </p>
-              {conflictGroups(proof.conflicts).map((group, i) => (
-                <div key={i} className="border-l-[3px] border-[#C24141] pl-2.5">
-                  <p className="text-[12px] font-semibold text-[#962C2C]">Clash {i + 1}</p>
-                  <ul className="mt-0.5 space-y-0.5">
-                    {group.map((c) => (
-                      <li key={c.tag} className="text-[12.5px] text-slate-800 leading-snug break-words">
-                        {describeConflictRule(c, conflictNames)}
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              ))}
-              {proof.conflictsTruncated && (
-                <p className="text-[12px] text-slate-500">
-                  Stopped at its time limit, so there may be more. Fix these and check again.
-                </p>
-              )}
+              <span className="text-[11.5px] text-slate-400 tabular-nums">
+                {(proof.wallTimeMs / 1000).toFixed(1)}s · {proof.variables.toLocaleString()} variables
+              </span>
+              <button onClick={() => setProof(null)} aria-label="Dismiss" className={`ml-auto ${ICON_BTN}`}>
+                <X size={14} />
+              </button>
             </div>
-          ) : (
-            <p className="px-3.5 py-2.5 text-[12.5px] text-slate-500">
-              Ran out of time before it could decide either way.
-            </p>
-          )}
-        </div>
-      )}
+            {proof.status === 'feasible' ? (
+              <p className="px-3.5 py-2.5 text-[12.5px] leading-relaxed text-[#1F6B42] flex items-start gap-2">
+                <CheckCircle2 size={14} className="flex-shrink-0 mt-0.5" />
+                <span>
+                  Every required period can be placed. If Generate still leaves some out, run it
+                  again or use Tidy up.
+                </span>
+              </p>
+            ) : proof.status === 'impossible' ? (
+              <div className="px-3.5 py-2.5 space-y-2.5">
+                <p className="text-[12.5px] text-slate-600">
+                  Each group below clashes on its own. Relaxing any one rule in a group fixes it.
+                </p>
+                {conflictGroups(proof.conflicts).map((group, i) => (
+                  <div key={i} className="border-l-[3px] border-[#C24141] pl-2.5">
+                    <p className="text-[12px] font-semibold text-[#962C2C]">Clash {i + 1}</p>
+                    <ul className="mt-0.5 space-y-0.5">
+                      {group.map((c) => (
+                        <li key={c.tag} className="text-[12.5px] text-slate-800 leading-snug break-words">
+                          {describeConflictRule(c, conflictNames)}
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                ))}
+                {proof.conflictsTruncated && (
+                  <p className="text-[12px] text-slate-500">
+                    Stopped at its time limit, so there may be more. Fix these and check again.
+                  </p>
+                )}
+              </div>
+            ) : (
+              <p className="px-3.5 py-2.5 text-[12.5px] text-slate-500">
+                Ran out of time before it could decide either way.
+              </p>
+            )}
+          </div>
+        )}
+      </GrowIn>
 
       <HealthPanel report={health} />
 

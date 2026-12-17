@@ -16,6 +16,7 @@ import { rescaleMark } from '@/lib/reportCardGrading'
 import Avatar from '@/components/Avatar'
 import ReportCardTitlePicker from '@/components/classrooms/ReportCardTitlePicker'
 import ModalShell from '@/components/ui/ModalShell'
+import { SmoothHeight } from '@/components/ui/Grow'
 import { askConfirm } from '@/components/ui/sheet'
 import {
   AssessmentListSkeleton, ScoreBlockSkeleton, Sk, SkText, SkAvatar, SkeletonRegion, skeletonRowCount,
@@ -733,7 +734,7 @@ export default function AssessmentsTab({ classroomId, userId, userRole, classroo
   if (loading) return <AssessmentListSkeleton isStaff={isStaff} isStudent={isStudent} />
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-4 animate-fade-in">
       {/* Header row */}
       <div className="flex items-center justify-between gap-3 ">
         <div className="flex items-center gap-2">
@@ -1344,6 +1345,8 @@ export default function AssessmentsTab({ classroomId, userId, userRole, classroo
                 )}
               </AnimatePresence>
 
+                {/* The sheet grows from its skeleton (design language, "grow"). */}
+                <SmoothHeight>
                 {marksheetLoading ? (
                   <MarksheetSkeleton
                     components={components}
@@ -1352,7 +1355,7 @@ export default function AssessmentsTab({ classroomId, userId, userRole, classroo
                     rows={skeletonRowCount(classroom.members.filter(m => m.role === 'student').length, 8, 14)}
                   />
                 ) : students.length === 0 ? (
-                  <p className="text-[11px] text-slate-500 text-center py-6">No students in this classroom</p>
+                  <p className="text-[11px] text-slate-500 text-center py-6 animate-fade-in">No students in this classroom</p>
                 ) : (
                   (() => {
                     const split = components.length > 0
@@ -1385,7 +1388,7 @@ export default function AssessmentsTab({ classroomId, userId, userRole, classroo
                       ? components.flatMap(c => sortedStudents.map(s => `${s.user_id}:${c.id}`))
                       : sortedStudents.map(s => s.user_id)
                     return (
-                  <>
+                  <div className="flow-root animate-fade-in">
                     {hasInvalidMarks && (
                       <div className="mx-2 sm:mx-5 mt-2 flex items-center gap-1.5 px-2.5 py-1.5 bg-red-50 border border-red-100 rounded-lg text-[9px] text-red-600 font-medium">
                         <AlertTriangle size={13} className="flex-shrink-0" /> Some marks are invalid — fix them before saving.
@@ -1603,10 +1606,11 @@ export default function AssessmentsTab({ classroomId, userId, userRole, classroo
                         <Save size={15} /> {saving ? 'Saving...' : 'Save marks'}
                       </button>
                     </div>
-                  </>
+                  </div>
                     )
                   })()
                 )}
+                </SmoothHeight>
           </ModalShell>
         )}
       </AnimatePresence>
@@ -1898,9 +1902,12 @@ function AssessmentCard({
 
             {/* Student: marks display. A split assessment shows the parts it
                 was made of alongside the total, so the score is explained
-                rather than just stated. */}
+                rather than just stated. It grows from its skeleton once the
+                marks arrive (design language, "grow"). */}
+            {/* flow-root keeps the blocks' top margin inside what is measured. */}
+            {isStudent && <SmoothHeight><div className="flow-root">
             {isStudent && myMark && (
-              <div className="mt-2 space-y-2">
+              <div className="mt-2 space-y-2 animate-fade-in">
                 <div className="flex items-center gap-2 flex-wrap">
                   <div className="flex items-baseline gap-1 px-3 py-1.5 bg-white rounded-xl border border-slate-200 shadow-sm">
                     <span className="text-[9px] uppercase tracking-widest text-slate-400 font-semibold mr-1">
@@ -1972,8 +1979,9 @@ function AssessmentCard({
             )}
             {isStudent && !myMark && myMarkLoading && <ScoreBlockSkeleton />}
             {isStudent && !myMark && !myMarkLoading && (
-              <p className="text-xs text-slate-500 mt-2 italic">Marks not yet available</p>
+              <p className="text-xs text-slate-500 mt-2 italic animate-fade-in">Marks not yet available</p>
             )}
+            </div></SmoothHeight>}
           </div>
 
           {/* Staff actions */}

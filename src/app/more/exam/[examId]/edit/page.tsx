@@ -9,6 +9,7 @@ import { ListChecks, ClipboardCheck } from 'lucide-react'
 import ExamBuilder from '@/components/exam/ExamBuilder'
 import { EXAM_MAX_W } from '@/components/exam/ExamNav'
 import { EXAM } from '@/components/exam/examUi'
+import { SmoothHeight } from '@/components/ui/Grow'
 
 export default function EditExamPage() {
   const { examId } = useParams<{ examId: string }>()
@@ -32,8 +33,9 @@ export default function EditExamPage() {
               </button>
             </div>
 
+            {/* The builder grows from its skeleton to the real form (design language, "grow"). */}
             {isStaffRole(profile.role)
-              ? <ExamBuilder examId={examId} />
+              ? <SmoothHeight><ExamBuilder examId={examId} /></SmoothHeight>
               : <div className="text-center py-16 text-[#71717A]">Only staff can edit exams.</div>}
           </div>
         </div>

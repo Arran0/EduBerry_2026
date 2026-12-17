@@ -150,7 +150,9 @@ export function EmptyDetail({ children }: { children: React.ReactNode }) {
 
 /**
  * The two-column shell every editor sits in: the list stacked above the
- * detail on a phone, side by side from sm up.
+ * detail on a phone, side by side from sm up. The editors' sheet is a fixed
+ * height, so the shell only fades in over the loading spot it replaces
+ * (design language, "grow").
  */
 export function EntityShell({
   list, children, listWidth = '17rem',
@@ -161,7 +163,7 @@ export function EntityShell({
 }) {
   return (
     <div
-      className="flex flex-col sm:grid sm:h-full min-h-0 sm:[grid-template-columns:var(--list-w)_minmax(0,1fr)]"
+      className="flex flex-col sm:grid sm:h-full min-h-0 sm:[grid-template-columns:var(--list-w)_minmax(0,1fr)] animate-fade-in"
       style={{ ['--list-w' as string]: listWidth }}
     >
       {list}

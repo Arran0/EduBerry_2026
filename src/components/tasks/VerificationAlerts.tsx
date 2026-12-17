@@ -4,6 +4,7 @@ import React, { useState, useEffect, useCallback, useMemo } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { ShieldCheck, ChevronRight, ChevronDown } from 'lucide-react'
 import Avatar from '@/components/Avatar'
+import { GrowIn } from '@/components/ui/Grow'
 import { fetchTasksAwaitingVerification, TaskAwaitingVerification } from '@/lib/tasks'
 
 interface VerificationAlertsProps {
@@ -66,9 +67,10 @@ export default function VerificationAlerts({ userId, refreshKey, onNavigate }: V
     return Array.from(map.values()).sort((a, b) => a.name.localeCompare(b.name))
   }, [items])
 
-  if (!loaded || items.length === 0) return null
-
+  // It arrives after the calendar has painted, so it grows into place rather
+  // than pushing the week down in one step (design language, "grow").
   return (
+    <GrowIn show={loaded && items.length > 0}>
     <div className="tk-card mb-3 sm:mb-4 overflow-hidden">
       <button
         type="button"
@@ -134,5 +136,6 @@ export default function VerificationAlerts({ userId, refreshKey, onNavigate }: V
         )}
       </AnimatePresence>
     </div>
+    </GrowIn>
   )
 }

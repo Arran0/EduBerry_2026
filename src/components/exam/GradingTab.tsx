@@ -90,7 +90,7 @@ export default function GradingTab({
   const locked = isExamClosed(exam)
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-4 animate-fade-in">
       {exam.immediate_results && !locked && (
         <div className="flex items-start gap-2 border border-amber-200 bg-amber-50 px-3 py-2 text-[11px] leading-relaxed text-amber-800">
           <Zap size={13} className="mt-0.5 shrink-0" />

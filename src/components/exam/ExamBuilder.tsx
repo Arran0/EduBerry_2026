@@ -23,6 +23,7 @@ import {
 import QuestionTypePicker from '@/components/exam/QuestionTypePicker'
 import ExcelQuestionImportModal from '@/components/exam/ExcelQuestionImportModal'
 import AudienceEditor from '@/components/exam/AudienceEditor'
+import { SmoothHeight, GrowIn } from '@/components/ui/Grow'
 import {
   EXAM, Skeleton, StatStrip, QuestionImage, ExamPhaseChip, ImmediateResultsChip, PHASE_SHORT,
 } from '@/components/exam/examUi'
@@ -211,11 +212,11 @@ export default function ExamBuilder({ examId }: { examId: string }) {
     )
   }
   if (!exam || !settings) {
-    return <div className={`${EXAM.cardBleed} p-10 text-center text-[#71717A]`}>Exam not found.</div>
+    return <div className={`${EXAM.cardBleed} p-10 text-center text-[#71717A] animate-fade-in`}>Exam not found.</div>
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 animate-fade-in">
       {/* Header — mirrors the Post-Exam Manager: eyebrow label, exam title and
           metadata chips. Exams are never closed by hand: they close when
           results are published, or at an immediate-results exam's auto-close. */}
@@ -275,7 +276,7 @@ export default function ExamBuilder({ examId }: { examId: string }) {
           </button>
         </div>
         <ExamSettingsForm value={settings} onChange={setSettings} autoGradable={autoGradable} />
-        {saveError && <p className="mt-2 text-xs text-rose-500">{saveError}</p>}
+        <GrowIn show={!!saveError}><p className="mt-2 text-xs text-rose-500">{saveError}</p></GrowIn>
       </div>
 
       {/* Participants */}
@@ -284,7 +285,8 @@ export default function ExamBuilder({ examId }: { examId: string }) {
           <h2 className={EXAM.sectionLabel}>Participants</h2>
         </div>
         <div className={`${EXAM.cardBleed} p-4`}>
-          <AudienceEditor examId={examId} />
+          {/* Grows from its skeleton rows to the real picker (design language, "grow"). */}
+          <SmoothHeight><AudienceEditor examId={examId} /></SmoothHeight>
         </div>
       </div>
 

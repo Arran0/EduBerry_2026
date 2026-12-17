@@ -8,6 +8,7 @@ import {
   ExamGrader, fetchGraders, addGrader, removeGrader, findUserByEmail, fetchProfilesByIds,
 } from '@/lib/exam'
 import { EXAM, Skeleton } from '@/components/exam/examUi'
+import { GrowIn } from '@/components/ui/Grow'
 import UserEmailSuggest from '@/components/UserEmailSuggest'
 
 const STAFF_ROLES = ['teacher', 'coordinator', 'principal', 'admin'] as const
@@ -80,7 +81,7 @@ export default function GradersEditor({
   const otherGraders = graders.filter(g => g.teacher_id !== createdBy)
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-4 animate-fade-in">
       <p className="flex items-start gap-2 text-[11px] leading-relaxed text-[#8A8578]">
         <Shield size={14} className="mt-px text-[#B8983C] shrink-0" />
         Graders can grade this exam and see it in their own exam lists.
@@ -148,7 +149,7 @@ export default function GradersEditor({
             </button>
           </div>
           <p className={EXAM.hint}>Only staff members can be added as graders.</p>
-          {err && <p className={EXAM.error}>{err}</p>}
+          <GrowIn show={!!err}><p className={EXAM.error}>{err}</p></GrowIn>
         </div>
       )}
     </div>

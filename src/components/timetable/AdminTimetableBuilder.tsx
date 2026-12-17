@@ -30,6 +30,7 @@ import type { DeckProps, View } from './admin/GenerateTab'
 import { TimetableDraftProvider } from './draft/TimetableDraftContext'
 import { SmartSelect, BTN_PRIMARY, ConfirmHost, Loading, FOCUS } from './ui'
 import type { SmartOption } from './ui'
+import { TimetableWorkspaceSkeleton } from './TimetableSkeletons'
 
 // The editors are opened on demand, and between them they are most of the
 // timetable's code — so they load when first opened, not with the page.
@@ -166,8 +167,11 @@ export default function AdminTimetableBuilder() {
     <>
       <ConfirmHost />
 
+      {/* The same skeleton the page shows while this code loads, so the
+          workspace grows from it with nothing in between (design language,
+          "grow"). */}
       {loading ? (
-        <div className="pt-5 sm:pt-6"><Loading /></div>
+        <div className="pt-5 sm:pt-6"><TimetableWorkspaceSkeleton /></div>
       ) : selectedConfig ? (
         <TimetableDraftProvider config={selectedConfig} key={selectedConfig.id}>
           <div className="pt-5 sm:pt-6">
@@ -184,7 +188,7 @@ export default function AdminTimetableBuilder() {
       ) : (
         <div className="space-y-4 pt-5 sm:pt-6">
           {deck({})}
-          <div className="fx-card fx-bleed px-4 py-12 text-center">
+          <div className="fx-card fx-bleed px-4 py-12 text-center animate-fade-in">
             <LayoutGrid size={28} className="mx-auto text-slate-300" />
             <p className="mt-3 text-[14px] font-semibold text-slate-800">No timetable yet</p>
             <p className="mt-1 text-[12.5px] text-slate-500">Create one in Configuration, then add its periods.</p>
@@ -214,7 +218,7 @@ function WorkspaceDeck({ picker, status, actions, counts, active, onOpen }: Deck
     // the deck, so the deck sits above the page and the picker row above the
     // tiles. `!` because `.fx-deck > *` gives every row z-index 3, and the
     // tiles come later in the page, so they would win the tie.
-    <section className="fx-deck fx-bleed min-w-0 z-20">
+    <section className="fx-deck fx-bleed min-w-0 z-20 animate-fade-in">
       <div className="!z-20 flex flex-wrap items-center gap-x-3 gap-y-2.5 px-3 sm:px-4 pt-3 pb-2.5">
         <div className="flex items-center gap-2 min-w-0 flex-1 basis-[280px]">
           <div className="min-w-0 flex-1 lg:max-w-[24rem]">{picker}</div>

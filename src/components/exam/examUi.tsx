@@ -322,7 +322,7 @@ export function ExamRowList<T>({
 
   return (
     <div
-      className="bg-white overflow-hidden shadow-[0_1px_2px_rgba(28,28,31,0.05),0_14px_36px_-24px_rgba(28,28,31,0.5)]"
+      className="animate-fade-in bg-white overflow-hidden shadow-[0_1px_2px_rgba(28,28,31,0.05),0_14px_36px_-24px_rgba(28,28,31,0.5)]"
       style={{ border: `1px solid ${ROW_RULE}` }}
     >
       <div className={`slim-scroll overflow-y-auto ${maxHeightClass}`} onScroll={onScroll}>

@@ -19,6 +19,7 @@ import {
 } from 'lucide-react'
 import Avatar from '@/components/Avatar'
 import { IconChip, Btn, shortDate } from './ui'
+import { SmoothHeight } from '@/components/ui/Grow'
 
 // Both popups load the first time they open.
 const ProjectCard = dynamic(() => import('./ProjectCard'))
@@ -72,6 +73,38 @@ const PROJECT_BAR_COLORS = [
 
 function getProjectColor(index: number): string {
   return PROJECT_BAR_COLORS[index % PROJECT_BAR_COLORS.length]
+}
+
+/** The list while it loads: project rows and the calendar's head at their real
+ *  sizes, so the loaded list grows from it with no jump. */
+function ProjectsSkeleton() {
+  return (
+    <div className="space-y-4 animate-pulse" aria-busy="true">
+      <span className="sr-only">Loading projects…</span>
+      <div className="tk-card divide-y divide-amber-900/[0.06] overflow-hidden">
+        {[0, 1, 2].map(i => (
+          <div key={i} className="px-3.5 py-3 flex items-start gap-4">
+            <div className="flex-1 min-w-0">
+              <div className="h-4 bg-slate-200 rounded-md mb-1.5" style={{ width: `${50 + (i * 17) % 30}%` }} />
+              <div className="h-3 bg-slate-100 rounded-md w-48 max-w-full" />
+              <div className="mt-2 h-1.5 bg-slate-100 rounded-full" />
+            </div>
+            <div className="flex -space-x-2 flex-shrink-0">
+              <div className="w-8 h-8 rounded-full bg-slate-200 border-2 border-white" />
+              <div className="w-8 h-8 rounded-full bg-slate-200 border-2 border-white" />
+            </div>
+          </div>
+        ))}
+      </div>
+      <div className="pt-1">
+        <div className="flex items-center justify-between gap-2 mb-2">
+          <div className="h-5 w-36 bg-slate-200 rounded-md" />
+          <div className="h-9 w-44 bg-slate-100 rounded-full" />
+        </div>
+        <div className="tk-card h-[110px]" />
+      </div>
+    </div>
+  )
 }
 
 export default function ProjectsList({
@@ -283,13 +316,13 @@ export default function ProjectsList({
         )}
       </div>
 
+      {/* A skeleton of the list and the calendar head while the projects load;
+          the real list grows from it (design language, "grow"). */}
+      <SmoothHeight>
       {loading ? (
-        <div className="text-center py-12">
-          <div className="spinner mx-auto mb-3" />
-          <p className="text-sm text-slate-500">Loading projects...</p>
-        </div>
+        <ProjectsSkeleton />
       ) : projects.length === 0 ? (
-        <div className="tk-card p-8 text-center">
+        <div className="tk-card p-8 text-center animate-fade-in">
           <FolderKanban size={32} className="text-amber-300 mx-auto mb-2.5" />
           <p className="text-slate-500 text-sm">No projects yet.</p>
           {canEdit && (
@@ -302,7 +335,7 @@ export default function ProjectsList({
           )}
         </div>
       ) : (
-        <>
+        <div className="space-y-4 animate-fade-in">
           {/* Active Projects */}
           {activeProjects.length > 0 && (
             <div>
@@ -501,8 +534,9 @@ export default function ProjectsList({
               </div>
             )}
           </div>
-        </>
+        </div>
       )}
+      </SmoothHeight>
 
       <AnimatePresence>
         {selectedProject && (

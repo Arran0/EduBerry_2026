@@ -14,6 +14,7 @@ import {
 } from '@/lib/gamification'
 import LineChart, { ChartSeries } from '@/components/charts/LineChart'
 import Avatar from '@/components/Avatar'
+import { SmoothHeight } from '@/components/ui/Grow'
 import { AnalysisSkeleton, AnalysisLeaderboardSkeleton, ANALYSIS_CARD as CARD } from '@/components/classrooms/ClassroomSkeletons'
 
 interface AnalysisTabProps {
@@ -166,7 +167,7 @@ export default function AnalysisTab({ classroomId, userRole }: AnalysisTabProps)
   if (loading) return <AnalysisSkeleton />
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-4 animate-fade-in">
       {/* Student focus (shared by both charts and the standings) */}
       <div className="flex items-center gap-3 flex-wrap">
         <StudentFocusPicker roster={roster} value={selectedStudent} onChange={setSelectedStudent} />
@@ -384,7 +385,7 @@ function StudentAnalysis({ classroomId }: { classroomId: string }) {
     : null
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-4 animate-fade-in">
       {/* How you compare, at a glance */}
       <section className={`${CARD} p-3 sm:p-4`} aria-labelledby="my-analysis-heading">
         <div className="flex items-start gap-3 flex-wrap mb-3">
@@ -561,16 +562,19 @@ function Leaderboard({ classroomId, month, topPoints, selectedStudent, onPick }:
           ))}
         </div>
         {!loading && total > 0 && (
-          <span className="ml-auto text-[12px] text-slate-500 tabular-nums">{total} students</span>
+          <span className="ml-auto text-[12px] text-slate-500 tabular-nums animate-fade-in">{total} students</span>
         )}
       </div>
 
+      {/* Eases from the skeleton rows to the real list, and as "show more"
+          lengthens it (design language, "grow"). */}
+      <SmoothHeight>
       {loading ? (
         <AnalysisLeaderboardSkeleton rows={5} />
       ) : rows.length === 0 ? (
-        <p className="text-sm text-slate-500 text-center py-8">No students in this classroom yet.</p>
+        <p className="text-sm text-slate-500 text-center py-8 animate-fade-in">No students in this classroom yet.</p>
       ) : (
-        <>
+        <div className="animate-fade-in">
           <ol className="divide-y divide-slate-100">
             {rows.map(r => (
               <LeaderRow key={r.student_id} row={r} sort={sort} topPoints={topPoints} selected={r.student_id === selectedStudent} onPick={onPick} />
@@ -586,8 +590,9 @@ function Leaderboard({ classroomId, month, topPoints, selectedStudent, onPick }:
               <span className="font-medium text-slate-400">({left} left)</span>
             </button>
           )}
-        </>
+        </div>
       )}
+      </SmoothHeight>
     </div>
   )
 }

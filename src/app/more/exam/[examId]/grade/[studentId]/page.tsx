@@ -15,6 +15,7 @@ import {
 import { isManualQuestion } from '@/lib/examGrading'
 import { EXAM_MAX_W } from '@/components/exam/ExamNav'
 import { EXAM, Skeleton, QuestionImage } from '@/components/exam/examUi'
+import { SmoothHeight } from '@/components/ui/Grow'
 
 function renderResponse(q: ExamQuestion, resp: AnswerResponse): string {
   if (resp == null || resp === '') return '—'
@@ -127,16 +128,18 @@ export default function GradeSubmissionPage() {
               <ChevronLeft size={14} /> Back to Exam
             </button>
 
+            {/* Grows from its skeleton to the real paper (design language, "grow"). */}
+            <SmoothHeight>
             {loading ? (
               <GradeSkeleton />
             ) : !exam || !isStaffRole(profile.role) ? (
-              <div className={`${EXAM.card} p-10 text-center text-[#71717A]`}>Not available.</div>
+              <div className={`${EXAM.card} p-10 text-center text-[#71717A] animate-fade-in`}>Not available.</div>
             ) : !submission ? (
-              <div className={`${EXAM.card} p-10 text-center text-[#71717A]`}>
+              <div className={`${EXAM.card} p-10 text-center text-[#71717A] animate-fade-in`}>
                 {student?.full_name ?? 'This student'} has not attempted this exam.
               </div>
             ) : (
-              <>
+              <div className="animate-fade-in">
                 <div className="sticky top-0 z-10 -mx-4 sm:-mx-6 px-4 sm:px-6 py-3 mb-5 bg-[#FDFCF9]/90 backdrop-blur border-b border-[#E4E1D8] flex items-center justify-between gap-3">
                   <div className="min-w-0">
                     <p className={EXAM.eyebrow}>Grading</p>
@@ -231,8 +234,9 @@ export default function GradeSubmissionPage() {
                     Finalize grading
                   </button>
                 </div>
-              </>
+              </div>
             )}
+            </SmoothHeight>
           </div>
         </div>
       </div>

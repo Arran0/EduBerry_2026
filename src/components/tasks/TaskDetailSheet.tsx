@@ -19,6 +19,7 @@ import { ATTACHMENT_ACCEPT, attachmentProblem, normalizeLinkUrl } from '@/lib/at
 import { safeHref, safeSrc } from '@/lib/safeUrl'
 import { usePrivateFileUrl } from '@/hooks/usePrivateFileUrl'
 import { Btn, IconBtn, ConfirmSheet, Notice, TaskSheet, Fact, SubHead } from './ui'
+import { SmoothHeight, GrowIn } from '@/components/ui/Grow'
 
 function canDeleteTask(task: TaskWithDetails, userId: string, userRole: string): boolean {
   if (userRole === 'admin') return true
@@ -270,7 +271,7 @@ export default function TaskDetailSheet({
                 className="tk-input !h-10 !text-[14.5px] font-medium"
               />
               <ClassPicker value={draftClasses} onChange={setDraftClasses} />
-              {detailsError && <Notice>{detailsError}</Notice>}
+              <GrowIn show={!!detailsError}><Notice>{detailsError}</Notice></GrowIn>
               <div className="flex items-center justify-end gap-2">
                 <Btn onClick={() => setEditing(false)} disabled={savingDetails}>Cancel</Btn>
                 <Btn tone="primary" onClick={handleSaveDetails} disabled={savingDetails}>
@@ -325,7 +326,9 @@ export default function TaskDetailSheet({
             </section>
           )}
 
-          {(assignees.length > 0 || creator || completer) && (
+          {/* Who it is for and who made it come in with the details, so the
+              block grows in (design language, "grow"). */}
+          <GrowIn show={assignees.length > 0 || !!creator || !!completer}>
             <section className="space-y-2">
               {assignees.length > 0 && (
                 <div className="flex flex-wrap gap-1.5">
@@ -348,12 +351,17 @@ export default function TaskDetailSheet({
                 </p>
               )}
             </section>
-          )}
+          </GrowIn>
 
           <section>
             <SubHead icon={CheckSquare} count={checklist.length > 0 ? `${done}/${checklist.length}` : null}>Checklist</SubHead>
+            {/* The items arrive with the details: the list eases from the
+                loading line to its own height (design language, "grow").
+                flow-root keeps the last row's bottom margin inside the box
+                it measures, so the gap below is kept. */}
+            <SmoothHeight><div className="flow-root">
             {checklist.length > 0 && (
-              <div className="tk-card !rounded-[14px] tk-rule overflow-hidden mb-2">
+              <div className="tk-card !rounded-[14px] tk-rule overflow-hidden mb-2 animate-fade-in">
                 {checklist.map(item => (
                   <button
                     key={item.id}
@@ -369,6 +377,7 @@ export default function TaskDetailSheet({
               </div>
             )}
             {detailsLoading && <p className="text-[12px] text-slate-400 mb-2">Loading…</p>}
+            </div></SmoothHeight>
             <div className="flex items-center gap-1.5">
               <input
                 value={newCheckItem}
@@ -385,8 +394,9 @@ export default function TaskDetailSheet({
 
           <section>
             <SubHead icon={MessageSquare} count={comments.length || null}>Comments</SubHead>
+            <SmoothHeight><div className="flow-root">
             {comments.length > 0 && (
-              <div className="space-y-2.5 mb-2.5 max-h-60 overflow-y-auto scroll-chain pr-1">
+              <div className="space-y-2.5 mb-2.5 max-h-60 overflow-y-auto scroll-chain pr-1 animate-fade-in">
                 {comments.map(c => <CommentRow key={c.id} comment={c} />)}
               </div>
             )}
@@ -395,6 +405,7 @@ export default function TaskDetailSheet({
             ) : comments.length === 0 ? (
               <p className="text-[12px] text-slate-400 mb-2">No comments yet.</p>
             ) : null}
+            </div></SmoothHeight>
 
             <div className="tk-well p-2 space-y-2">
               {attachMode === 'link' && (
@@ -432,7 +443,7 @@ export default function TaskDetailSheet({
                   {posting ? <Loader2 size={14} className="animate-spin" /> : <Send size={14} />}
                 </Btn>
               </div>
-              {commentError && <Notice>{commentError}</Notice>}
+              <GrowIn show={!!commentError}><Notice>{commentError}</Notice></GrowIn>
             </div>
           </section>
         </div>

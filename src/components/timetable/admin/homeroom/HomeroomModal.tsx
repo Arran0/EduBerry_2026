@@ -417,9 +417,9 @@ function GroupsPanel({
         {loading ? (
           <Loading className="py-8" />
         ) : groups.length === 0 ? (
-          <p className="text-[12.5px] text-slate-400 py-1">No groups yet.</p>
+          <p className="text-[12.5px] text-slate-400 py-1 animate-fade-in">No groups yet.</p>
         ) : (
-          <div className="space-y-3">
+          <div className="space-y-3 animate-fade-in">
             {groups.map((g) => (
               <GroupCard key={g.id} group={g} homeroom={homeroom} roster={roster} classrooms={classrooms} onChanged={load} />
             ))}
@@ -1642,9 +1642,9 @@ function RequirementsPanel({
         {loading ? (
           <Loading className="py-8" />
         ) : requirements.length === 0 && combined.length === 0 ? (
-          <p className="text-[12.5px] text-slate-400 py-1">No lessons yet.</p>
+          <p className="text-[12.5px] text-slate-400 py-1 animate-fade-in">No lessons yet.</p>
         ) : (
-          <div className="fx-card">
+          <div className="fx-card animate-fade-in">
             {requirements.map((r) => {
               const block = Math.max(1, r.min_block ?? 1)
               if (editingId === r.id && editingKind === 'requirement') {
@@ -1834,8 +1834,10 @@ function TimeOffPanel({ homeroom }: { homeroom: Homeroom }) {
   const hasOverride = (hr: string, day: Weekday, slotId: string) =>
     draft.overrideToday(hr, day, slotId, null) !== null
 
+  // The editor is a fixed-height sheet, so the loaded pane fades in over the
+  // spinner rather than growing (design language, "grow").
   return (
-    <div>
+    <div className="animate-fade-in">
       {/* A homeroom follows exactly one bell schedule, so there is nothing to
           switch between here — which band it is gets named instead. */}
       <Section

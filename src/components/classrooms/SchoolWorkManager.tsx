@@ -813,9 +813,11 @@ export default function SchoolWorkManager({
     )
   }
 
+  // The loaded views fade in as the Academics page eases the slot from the
+  // skeleton's height to theirs (design language, "grow").
   if (workItems.length === 0 && homeworkItems.length === 0 && exams.length === 0) {
     return (
-      <div className={`${BLEED_CARD_INSET} px-6 py-10 text-center`}>
+      <div className={`${BLEED_CARD_INSET} px-6 py-10 text-center animate-fade-in`}>
         <div
           className="w-12 h-12 !rounded-2xl flex items-center justify-center mx-auto mb-3"
           style={{ background: themeFromGradient(themeGradFrom, themeGradTo).primaryLight }}
@@ -833,7 +835,7 @@ export default function SchoolWorkManager({
   const calendarTheme = themeFromGradient(themeGradFrom, themeGradTo)
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-4 animate-fade-in">
 
       {/* ── Calendar ──────────────────────────────────────────────────────────
            The same week calendar the classroom Calendar tab uses: on phones a

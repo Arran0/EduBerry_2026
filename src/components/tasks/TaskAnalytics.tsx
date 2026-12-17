@@ -6,6 +6,7 @@ import { fetchAnalyticsData, TaskAnalyticsSummary, TaskStatus } from '@/lib/task
 import { UserProfile } from '@/lib/supabase'
 import TeamMemberSelector from './TeamMemberSelector'
 import { IconChip, Seg } from './ui'
+import { GrowIn } from '@/components/ui/Grow'
 
 type Period = 'week' | 'month' | 'year'
 const PERIODS: Period[] = ['week', 'month', 'year']
@@ -45,7 +46,7 @@ function CompletionRing({ pct, size = 148 }: { pct: number; size?: number }) {
   const r = (size - stroke) / 2
   const c = 2 * Math.PI * r
   return (
-    <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} className="flex-shrink-0" role="img" aria-label={`${pct}% completed`}>
+    <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} className="flex-shrink-0 animate-fade-in" role="img" aria-label={`${pct}% completed`}>
       <defs>
         <linearGradient id="tk-ring" x1="0" y1="0" x2="1" y2="1">
           <stop offset="0%" stopColor="#f59e0b" />
@@ -134,12 +135,16 @@ export default function TaskAnalytics({ userId, viewingUserId, teamMembers, curr
             <p className="text-[13.5px] text-slate-700 mt-0.5 leading-snug">
               {loading ? 'Loading…' : total === 0 ? 'No tasks in this period.' : <><span className="font-bold text-slate-800 tabular-nums">{counts.checked}</span> of <span className="font-bold text-slate-800 tabular-nums">{total}</span> tasks completed</>}
             </p>
-            {summary && total > 0 && (
-              <p className="mt-1.5 flex flex-wrap lg:justify-center gap-x-3 gap-y-0.5 text-[12px] text-slate-500">
-                <span><span className={`font-bold tabular-nums ${summary.overdue > 0 ? 'text-red-500' : 'text-slate-700'}`}>{summary.overdue}</span> overdue</span>
-                <span><span className="font-bold tabular-nums text-amber-600">{summary.bonusPoints}</span> bonus points</span>
-              </p>
-            )}
+            {/* Arrives with the data, so it grows in rather than pushing the
+                card taller in one step (design language, "grow"). */}
+            <GrowIn show={!!summary && total > 0}>
+              {summary && (
+                <p className="mt-1.5 flex flex-wrap lg:justify-center gap-x-3 gap-y-0.5 text-[12px] text-slate-500">
+                  <span><span className={`font-bold tabular-nums ${summary.overdue > 0 ? 'text-red-500' : 'text-slate-700'}`}>{summary.overdue}</span> overdue</span>
+                  <span><span className="font-bold tabular-nums text-amber-600">{summary.bonusPoints}</span> bonus points</span>
+                </p>
+              )}
+            </GrowIn>
           </div>
         </section>
 

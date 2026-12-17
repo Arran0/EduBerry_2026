@@ -8,6 +8,7 @@ import Link from 'next/link'
 import PageBanner from '@/components/PageBanner'
 import PageToolbar, { ListSentinel } from '@/components/PageToolbar'
 import ModalShell from '@/components/ui/ModalShell'
+import { SmoothHeight, GrowIn } from '@/components/ui/Grow'
 import { askConfirm, SheetFooter, SheetLabel, SHEET_BTN_PRIMARY, SHEET_INPUT } from '@/components/ui/sheet'
 import UserEmailSuggest from '@/components/UserEmailSuggest'
 import { useAuth } from '@/contexts/AuthContext'
@@ -396,11 +397,13 @@ export default function ClassroomManagerPage() {
               : undefined}
           />
 
-          {/* List */}
+          {/* List — grows from its skeleton to the real rows (design
+              language, "grow"). */}
+          <SmoothHeight>
           {loading ? (
             <ClassroomListSkeleton isAdmin={isAdmin} />
           ) : total === 0 && !debouncedSearch ? (
-            <div className="bg-white border border-[#E4E4E7] shadow-[0_1px_2px_rgba(24,24,27,.04),0_14px_30px_-24px_rgba(24,24,27,.35)] p-12 text-center">
+            <div className="bg-white border border-[#E4E4E7] shadow-[0_1px_2px_rgba(24,24,27,.04),0_14px_30px_-24px_rgba(24,24,27,.35)] p-12 text-center animate-fade-in">
               <BookOpen size={36} className="text-[#D4D4D8] mx-auto mb-3" />
               <p className="text-sm font-semibold text-[#18181B] mb-1">No classrooms yet</p>
               <p className="text-sm text-[#71717A] mb-5">Create your first classroom to get started.</p>
@@ -411,11 +414,11 @@ export default function ClassroomManagerPage() {
               )}
             </div>
           ) : total === 0 ? (
-            <div className="bg-white border border-[#E4E4E7] shadow-[0_1px_2px_rgba(24,24,27,.04),0_14px_30px_-24px_rgba(24,24,27,.35)] p-10 text-center">
+            <div className="bg-white border border-[#E4E4E7] shadow-[0_1px_2px_rgba(24,24,27,.04),0_14px_30px_-24px_rgba(24,24,27,.35)] p-10 text-center animate-fade-in">
               <p className="text-sm text-[#71717A]">No classrooms match &ldquo;{classroomSearch}&rdquo;</p>
             </div>
           ) : (
-            <div className="bg-white border border-[#E4E4E7] shadow-[0_1px_2px_rgba(24,24,27,.04),0_14px_30px_-24px_rgba(24,24,27,.35)] overflow-hidden">
+            <div className="bg-white border border-[#E4E4E7] shadow-[0_1px_2px_rgba(24,24,27,.04),0_14px_30px_-24px_rgba(24,24,27,.35)] overflow-hidden animate-fade-in">
               {/* Column headers */}
               <div className="bg-[#27272A] px-3 py-1.5 hidden sm:flex items-center gap-3 text-[11.5px] font-semibold text-[#C9C9CF]">
                 <span className="w-2 flex-shrink-0" aria-hidden />
@@ -461,6 +464,7 @@ export default function ClassroomManagerPage() {
               />
             </div>
           )}
+          </SmoothHeight>
         </div>
       </div>
 
@@ -910,14 +914,18 @@ function ClassroomRow({
                 {showMembers && (
                   <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={{ height: 0, opacity: 0 }} className="overflow-hidden">
                     <div className="max-h-[480px] overflow-y-auto space-y-1 mt-1">
+                      {/* The members grow from their skeleton rows (design
+                          language, "grow"). */}
+                      <SmoothHeight>
                       {!expandedDetails ? (
                         <MemberRowsSkeleton
                           rows={skeletonRowCount(classroom.member_count, 4, 8)}
                           removable={isAdmin && !closed}
                         />
                       ) : expandedDetails.members.length === 0 ? (
-                        <p className="text-sm text-[#71717A] px-3 py-3">No members yet</p>
+                        <p className="text-sm text-[#71717A] px-3 py-3 animate-fade-in">No members yet</p>
                       ) : (
+                        <div className="animate-fade-in">
                         <GroupedMemberList
                           members={expandedDetails.members}
                           describe={describeClassroomMember}
@@ -950,7 +958,9 @@ function ClassroomRow({
                           </div>
                           )}
                         />
+                        </div>
                       )}
+                      </SmoothHeight>
                     </div>
                   </motion.div>
                 )}
@@ -1055,7 +1065,12 @@ function HomeroomImport({ classroomId, startDate, onImported }: { classroomId: s
             />
           </div>
 
+          {/* The import's outcome grows into place rather than appearing; its
+              gap from the search is padding inside it, so the space grows too
+              (design language, "grow"). */}
+          <GrowIn show={!!result} className="!mt-0">
           {result && (
+            <div className="pt-2">
             <div className={`flex items-start gap-2 text-xs rounded px-2.5 py-1.5 border ${(result.hadBoard && !result.board) || (result.hadTeacher && !result.teacher) ? 'text-amber-700 bg-amber-50 border-amber-200' : 'text-emerald-700 bg-emerald-50 border-emerald-200'}`}>
               <CheckCircle2 size={13} className="flex-shrink-0 mt-0.5" />
               <span>
@@ -1068,15 +1083,19 @@ function HomeroomImport({ classroomId, startDate, onImported }: { classroomId: s
                 {!result.hadTeacher ? ' No class teacher set for this homeroom.' : ''}
               </span>
             </div>
+            </div>
           )}
+          </GrowIn>
 
-          <div className="max-h-48 overflow-y-auto space-y-1">
+          <div className="max-h-48 overflow-y-auto">
+            <SmoothHeight>
             {searching ? (
               <HomeroomRowsSkeleton />
             ) : results.length === 0 ? (
-              <p className="text-xs text-[#A1A1AA] py-2 px-1">No homerooms of this classroom&rsquo;s academic year{startDate ? ` (${startDate.slice(0, 4)}-${String(Number(startDate.slice(0, 4)) + 1).slice(-2)})` : ''} found.</p>
+              <p className="text-xs text-[#A1A1AA] py-2 px-1 animate-fade-in">No homerooms of this classroom&rsquo;s academic year{startDate ? ` (${startDate.slice(0, 4)}-${String(Number(startDate.slice(0, 4)) + 1).slice(-2)})` : ''} found.</p>
             ) : (
-              results.map(hr => (
+              <div className="space-y-1 animate-fade-in">
+              {results.map(hr => (
                 <div key={hr.id} className="flex items-center gap-2 py-1.5 px-2 border border-[#E4E4E7] rounded hover:bg-[#F5F5F5]">
                   <div className="flex-1 min-w-0">
                     <p className="text-sm font-medium text-[#18181B] min-w-0 break-words flex items-center gap-1.5">
@@ -1100,8 +1119,10 @@ function HomeroomImport({ classroomId, startDate, onImported }: { classroomId: s
                     Import
                   </button>
                 </div>
-              ))
+              ))}
+              </div>
             )}
+            </SmoothHeight>
           </div>
         </div>
       )}
@@ -1171,14 +1192,16 @@ function ClassroomSmartboards({ classroomId, boards, loaded, onChanged, onRemove
       </div>
 
       <div className="p-3 space-y-2">
+        {/* The boards grow from their skeleton row (design language, "grow"). */}
+        <SmoothHeight>
         {!loaded ? (
           <BoardRowsSkeleton rows={1} linked label="Loading smart boards…" />
         ) : boards.length === 0 ? (
-          <p className="text-[11px] text-[#A1A1AA]">
+          <p className="text-[11px] text-[#A1A1AA] animate-fade-in">
             No smart board in this classroom yet. Importing a homeroom brings its board along, or add one directly.
           </p>
         ) : (
-          <div className="space-y-1">
+          <div className="space-y-1 animate-fade-in">
             {boards.map(b => (
               <div key={b.id} className="flex items-center gap-2.5 rounded-lg border border-indigo-100 bg-white px-2.5 py-2">
                 <div className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-indigo-500 to-violet-600">
@@ -1202,6 +1225,7 @@ function ClassroomSmartboards({ classroomId, boards, loaded, onChanged, onRemove
             ))}
           </div>
         )}
+        </SmoothHeight>
 
         {picking && (
           <div className="space-y-2 rounded-lg border border-[#E4E4E7] bg-[#FAFAFA] p-2.5">
@@ -1226,13 +1250,18 @@ function ClassroomSmartboards({ classroomId, boards, loaded, onChanged, onRemove
               />
             </div>
 
-            {error && <p className="text-xs text-rose-600">{error}</p>}
+            {/* An error grows in (its gap is padding inside it), and the
+                accounts grow from their skeleton (design language, "grow"). */}
+            <GrowIn show={!!error} className="!mt-0">
+              <p className="pt-2 text-xs text-rose-600">{error}</p>
+            </GrowIn>
 
-            <div className="max-h-52 space-y-1 overflow-y-auto">
+            <div className="max-h-52 overflow-y-auto">
+              <SmoothHeight>
               {loadingAccounts ? (
                 <BoardRowsSkeleton rows={3} linked={false} label="Loading smart board accounts…" />
               ) : available.length === 0 ? (
-                <p className="px-1 py-2 text-xs text-[#A1A1AA]">
+                <p className="px-1 py-2 text-xs text-[#A1A1AA] animate-fade-in">
                   {accounts.length === 0
                     ? 'There are no smart board accounts yet. Create one in Homerooms.'
                     : query
@@ -1240,7 +1269,8 @@ function ClassroomSmartboards({ classroomId, boards, loaded, onChanged, onRemove
                       : 'Every smart board account is already in this classroom.'}
                 </p>
               ) : (
-                available.map(acc => (
+                <div className="space-y-1 animate-fade-in">
+                {available.map(acc => (
                   <div key={acc.id} className="flex items-center gap-2.5 rounded-lg border border-[#E4E4E7] bg-white px-2.5 py-1.5 hover:bg-[#F5F5F5]">
                     <div className="flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-indigo-500 to-violet-600">
                       <MonitorPlay size={13} className="text-white" />
@@ -1258,8 +1288,10 @@ function ClassroomSmartboards({ classroomId, boards, loaded, onChanged, onRemove
                       Add
                     </button>
                   </div>
-                ))
+                ))}
+                </div>
               )}
+              </SmoothHeight>
             </div>
           </div>
         )}

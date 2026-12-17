@@ -401,8 +401,9 @@ export default function DiscussionTab({ classroomId, userId, userRole }: Discuss
         </div>
       )}
 
-      {/* ── Header ── */}
-      <div className="flex items-center gap-2.5 mb-4 ">
+      {/* ── Header ── (it and the stream fade in over the skeleton; the
+          compose bar does not, as the skeleton already drew it) */}
+      <div className="flex items-center gap-2.5 mb-4 animate-fade-in">
         <div className="p-2 bg-teal-100 rounded-xl">
           <MessageSquare size={16} className="text-teal-600" />
         </div>
@@ -415,7 +416,7 @@ export default function DiscussionTab({ classroomId, userId, userRole }: Discuss
       </div>
 
       {/* ── Chat stream ── */}
-      <div className="bg-white border border-slate-200 rounded-2xl shadow-sm">
+      <div className="bg-white border border-slate-200 rounded-2xl shadow-sm animate-fade-in">
         <div className="px-2.5 sm:px-3 py-3">
 
           {/* Empty state */}

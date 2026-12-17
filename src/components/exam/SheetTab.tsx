@@ -65,7 +65,7 @@ export default function SheetTab({ exam, userId }: { exam: Exam; userId: string 
   }
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-4 animate-fade-in">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="text-xs text-[#8A8578] tabular-nums">
           <span className="font-bold text-[#18181B]">{questions.length}</span> questions

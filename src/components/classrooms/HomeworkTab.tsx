@@ -18,6 +18,7 @@ import SmartboardHomeworkForm from '@/components/smartboard/SmartboardHomeworkFo
 import ClassroomFileEditForm from '@/components/classrooms/ClassroomFileEditForm'
 import Avatar from '@/components/Avatar'
 import ModalShell from '@/components/ui/ModalShell'
+import { SmoothHeight } from '@/components/ui/Grow'
 import WorkWeekCalendar, {
   CalendarViewMode, WorkWeekCalendarSkeleton, formatDate, getWeekStart, parseDate,
 } from '@/components/calendar/WorkWeekCalendar'
@@ -470,7 +471,7 @@ export default function HomeworkTab({ classroomId, userId, userRole, classroom }
   if (loading) return <WorkWeekCalendarSkeleton weekStart={weekStart} />
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-4 animate-fade-in">
 
       {/* ── Header ──────────────────────────────────────────────────────────── */}
       <div className="flex items-center justify-between gap-3 ">
@@ -858,14 +859,16 @@ export default function HomeworkTab({ classroomId, userId, userRole, classroom }
             iconClassName="bg-indigo-100 text-indigo-600"
             bodyClassName="!px-3 !py-2"
           >
+            {/* The rows grow from their skeleton (design language, "grow"). */}
+            <SmoothHeight>
             {loadingTracking ? (
               <StudentStatusRowsSkeleton
                 rows={skeletonRowCount(classroom.members.filter(m => m.role === 'student').length)}
               />
             ) : fileTrackingData.length === 0 ? (
-              <p className="text-xs text-slate-500 py-8 px-4 text-center">This classroom has no students yet.</p>
+              <p className="text-xs text-slate-500 py-8 px-4 text-center animate-fade-in">This classroom has no students yet.</p>
             ) : (
-              <div className="grid sm:grid-cols-2 sm:gap-x-3">
+              <div className="grid sm:grid-cols-2 sm:gap-x-3 animate-fade-in">
                 {fileTrackingData.map(p => (
                   <div key={p.student_id} className="flex items-center gap-1.5 px-1.5 py-1 border-b border-slate-50">
                     <Avatar avatarUrl={p.student?.avatar_url} name={p.student?.full_name ?? ''} email={p.student?.email ?? ''} size={22} userId={p.student_id} />
@@ -882,6 +885,7 @@ export default function HomeworkTab({ classroomId, userId, userRole, classroom }
                 ))}
               </div>
             )}
+            </SmoothHeight>
           </ModalShell>
         )}
       </AnimatePresence>

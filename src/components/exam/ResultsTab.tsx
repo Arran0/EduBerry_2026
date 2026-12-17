@@ -6,6 +6,7 @@ import { UserRole } from '@/lib/supabase'
 import { fetchClassroomsForUser, ClassroomWithDetails } from '@/lib/classrooms'
 import { Exam, ExamResultLink, linkResultsToClassrooms, fetchResultLinks } from '@/lib/exam'
 import { EXAM, Skeleton } from '@/components/exam/examUi'
+import { GrowIn } from '@/components/ui/Grow'
 import SmartTypeahead from '@/components/SmartTypeahead'
 
 export default function ResultsTab({
@@ -102,11 +103,11 @@ export default function ResultsTab({
   }
 
   if (!canManage) {
-    return <p className="text-sm text-[#A1A1AA] text-center py-6">Only the exam owner or graders can link results.</p>
+    return <p className="text-sm text-[#A1A1AA] text-center py-6 animate-fade-in">Only the exam owner or graders can link results.</p>
   }
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-4 animate-fade-in">
       <p className="flex items-start gap-2 text-[11px] leading-relaxed text-[#8A8578]">
         <Link2 size={14} className="mt-px text-[#B8983C] shrink-0" />
         Push graded results into a classroom as an assessment. Only students in both the exam and the classroom get a mark.
@@ -184,7 +185,7 @@ export default function ResultsTab({
         <p className="text-sm text-[#A1A1AA] text-center py-4">You don&apos;t teach any classrooms.</p>
       )}
 
-      {msg && <p className="text-sm text-emerald-600">{msg}</p>}
+      <GrowIn show={!!msg}><p className="text-sm text-emerald-600">{msg}</p></GrowIn>
 
       <div className="flex justify-end">
         <button
