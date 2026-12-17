@@ -1,7 +1,7 @@
 'use client'
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Attendance rules, in two halves.
+// Attendance rules and reports, in three parts.
 //
 // Staff — how a staff check-in is scored:
 //   Timing           — the school-wide late and checkout cutoffs.
@@ -17,6 +17,14 @@
 //   Calendars        — holiday lists for every class or chosen groups; the
 //                      register shows the holiday on those days.
 //
+// Reports — the late, absence and time tracking documents, for school staff
+//   and support staff (they were the Documents button on the staff
+//   attendance page, which offered no support staff).
+//
+// Cutoffs apply from the date they are set: each keeps its start, who set it
+// and when, and a change never re-scores a day before its start
+// (0027_attendance_cutoff_history.sql).
+//
 // Was the Attendance tab of App Settings; it is its own page in Admin Space
 // now. Geofence exemptions moved to the Geofencing page, beside the fence they
 // exempt people from.
@@ -24,7 +32,10 @@
 
 import React, { useEffect, useMemo, useState } from 'react'
 import dynamic from 'next/dynamic'
-import { X, Ban, CalendarOff, Clock, Clock3, EyeOff, Loader2, Pencil, Plus, Repeat, Trash2, Users, CalendarClock, Briefcase, GraduationCap } from 'lucide-react'
+import {
+  X, Ban, CalendarOff, Clock, Clock3, EyeOff, Loader2, Pencil, Plus, Repeat, Trash2, Users, CalendarClock, Briefcase,
+  GraduationCap, FileText, History, HardHat, AlarmClock, UserX, Timer, ChevronRight, Check, Minus,
+} from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import ProtectedLayout from '@/components/ProtectedLayout'
 import { useAuth } from '@/contexts/AuthContext'
@@ -36,9 +47,11 @@ import {
   DayTimingScope, DayTimingScopeType,
   fetchAllHolidayRules, saveHolidays,
   fetchAllNonWorkingDayRules, saveNonWorkingDays,
-  recomputePendingAttendance,
+  recomputePendingAttendance, fetchCutoffHistory, CutoffVersion, defaultRuleStart,
   DayTimingGroup, HolidayGroup, NonWorkingDayGroup,
 } from '@/lib/attendance'
+import type { ReportKind } from '@/lib/attendanceReports'
+import { useSchoolClock } from '@/hooks/useSchoolClock'
 import { fetchTeamsForDropdown } from '@/lib/teams'
 import { fetchAllHomerooms, Homeroom } from '@/lib/homerooms'
 import { UserProfile } from '@/lib/supabase'
@@ -52,6 +65,7 @@ import HolidayCalendarsPanel from '@/components/attendance/HolidayCalendarsPanel
 const DayTimingModal = dynamic(() => import('@/components/attendance/DayTimingModal'), { ssr: false })
 const HolidayModal = dynamic(() => import('@/components/attendance/HolidayModal'), { ssr: false })
 const NonWorkingDayModal = dynamic(() => import('@/components/attendance/NonWorkingDayModal'), { ssr: false })
+const ReportsModal = dynamic(() => import('@/components/attendance/reports/ReportsModal'), { ssr: false })
 
 const WEEKDAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
 
@@ -101,8 +115,8 @@ export default function AttendanceRulesPage() {
         defaultBanner={ATTENDANCE_RULES_BANNER_DEFAULT}
         icon={Clock}
         backgroundIcon={CalendarClock}
-        title="Attendance rules"
-        subtitle="Staff and student attendance: timing, groups and holiday calendars"
+        title="Attendance rules and reports"
+        subtitle="Cutoffs, holidays, groups and calendars for staff and students, and the attendance reports"
         maxWidth="max-w-[1800px]"
       >
         <AttendanceHalves />
@@ -113,32 +127,36 @@ export default function AttendanceRulesPage() {
 
 const HALF_STORAGE_KEY = 'attendance-rules-half'
 
-/** The Staff / Student switch. The choice is remembered per browser, and `?for=student` opens on the student half. */
+type Part = AttendanceAudience | 'reports'
+const isPart = (v: string | null): v is Part => v === 'staff' || v === 'student' || v === 'reports'
+
+/** The Staff / Students / Reports switch. The choice is remembered per browser, and `?for=student` or `?for=reports` opens on that part. */
 function AttendanceHalves() {
-  const [half, setHalf] = useState<AttendanceAudience>('staff')
+  const [half, setHalf] = useState<Part>('staff')
 
   useEffect(() => {
     const fromUrl = new URLSearchParams(window.location.search).get('for')
-    if (fromUrl === 'student' || fromUrl === 'staff') { setHalf(fromUrl); return }
+    if (isPart(fromUrl)) { setHalf(fromUrl); return }
     try {
       const stored = localStorage.getItem(HALF_STORAGE_KEY)
-      if (stored === 'student' || stored === 'staff') setHalf(stored)
+      if (isPart(stored)) setHalf(stored)
     } catch { /* storage blocked — stay on staff */ }
   }, [])
 
-  function choose(next: AttendanceAudience) {
+  function choose(next: Part) {
     setHalf(next)
     try { localStorage.setItem(HALF_STORAGE_KEY, next) } catch { /* not remembered, still switched */ }
   }
 
-  const tabs: { key: AttendanceAudience; label: string; short: string; icon: typeof Briefcase }[] = [
+  const tabs: { key: Part; label: string; short: string; icon: typeof Briefcase }[] = [
     { key: 'staff', label: 'Staff attendance', short: 'Staff', icon: Briefcase },
     { key: 'student', label: 'Student attendance', short: 'Students', icon: GraduationCap },
+    { key: 'reports', label: 'Reports', short: 'Reports', icon: FileText },
   ]
 
   return (
     <div className="space-y-4 sm:space-y-5">
-      <div role="tablist" aria-label="Attendance settings for" className={`${AX.sheet} p-1 grid grid-cols-2 gap-1 sm:inline-grid sm:w-auto`}>
+      <div role="tablist" aria-label="Attendance settings for" className={`${AX.sheet} p-1 grid grid-cols-3 gap-1 sm:inline-grid sm:w-auto`}>
         {tabs.map(t => {
           const on = half === t.key
           const Icon = t.icon
@@ -159,7 +177,7 @@ function AttendanceHalves() {
           )
         })}
       </div>
-      {half === 'staff' ? <StaffAttendanceBody /> : <StudentAttendanceBody />}
+      {half === 'staff' ? <StaffAttendanceBody /> : half === 'student' ? <StudentAttendanceBody /> : <ReportsBody />}
     </div>
   )
 }
@@ -207,6 +225,12 @@ function StaffAttendanceBody() {
   const [draft, setDraft] = useState<AttendanceConfig>({ late_cutoff: null, checkout_cutoff: null })
   const [saving, setSaving] = useState(false)
   const [saved, setSaved] = useState(false)
+  const [timingError, setTimingError] = useState<string | null>(null)
+  // When new school-wide cutoffs start: today or later, never a past day.
+  // Empty means the preset, tomorrow.
+  const [startFrom, setStartFrom] = useState('')
+  const [history, setHistory] = useState<CutoffVersion[]>([])
+  const clock = useSchoolClock()
 
   const [staff, setStaff] = useState<UserProfile[]>([])
   const [hideQuery, setHideQuery] = useState('')
@@ -227,9 +251,9 @@ function StaffAttendanceBody() {
     Promise.all([
       fetchAttendanceConfig(), fetchAllStaff(),
       fetchAllDayTimingRules(), fetchTeamsForDropdown(), fetchAllTrackedStaff(),
-      fetchAllHolidayRules(), fetchAllNonWorkingDayRules(),
-    ]).then(([cfg, s, rules, t, tracked, hol, nonWorking]) => {
-      setDraft(cfg); setStaff(s)
+      fetchAllHolidayRules(), fetchAllNonWorkingDayRules(), fetchCutoffHistory(),
+    ]).then(([cfg, s, rules, t, tracked, hol, nonWorking, hist]) => {
+      setDraft(cfg); setStaff(s); setHistory(hist)
       setTimingRules(rules); setTeams(t); setTrackedStaff(tracked)
       setHolidayRules(hol); setNonWorkingRules(nonWorking)
       setLoaded(true)
@@ -238,16 +262,26 @@ function StaffAttendanceBody() {
 
   async function handleSaveTiming() {
     setSaving(true)
-    await saveAttendanceConfig(draft)
-    // These are the cutoffs every day without an override is scored against, so
-    // moving them leaves the Late / Half Day statuses on all of those days
-    // decided by a rule that no longer exists. Re-derive them.
+    setTimingError(null)
+    // From the start picked (tomorrow when left alone): the days before keep
+    // the cutoffs they were scored with. A start of today re-scores today's punches.
+    const from = startFrom || (clock.today ? defaultRuleStart(clock.today) : undefined)
+    const result = await saveAttendanceConfig(draft, from)
+    if (!result.ok) {
+      setSaving(false)
+      setTimingError(result.error ?? 'Could not save the timing. Try again.')
+      return
+    }
     await recomputePendingAttendance()
+    setHistory(await fetchCutoffHistory())
     setSaving(false)
     setSaved(true); setTimeout(() => setSaved(false), 2500)
   }
 
-  const reloadTiming = async () => setTimingRules(await fetchAllDayTimingRules())
+  const reloadTiming = async () => {
+    const [rules, hist] = await Promise.all([fetchAllDayTimingRules(), fetchCutoffHistory()])
+    setTimingRules(rules); setHistory(hist)
+  }
   const reloadHolidays = async () => setHolidayRules(await fetchAllHolidayRules())
   const reloadNonWorking = async () => setNonWorkingRules(await fetchAllNonWorkingDayRules())
 
@@ -258,8 +292,14 @@ function StaffAttendanceBody() {
     if (!profile) return
     const key = `${kind}:${scopeKey(scope)}`
     setClearingKey(key)
-    const save = kind === 'timing' ? saveDayTimings : kind === 'holiday' ? saveHolidays : saveNonWorkingDays
-    const ok = await save(scope, [], profile.id)
+    const ok = kind === 'timing'
+      // A weekly override ends from tomorrow (today stays as it was scored); a
+      // one-date override, which is today or ahead, ends from today. The days
+      // before keep it.
+      ? (await saveDayTimings(scope, [], {
+          from: scope.type === 'weekday' && clock.today ? defaultRuleStart(clock.today) : undefined,
+        })).ok
+      : await (kind === 'holiday' ? saveHolidays : saveNonWorkingDays)(scope, [], profile.id)
     if (ok) {
       await recomputePendingAttendance()
       await (kind === 'timing' ? reloadTiming() : kind === 'holiday' ? reloadHolidays() : reloadNonWorking())
@@ -282,12 +322,16 @@ function StaffAttendanceBody() {
   }, [staff, hideQuery])
   const hiddenCount = staff.filter(s => s.attendance_hidden).length
 
-  if (!loaded || !staffGroups.loaded) return <PageLoading>Loading attendance rules…</PageLoading>
+  if (!loaded || !staffGroups.loaded || !clock.today) return <PageLoading>Loading attendance rules…</PageLoading>
 
-  const timingGroups = groupRulesByScope(timingRules)
+  const today = clock.today
+  const tomorrow = defaultRuleStart(today)
+  // A one-date override for a day that has passed is history now, not a rule.
+  const timingGroups = groupRulesByScope(timingRules.filter(r => r.scope_type === 'weekday' || (r.scope_date ?? '') >= today))
   const holidayGroups = groupRulesByScope(holidayRules)
   const nonWorkingGroups = groupRulesByScope(nonWorkingRules)
-  const today = new Date().toISOString().split('T')[0]
+  const schoolNow = history.find(h => h.kind === 'school' && h.effective_from <= today && (!h.effective_to || h.effective_to >= today))
+  const schoolNext = history.find(h => h.kind === 'school' && h.effective_from > today)
   const close = () => setEditing(null)
 
   return (
@@ -313,7 +357,41 @@ function StaffAttendanceBody() {
               value={draft.checkout_cutoff}
               onChange={v => setDraft(d => ({ ...d, checkout_cutoff: v }))}
             />
+            <div className="flex items-center gap-3">
+              <p className="flex-1 min-w-0 text-[13px] font-semibold text-[#18181B] leading-tight">Starts</p>
+              <input
+                type="date" value={startFrom || tomorrow} min={today}
+                onChange={e => setStartFrom(e.target.value && e.target.value >= today ? e.target.value : '')}
+                aria-label="Starts"
+                className={`${AX.field} !w-[8.5rem] flex-shrink-0 tabular-nums`}
+              />
+              <span className="w-8 flex-shrink-0" aria-hidden />
+            </div>
+            <div className="flex justify-end gap-1.5 pr-11" role="group" aria-label="Start presets">
+              {[{ label: 'Today', value: today }, { label: 'Tomorrow', value: tomorrow }].map(opt => {
+                const on = (startFrom || tomorrow) === opt.value
+                return (
+                  <button
+                    key={opt.label}
+                    type="button"
+                    aria-pressed={on}
+                    onClick={() => setStartFrom(opt.value === tomorrow ? '' : opt.value)}
+                    className={`h-7 px-2.5 rounded-md text-[12px] font-semibold transition ${on ? 'bg-[#27272A] text-white' : 'bg-[#F4F4F5] text-[#52525B] hover:bg-[#E4E4E7]'}`}
+                  >
+                    {opt.label}
+                  </button>
+                )
+              })}
+            </div>
           </div>
+          <p className="mt-3 text-[11.5px] leading-snug text-[#71717A]">
+            {schoolNow
+              ? <>In force from {formatDay(schoolNow.effective_from)}{schoolNow.created_by_name ? <>, set by {schoolNow.created_by_name}</> : null}.</>
+              : 'No school-wide cutoffs yet.'}
+            {schoolNext && <> From {formatDay(schoolNext.effective_from)}: late after {hhmm(schoolNext.late_cutoff)}, half day before {hhmm(schoolNext.checkout_cutoff)}.</>}
+            {' '}Days before the start keep the cutoffs they were scored with.
+          </p>
+          {timingError && <p role="alert" className="mt-2 text-[12px] text-[#B91C1C]">{timingError}</p>}
           <SaveButton saving={saving} saved={saved} label="Save timing" onClick={handleSaveTiming} className="mt-4 w-full" />
         </Panel>
 
@@ -327,11 +405,15 @@ function StaffAttendanceBody() {
           groups={timingGroups.map(g => {
             const everyone = g.rows.find(r => r.is_default)
             const teamCount = g.rows.filter(r => !r.is_default).length
+            const from = g.rows[0]?.effective_from
+            const since = from && g.scope.type === 'weekday'
+              ? (from > today ? ` · starts ${formatDay(from)}` : ` · from ${formatDay(from)}`)
+              : ''
             return {
               key: g.key, scope: g.scope, label: g.label,
-              detail: everyone
+              detail: (everyone
                 ? `Late after ${everyone.late_cutoff.slice(0, 5)}, half day before ${everyone.checkout_cutoff.slice(0, 5)}${teamCount ? ` · ${teamCount} team ${teamCount === 1 ? 'override' : 'overrides'}` : ''}`
-                : `${teamCount} team ${teamCount === 1 ? 'override' : 'overrides'}`,
+                : `${teamCount} team ${teamCount === 1 ? 'override' : 'overrides'}`) + since,
             }
           })}
           dateIcon={Clock}
@@ -387,8 +469,14 @@ function StaffAttendanceBody() {
         />
       </div>
       <p className="text-[12px] text-[#71717A] px-1">
-        The same three controls sit next to each date on the Staff Attendance page.
+        Who wins on a day: a team&apos;s rule over everyone&apos;s, then a date over a weekday, then the school-wide timing. A person in two teams with different cutoffs on the same day is a clash: the editor asks which applies.
       </p>
+
+      {/* What each cutoff was and when, and which rules reach support staff. */}
+      <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] gap-4 sm:gap-5 items-stretch">
+        <CutoffHistoryPanel history={history} today={today} />
+        <SupportStaffRulesPanel />
+      </div>
 
       {/* Groups, and the holiday calendars given to everyone or to groups. */}
       {profile && (
@@ -443,9 +531,9 @@ function StaffAttendanceBody() {
 
       {editing?.kind === 'timing' && profile && (
         <DayTimingModal
-          initialDate={today}
+          initialDate={tomorrow}
+          todayStr={today}
           initialScope={editing.scope ?? undefined}
-          viewerId={profile.id}
           teams={teams}
           allStaff={trackedStaff}
           onClose={close}
@@ -555,5 +643,143 @@ function RulePanel({
         <Plus size={14} /> {addLabel}
       </button>
     </Panel>
+  )
+}
+
+const hhmm = (t: string | null) => (t ? t.slice(0, 5) : 'none')
+
+function formatDay(d: string): string {
+  return new Date(d + 'T12:00:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })
+}
+
+function scopeName(v: CutoffVersion): string {
+  if (v.kind === 'school') return 'School-wide'
+  const when = v.scope_type === 'weekday' ? `Every ${WEEKDAY_NAMES[v.scope_weekday ?? 0]}` : formatDay(v.scope_date ?? '')
+  return v.is_default ? `${when}, everyone` : `${when}, ${v.label}${v.staff_count != null ? ` (${v.staff_count})` : ''}`
+}
+
+/** Every version of every cutoff: what it was, from when to when, and who set it. */
+function CutoffHistoryPanel({ history, today }: { history: CutoffVersion[]; today: string }) {
+  const [all, setAll] = useState(false)
+  const shown = all ? history : history.slice(0, 8)
+  return (
+    <Panel
+      icon={History}
+      title="Cutoff history"
+      className="h-full"
+      description="Each change starts on its own date; the version before ends the day before. Past days keep the cutoff they were scored with."
+    >
+      {history.length === 0 ? (
+        <EmptyLine icon={History} fill>No cutoffs set yet.</EmptyLine>
+      ) : (
+        <>
+          <ul className="divide-y divide-[#F4F4F5] max-h-96 overflow-y-auto pr-0.5">
+            {shown.map(v => {
+              const current = v.effective_from <= today && (!v.effective_to || v.effective_to >= today)
+              const upcoming = v.effective_from > today
+              return (
+                <li key={`${v.kind}-${v.id}`} className="py-2 flex items-start gap-3">
+                  <span className={`mt-1.5 w-2 h-2 rounded-full flex-shrink-0 ${current ? 'bg-emerald-500' : upcoming ? 'bg-[#B8983C]' : 'bg-[#D4D4D8]'}`} aria-hidden />
+                  <div className="flex-1 min-w-0">
+                    <p className="text-[13px] font-semibold text-[#18181B] truncate">
+                      {scopeName(v)}
+                      <span className="font-normal text-[#52525B] tabular-nums"> · late after {hhmm(v.late_cutoff)}, half day before {hhmm(v.checkout_cutoff)}</span>
+                    </p>
+                    <p className="text-[11.5px] text-[#71717A]">
+                      {upcoming ? 'Starts' : 'From'} {formatDay(v.effective_from)}
+                      {v.effective_to ? <> to {formatDay(v.effective_to)}</> : null}
+                      {v.created_by_name ? <>, set by {v.created_by_name}</> : null}
+                      {' '}on {new Date(v.created_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}
+                    </p>
+                  </div>
+                  <span className={`text-[11px] font-semibold flex-shrink-0 ${current ? 'text-emerald-700' : upcoming ? 'text-[#8A6D1F]' : 'text-[#A1A1AA]'}`}>
+                    {current ? 'In force' : upcoming ? 'Upcoming' : 'Ended'}
+                  </span>
+                </li>
+              )
+            })}
+          </ul>
+          {history.length > 8 && (
+            <button onClick={() => setAll(a => !a)} className="mt-2 w-full h-9 rounded-lg text-[13px] font-semibold text-[#27272A] hover:bg-[#F5F5F5] transition">
+              {all ? 'Show fewer' : `Show all ${history.length}`}
+            </button>
+          )}
+        </>
+      )}
+    </Panel>
+  )
+}
+
+/**
+ * Which of these rules reach support staff. They have no login, so they are in
+ * no team or group, and only the rules for everyone can name them.
+ */
+function SupportStaffRulesPanel() {
+  const rows: { on: boolean; text: string }[] = [
+    { on: true, text: 'Holidays and non-working days for everyone: the day is off, and nobody is marked absent.' },
+    { on: true, text: 'Holiday calendars given to everyone.' },
+    { on: false, text: 'Holidays, non-working days and calendars for a team or group: support staff are in none.' },
+    { on: false, text: 'Late and half-day cutoffs: an admin marks support staff by hand, choosing Late or Half day.' },
+    { on: true, text: 'Reports: every document under Reports covers support staff.' },
+  ]
+  return (
+    <Panel icon={HardHat} title="Support staff" className="h-full" description="What applies to the people without an app login.">
+      <ul className="space-y-2">
+        {rows.map(r => (
+          <li key={r.text} className="flex items-start gap-2.5 text-[12.5px] leading-snug text-[#3F3F46]">
+            <span className={`mt-0.5 w-4 h-4 rounded-full flex items-center justify-center flex-shrink-0 ${r.on ? 'bg-emerald-50 text-emerald-700' : 'bg-[#F4F4F5] text-[#A1A1AA]'}`}>
+              {r.on ? <Check size={11} /> : <Minus size={11} />}
+            </span>
+            <span><span className="sr-only">{r.on ? 'Applies: ' : 'Does not apply: '}</span>{r.text}</span>
+          </li>
+        ))}
+      </ul>
+    </Panel>
+  )
+}
+
+const REPORT_CARDS: { kind: ReportKind; title: string; detail: string; icon: typeof AlarmClock }[] = [
+  { kind: 'late', title: 'Late summary', detail: 'Every late arrival in a range, with how late each one was.', icon: AlarmClock },
+  { kind: 'absence', title: 'Absence and irregular summary', detail: 'Absences, leave, half days and exceptions: totals per person, then day by day.', icon: UserX },
+  { kind: 'time', title: 'Time tracking', detail: 'Check-in and check-out times for everyone on every day you pick.', icon: Timer },
+]
+
+/** The attendance documents, for school staff, support staff or both. */
+function ReportsBody() {
+  const clock = useSchoolClock()
+  const [teams, setTeams] = useState<{ id: string; name: string }[]>([])
+  const [open, setOpen] = useState<ReportKind | null>(null)
+  useEffect(() => { fetchTeamsForDropdown().then(setTeams) }, [])
+
+  return (
+    <div className="space-y-4 sm:space-y-5">
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-3 sm:gap-4">
+        {REPORT_CARDS.map(c => (
+          <button
+            key={c.kind}
+            onClick={() => setOpen(c.kind)}
+            disabled={!clock.today}
+            className={`${AX.sheet} group text-left p-4 sm:p-5 flex items-start gap-3.5 hover:border-[#B8983C]/50 transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#B8983C]/60 disabled:opacity-60`}
+          >
+            <span className="w-10 h-10 rounded-lg bg-[#27272A] flex items-center justify-center flex-shrink-0">
+              <c.icon size={18} className="text-[#B8983C]" />
+            </span>
+            <span className="flex-1 min-w-0">
+              <span className="block text-[14.5px] font-semibold text-[#18181B]">{c.title}</span>
+              <span className="block mt-1 text-[12.5px] leading-snug text-[#71717A]">{c.detail}</span>
+              <span className="mt-2 inline-flex items-center gap-1 text-[12px] font-semibold text-[#27272A]">
+                Preview and download <ChevronRight size={13} className="group-hover:translate-x-0.5 transition" />
+              </span>
+            </span>
+          </button>
+        ))}
+      </div>
+      <p className="text-[12px] text-[#71717A] px-1">
+        Each document covers school staff, support staff or both, up to 31 days, and opens as a preview first (PDF or spreadsheet). A team narrows it to that team&apos;s school staff.
+      </p>
+      {open && clock.today && (
+        <ReportsModal onClose={() => setOpen(null)} todayStr={clock.today} teams={teams} initialKind={open} />
+      )}
+    </div>
   )
 }

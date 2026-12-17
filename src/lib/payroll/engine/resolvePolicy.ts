@@ -2,7 +2,7 @@
 // Policy and calendar resolution.
 // ----------------------------------------------------------------------------
 // Generalises the pattern the attendance module already uses for late/checkout
-// cutoff overrides (`resolveLateCutoff`, src/lib/attendance.ts) so that LOP
+// cutoff overrides (`attendance_effective_cutoffs` in the database) so that LOP
 // rules, leave treatment and working calendars can differ per cohort of staff
 // the same way cutoffs already do.
 //

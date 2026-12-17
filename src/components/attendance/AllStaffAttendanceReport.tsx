@@ -7,11 +7,10 @@ import { useRouter } from 'next/navigation'
 import Avatar from '@/components/Avatar'
 import {
   Users, Clock, Loader2, CircleSlash,
-  Umbrella, Ban, Settings, FileText, ShieldAlert, HardHat, FileX,
+  Umbrella, Ban, ShieldAlert, HardHat, FileX,
 } from 'lucide-react'
 import { GlassSegments } from '@/components/transport/glass'
 import StaffCalendarModal from '@/components/attendance/StaffCalendarModal'
-import DaySetupModal from '@/components/attendance/DaySetupModal'
 import {
   ReportTabs, ReportSearch, ReportRowList as RowList, ReportEmpty, ReportSummary, ReportListSkeleton,
   QUICK_GROUP, quickButtonClass, ROW_CLASS, ROW_NAME_CLASS,
@@ -22,7 +21,6 @@ import {
   StaffAttendanceStatus,
   HolidayGroup,
   NonWorkingDayGroup,
-  DayTimingGroup,
   STAFF_ATTENDANCE_STATUS_LABELS,
   describeLocationWarning,
   hasLocationWarning,
@@ -34,7 +32,6 @@ import {
   fetchHolidaysForDate,
   fetchNonWorkingDaysForDate,
   fetchAllTrackedStaff,
-  fetchDayTimingsForDate,
   recomputePendingAttendance,
 } from '@/lib/attendance'
 import { useSchoolClock } from '@/hooks/useSchoolClock'
@@ -102,27 +99,6 @@ const QUICK_ACTIVE: Record<StaffAttendanceStatus, string> = {
   on_leave: 'bg-blue-600 text-white border-blue-600',
   e:        'bg-violet-600 text-white border-violet-600',
 }
-
-const DayTimingModalDynamic = dynamic(
-  () => import('@/components/attendance/DayTimingModal'),
-  { ssr: false }
-)
-
-const HolidayModalDynamic = dynamic(
-  () => import('@/components/attendance/HolidayModal'),
-  { ssr: false }
-)
-
-const NonWorkingDayModalDynamic = dynamic(
-  () => import('@/components/attendance/NonWorkingDayModal'),
-  { ssr: false }
-)
-
-// The Documents popup: Late summary, Absence & irregular summary, Time tracking.
-const ReportsModalDynamic = dynamic(
-  () => import('@/components/attendance/reports/ReportsModal'),
-  { ssr: false }
-)
 
 // The Support side of the report — a separate roster, separate records and
 // separate statistics (see src/lib/supportStaff.ts). Loaded only once an admin
@@ -364,20 +340,9 @@ export default function AllStaffAttendanceReport({
 
   // Holiday rules for the date: undefined = loading, [] = no holiday, else default/team rows
   const [holidayRules, setHolidayRules] = useState<HolidayGroup[] | undefined>(undefined)
-  const [showHolidayModal, setShowHolidayModal] = useState(false)
 
   // Same shape as holidayRules, for the (unpaid, non-worked) Non-working Day rule.
   const [nonWorkingRules, setNonWorkingRules] = useState<NonWorkingDayGroup[] | undefined>(undefined)
-  const [showNonWorkingModal, setShowNonWorkingModal] = useState(false)
-
-  // Custom timing state: undefined = loading, [] = standard timing, else custom rows for the date
-  const [dayTimings, setDayTimings] = useState<DayTimingGroup[] | undefined>(undefined)
-  const [showTimingModal, setShowTimingModal] = useState(false)
-
-  // Holiday / non-working day / cutoff setup lives in the Day setup popup,
-  // opened from the settings button.
-  const [showAdminControls, setShowAdminControls] = useState(false)
-  const [showReportsModal, setShowReportsModal] = useState(false)
 
   // Auto-absent derivation
   const [allTrackedStaff, setAllTrackedStaff] = useState<UserProfile[]>([])
@@ -428,16 +393,14 @@ export default function AllStaffAttendanceReport({
     if (viewerRole === 'admin' || viewerRole === 'principal') {
       await recomputePendingAttendance()
     }
-    const [recs, hol, nonWorking, timings] = await Promise.all([
+    const [recs, hol, nonWorking] = await Promise.all([
       fetchStaffAttendanceReportByDate(date),
       fetchHolidaysForDate(date),
       fetchNonWorkingDaysForDate(date),
-      viewerRole === 'admin' ? fetchDayTimingsForDate(date) : Promise.resolve([]),
     ])
     setRecords(recs)
     setHolidayRules(hol)
     setNonWorkingRules(nonWorking)
-    setDayTimings(timings)
     setLoading(false)
     const absenceIds = [...new Set(
       recs.filter(r => r.status === 'absent' || r.status === 'on_leave').map(r => r.staff_id)
@@ -480,7 +443,6 @@ export default function AllStaffAttendanceReport({
     setPageSize(PAGE_SIZE)
     setQuery('')
     setHolidayRules(undefined) // reset to "loading" so stale state doesn't flash
-    setDayTimings(undefined)
   }, [date, selectedTeamId])
 
   // Jump to the tab named by the URL hash (set by the home screen's attendance
@@ -867,24 +829,44 @@ export default function AllStaffAttendanceReport({
       className="lg-deck lg-panel flex flex-col h-full"
       style={matchHeight ? { height: matchHeight } : undefined}
     >
-      {/* Header, on the glass. One row on every width — title, documents,
-          setup and the date — with the roster switch wrapping beneath it on a
-          phone and sitting inline from sm up. */}
-      <div className="relative z-[3] flex flex-wrap items-center gap-x-2 sm:gap-x-3 gap-y-2.5 px-3 sm:px-5 pt-3 sm:pt-4 pb-2.5 sm:pb-3">
-        <span className="icon-chip w-8 h-8 sm:w-10 sm:h-10 flex-shrink-0 bg-[linear-gradient(135deg,#3D3B40,#27272A)]">
-          {showSupport
-            ? <HardHat size={15} className="relative z-10 text-[#E9DDBB] sm:w-[17px] sm:h-[17px]" />
-            : <Users size={15} className="relative z-10 text-[#E9DDBB] sm:w-[17px] sm:h-[17px]" />}
-        </span>
-        <div className="min-w-0 flex-1">
-          <h2 className="font-display text-[1.02rem] sm:text-[1.3rem] font-bold leading-none headline text-slate-900">Report</h2>
-          <p className="hidden sm:block text-[12px] text-slate-500 mt-1 truncate">{formatDayLabel(date)}{date === todayStr ? ' · today' : ''}</p>
+      {/* Header, on the glass. Phone: the title and the date on one row, the
+          roster switch full width under it. Desktop: one row of three zones,
+          the title with the day's count, the switch, and the date. Day setup
+          and the documents live on Attendance rules and reports. */}
+      <div className="relative z-[3] grid grid-cols-[minmax(0,1fr)_auto] lg:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-x-2 sm:gap-x-3 gap-y-2.5 px-3 sm:px-5 pt-3 sm:pt-4 pb-2.5 sm:pb-3">
+        <div className="flex items-center gap-2 sm:gap-3 min-w-0">
+          <span className="icon-chip w-8 h-8 sm:w-10 sm:h-10 flex-shrink-0 bg-[linear-gradient(135deg,#3D3B40,#27272A)]">
+            {showSupport
+              ? <HardHat size={15} className="relative z-10 text-[#E9DDBB] sm:w-[17px] sm:h-[17px]" />
+              : <Users size={15} className="relative z-10 text-[#E9DDBB] sm:w-[17px] sm:h-[17px]" />}
+          </span>
+          <div className="min-w-0">
+            <h2 className="font-display text-[1.02rem] sm:text-[1.3rem] font-bold leading-none headline text-slate-900">Report</h2>
+            <p className="text-[11.5px] sm:text-[12px] text-slate-500 mt-1 truncate">
+              <span className="hidden sm:inline">{formatDayLabel(date)}{date === todayStr ? ' · today' : ''}</span>
+              {!showSupport && !loading && !teamLoading && presentTotal > 0 && (
+                <span className="sm:before:content-['_·_'] tabular-nums">
+                  {presentCount} of {presentTotal} in
+                </span>
+              )}
+            </p>
+          </div>
         </div>
+
+        <DateToggler
+          value={date}
+          onChange={pickDate}
+          max={todayStr}
+          todayStr={todayStr}
+          className="inline-flex flex-shrink-0 h-8 sm:h-9 justify-self-end lg:order-last"
+          size="sm"
+          glass
+        />
 
         {/* Staff ⇄ Support. Support staff never appear in the staff list or its
             counts, and vice versa — this switches the whole body, not a filter
             over one roster. */}
-        {canSeeSupport && (
+        {canSeeSupport ? (
           <GlassSegments
             items={[
               { key: 'staff' as const, label: 'School staff', icon: Users },
@@ -895,45 +877,9 @@ export default function AllStaffAttendanceReport({
             size="sm"
             layoutId="sa-roster"
             stretch
-            className="order-last sm:order-none"
+            className="col-span-2 lg:col-span-1 lg:justify-self-center lg:min-w-[19rem]"
           />
-        )}
-
-        <div className="flex items-center gap-1 sm:gap-1.5 flex-shrink-0">
-          {/* Held in place (invisible) on the support side, so switching
-              rosters never shifts the date toggler or the row. */}
-          {viewerRole === 'admin' && (
-            <button
-              onClick={() => setShowReportsModal(true)}
-              title="Documents — late, absence and time tracking reports"
-              aria-label="Documents"
-              tabIndex={showSupport ? -1 : undefined}
-              className={`lg-control w-8 h-8 sm:w-9 sm:h-9 ${showSupport ? 'invisible' : ''}`}
-            >
-              <FileText size={15} />
-            </button>
-          )}
-          {viewerRole === 'admin' && (
-            <button
-              onClick={() => setShowAdminControls(true)}
-              title="Day setup — holiday, non-working day and cutoff times"
-              aria-label="Day setup"
-              tabIndex={showSupport ? -1 : undefined}
-              className={`lg-control w-8 h-8 sm:w-9 sm:h-9 ${showSupport ? 'invisible' : ''}`}
-            >
-              <Settings size={15} />
-            </button>
-          )}
-          <DateToggler
-            value={date}
-            onChange={pickDate}
-            max={todayStr}
-            todayStr={todayStr}
-            className="inline-flex flex-shrink-0 h-8 sm:h-9"
-            size="sm"
-            glass
-          />
-        </div>
+        ) : <span className="hidden lg:block" aria-hidden />}
       </div>
 
       {showSupport ? (
@@ -1231,63 +1177,6 @@ export default function AllStaffAttendanceReport({
       </div>
       )}
 
-      <AnimatePresence>
-        {showAdminControls && (
-          <DaySetupModal
-            dateLabel={`${formatDayLabel(date)}${date === todayStr ? ' · today' : ''}`}
-            holidayRules={holidayRules}
-            nonWorkingRules={nonWorkingRules}
-            dayTimings={dayTimings}
-            onOpenHoliday={() => setShowHolidayModal(true)}
-            onOpenNonWorking={() => setShowNonWorkingModal(true)}
-            onOpenTiming={() => setShowTimingModal(true)}
-            onClose={() => setShowAdminControls(false)}
-          />
-        )}
-      </AnimatePresence>
-
-      {showTimingModal && (
-        <DayTimingModalDynamic
-          initialDate={date}
-          viewerId={viewerId}
-          teams={teams}
-          allStaff={allTrackedStaff}
-          onClose={() => setShowTimingModal(false)}
-          onSaved={() => { fetchDayTimingsForDate(date).then(setDayTimings); onChanged?.() }}
-        />
-      )}
-
-      {showHolidayModal && (
-        <HolidayModalDynamic
-          initialDate={date}
-          viewerId={viewerId}
-          teams={teams}
-          allStaff={allTrackedStaff}
-          onClose={() => setShowHolidayModal(false)}
-          onSaved={() => { fetchHolidaysForDate(date).then(setHolidayRules); onChanged?.() }}
-        />
-      )}
-
-      {showNonWorkingModal && (
-        <NonWorkingDayModalDynamic
-          initialDate={date}
-          viewerId={viewerId}
-          teams={teams}
-          allStaff={allTrackedStaff}
-          onClose={() => setShowNonWorkingModal(false)}
-          onSaved={() => { fetchNonWorkingDaysForDate(date).then(setNonWorkingRules); onChanged?.() }}
-        />
-      )}
-
-      <AnimatePresence>
-        {showReportsModal && (
-          <ReportsModalDynamic
-            onClose={() => setShowReportsModal(false)}
-            todayStr={todayStr}
-            teams={teams}
-          />
-        )}
-      </AnimatePresence>
     </section>
   )
 }

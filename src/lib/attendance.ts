@@ -229,6 +229,11 @@ export type DayTimingScope =
 
 export interface DayTimingGroup {
   id: string
+  /** First day this version scores (0027): a cutoff applies from the date it is set, never to the past. */
+  effective_from?: string
+  /** Last day it scores; null while it is the current version. */
+  effective_to?: string | null
+  created_by?: string | null
   scope_type: DayTimingScopeType
   scope_date: string | null
   scope_weekday: number | null
@@ -1585,43 +1590,84 @@ export async function fetchEffectiveGeofenceForStaff(staffId: string): Promise<E
 // question that should have set the original 75m cap and didn't.
 // ============================================
 
+/** The school-wide cutoffs in force today, in the school's time zone. */
 export async function fetchAttendanceConfig(): Promise<AttendanceConfig> {
-  const { data, error } = await supabase
+  const { data, error } = await supabase.rpc('attendance_school_cutoffs_on', { p_date: null })
+  if (!error) {
+    const row = (Array.isArray(data) ? data[0] : data) as { late_cutoff: string | null; checkout_cutoff: string | null } | undefined
+    return { late_cutoff: row?.late_cutoff?.slice(0, 5) ?? null, checkout_cutoff: row?.checkout_cutoff?.slice(0, 5) ?? null }
+  }
+  // A database without migration 0027 still keeps them in site_settings.
+  const { data: setting, error: settingError } = await supabase
     .from('site_settings')
     .select('value')
     .eq('key', 'attendance_config')
     .maybeSingle()
 
-  if (error) {
-    console.error('fetchAttendanceConfig error:', error)
+  if (settingError) {
+    console.error('fetchAttendanceConfig error:', settingError)
     return { late_cutoff: null, checkout_cutoff: null }
   }
 
-  const v = (data?.value ?? {}) as Partial<AttendanceConfig>
+  const v = (setting?.value ?? {}) as Partial<AttendanceConfig>
   return { late_cutoff: v.late_cutoff ?? null, checkout_cutoff: v.checkout_cutoff ?? null }
 }
 
-export async function saveAttendanceConfig(config: AttendanceConfig): Promise<boolean> {
-  // Merge rather than replace. The same JSONB row also holds `timezone`, which
-  // is set straight in SQL and is what both the punch RPC and the UI read
-  // cutoffs against — saving the two cutoffs must not drop it.
-  const { data: existing } = await supabase
-    .from('site_settings')
-    .select('value')
-    .eq('key', 'attendance_config')
-    .maybeSingle()
+export interface RuleSaveResult {
+  ok: boolean
+  /** The database's own reason, written for the admin. */
+  error?: string
+  /** 'cutoff_clash' | 'cutoff_past_start' | 'cutoff_changed' when the save was refused for that. */
+  reason?: string
+}
 
-  const value = { ...(existing?.value as Record<string, unknown> | null ?? {}), ...config }
+function ruleSaveError(error: { message?: string; hint?: string | null }): RuleSaveResult {
+  return { ok: false, error: error.message || 'Could not save. Try again.', reason: error.hint ?? undefined }
+}
 
-  const { error } = await supabase
-    .from('site_settings')
-    .upsert({ key: 'attendance_config', value }, { onConflict: 'key' })
-
+/**
+ * New school-wide cutoffs from `from` (the school's today when omitted). The
+ * version in force before ends the day before; days already scored keep the
+ * cutoffs they were scored with. A start in the past is refused.
+ */
+export async function saveAttendanceConfig(config: AttendanceConfig, from?: string): Promise<RuleSaveResult> {
+  const { error } = await supabase.rpc('attendance_set_school_cutoffs', {
+    p_late: config.late_cutoff, p_checkout: config.checkout_cutoff, p_from: from ?? null,
+  })
   if (error) {
     console.error('saveAttendanceConfig error:', error)
-    return false
+    return ruleSaveError(error)
   }
-  return true
+  return { ok: true }
+}
+
+/** One version of a cutoff, for the rules page's history. */
+export interface CutoffVersion {
+  kind: 'school' | 'override'
+  id: string
+  scope_type: DayTimingScopeType | null
+  scope_date: string | null
+  scope_weekday: number | null
+  label: string
+  is_default: boolean
+  late_cutoff: string | null
+  checkout_cutoff: string | null
+  effective_from: string
+  effective_to: string | null
+  created_at: string
+  created_by: string | null
+  created_by_name: string | null
+  staff_count: number | null
+}
+
+/** Every version of every cutoff, newest first. */
+export async function fetchCutoffHistory(): Promise<CutoffVersion[]> {
+  const { data, error } = await supabase.rpc('attendance_cutoff_history')
+  if (error) {
+    console.error('fetchCutoffHistory error:', error)
+    return []
+  }
+  return (data ?? []) as CutoffVersion[]
 }
 
 // ============================================
@@ -1883,6 +1929,22 @@ export function enumerateDates(startDate: string, endDate: string): string[] {
   return out
 }
 
+/** A 'YYYY-MM-DD' day moved by whole calendar days (no time zone drift). */
+export function shiftDay(date: string, days: number): string {
+  const d = new Date(date + 'T12:00:00')
+  d.setDate(d.getDate() + days)
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+}
+
+/**
+ * Where a cutoff change starts unless the admin picks another day: tomorrow.
+ * Today is allowed too, but today's punches are already scored, so a change
+ * made mid-morning would re-score the ones made before it.
+ */
+export function defaultRuleStart(today: string): string {
+  return shiftDay(today, 1)
+}
+
 /** Holiday and non-working rules for every date in a range (see fetchScopeRulesForRange). */
 export async function fetchDayRulesForRange(startDate: string, endDate: string): Promise<{
   holidays: Map<string, HolidayGroup[]>
@@ -2035,7 +2097,7 @@ export async function saveHolidays(
 }
 
 /**
- * Every hand-made holiday rule, of either scope — for the Attendance Rules
+ * Every hand-made holiday rule, of either scope — for the Attendance rules and reports
  * list. Holidays a calendar wrote are listed under their calendar instead.
  */
 export async function fetchAllHolidayRules(): Promise<HolidayGroup[]> {
@@ -2138,11 +2200,14 @@ async function attachStaffIds(rows: DayTimingRow[]): Promise<DayTimingGroup[]> {
   return rows.map(r => ({ ...r, staff_ids: staffByTiming.get(r.id) ?? [] }))
 }
 
-const DAY_TIMING_COLUMNS = 'id, scope_type, scope_date, scope_weekday, label, is_default, late_cutoff, checkout_cutoff'
+const DAY_TIMING_COLUMNS = 'id, scope_type, scope_date, scope_weekday, label, is_default, late_cutoff, checkout_cutoff, effective_from, effective_to, created_by'
 
-/** Rules directly attached to one scope (an exact date, or one weekday number). */
+/**
+ * The latest version of the rules attached to one scope (an exact date, or one
+ * weekday number): the one in force now, or the one set to start later.
+ */
 export async function fetchDayTimingsByScope(scope: DayTimingScope): Promise<DayTimingGroup[]> {
-  let query = supabase.from('attendance_day_timings').select(DAY_TIMING_COLUMNS).eq('scope_type', scope.type)
+  let query = supabase.from('attendance_day_timings').select(DAY_TIMING_COLUMNS).eq('scope_type', scope.type).is('effective_to', null)
   query = scope.type === 'date' ? query.eq('scope_date', scope.date) : query.eq('scope_weekday', scope.weekday)
 
   const { data, error } = await query
@@ -2166,11 +2231,15 @@ export async function fetchDayTimingsForDate(date: string): Promise<DayTimingGro
   return [...dateRules, ...weekdayRules]
 }
 
-/** Every cutoff rule that exists, of either scope — for a management/overview list (e.g. Settings). */
+/**
+ * The current version of every cutoff override, of either scope, for the
+ * rules page. Earlier versions are in fetchCutoffHistory.
+ */
 export async function fetchAllDayTimingRules(): Promise<DayTimingGroup[]> {
   const { data, error } = await supabase
     .from('attendance_day_timings')
     .select(DAY_TIMING_COLUMNS)
+    .is('effective_to', null)
     .order('scope_type', { ascending: true })
     .order('scope_weekday', { ascending: true })
     .order('scope_date', { ascending: true })
@@ -2183,93 +2252,63 @@ export async function fetchAllDayTimingRules(): Promise<DayTimingGroup[]> {
 }
 
 /**
- * Replaces every rule for one scope with the given set (delete-then-insert).
- * Pass an empty array to clear the override for that scope.
+ * A new version of every rule for one scope, from `from` (the school's today
+ * when omitted; never a past day). The version in force ends the day before;
+ * days already scored keep the cutoffs they were scored with. Pass an empty
+ * array to end the override. `expected` is the ids of the rules the screen
+ * showed: if someone changed them meanwhile the save is refused. Two teams
+ * that share a person with different cutoffs are refused as a clash.
  */
 export async function saveDayTimings(
   scope: DayTimingScope,
   groups: DayTimingGroupInput[],
-  createdBy: string
-): Promise<boolean> {
-  let delQuery = supabase.from('attendance_day_timings').select('id').eq('scope_type', scope.type)
-  delQuery = scope.type === 'date' ? delQuery.eq('scope_date', scope.date) : delQuery.eq('scope_weekday', scope.weekday)
-
-  const { data: existing, error: fetchError } = await delQuery
-  if (fetchError) {
-    console.error('saveDayTimings fetch error:', fetchError)
-    return false
+  opts: { from?: string; expected?: string[] } = {},
+): Promise<RuleSaveResult> {
+  const { error } = await supabase.rpc('attendance_save_day_timings', {
+    p_scope_type: scope.type,
+    p_scope_date: scope.type === 'date' ? scope.date : null,
+    p_scope_weekday: scope.type === 'weekday' ? scope.weekday : null,
+    p_groups: groups,
+    p_from: opts.from ?? null,
+    p_expected: opts.expected ?? null,
+  })
+  if (error) {
+    console.error('saveDayTimings error:', error)
+    return ruleSaveError(error)
   }
+  return { ok: true }
+}
 
-  if (existing && existing.length > 0) {
-    const { error: delError } = await supabase
-      .from('attendance_day_timings')
-      .delete()
-      .in('id', existing.map(r => r.id))
-    if (delError) {
-      console.error('saveDayTimings delete error:', delError)
-      return false
-    }
+/** The cutoffs in force for many (person, day) pairs, as the database scores them. Keyed `${staffId}|${date}`. */
+export async function fetchCutoffsFor(
+  pairs: { staffId: string; date: string }[],
+): Promise<Map<string, { late_cutoff: string | null; checkout_cutoff: string | null }>> {
+  const out = new Map<string, { late_cutoff: string | null; checkout_cutoff: string | null }>()
+  if (pairs.length === 0) return out
+  const { data, error } = await supabase.rpc('attendance_cutoffs_for', {
+    p_staff_ids: pairs.map(p => p.staffId), p_dates: pairs.map(p => p.date),
+  })
+  if (error) {
+    console.error('fetchCutoffsFor error:', error)
+    return out
   }
-
-  if (groups.length === 0) return true
-
-  const rows = groups.map(g => ({
-    id: crypto.randomUUID(),
-    scope_type: scope.type,
-    scope_date: scope.type === 'date' ? scope.date : null,
-    scope_weekday: scope.type === 'weekday' ? scope.weekday : null,
-    label: g.label.trim() || (g.is_default ? 'Everyone' : 'Override'),
-    is_default: g.is_default,
-    late_cutoff: g.late_cutoff,
-    checkout_cutoff: g.checkout_cutoff,
-    created_by: createdBy,
-  }))
-
-  const { error: insError } = await supabase.from('attendance_day_timings').insert(rows)
-  if (insError) {
-    console.error('saveDayTimings insert error:', insError)
-    return false
+  for (const r of (data ?? []) as { staff_id: string; date: string; late_cutoff: string | null; checkout_cutoff: string | null }[]) {
+    out.set(`${r.staff_id}|${r.date}`, { late_cutoff: r.late_cutoff, checkout_cutoff: r.checkout_cutoff })
   }
-
-  const memberRows = groups.flatMap((g, i) =>
-    g.staff_ids.map(staff_id => ({ timing_id: rows[i].id, staff_id }))
-  )
-
-  if (memberRows.length > 0) {
-    const { error: memInsError } = await supabase.from('attendance_day_timing_members').insert(memberRows)
-    if (memInsError) {
-      console.error('saveDayTimings members insert error:', memInsError)
-      return false
-    }
-  }
-
-  return true
+  return out
 }
 
 /**
- * Effective late-cutoff / checkout-cutoff for one staff member on one date, if an
- * override applies. Priority: exact-date team override > exact-date "everyone"
- * override > weekly-recurring team override > weekly-recurring "everyone"
- * override. Returns null when nothing applies, meaning the caller should fall
- * back to the school-wide `attendance_config` cutoffs.
+ * Effective late-cutoff / checkout-cutoff for one staff member on one date, as
+ * the database scores it: the version of each rule in force that day, team
+ * date > team weekday > everyone's date > everyone's weekday > school-wide.
  */
 export async function fetchEffectiveCutoffsForStaff(
   date: string,
   staffId: string
-): Promise<{ late_cutoff: string; checkout_cutoff: string } | null> {
-  const timings = await fetchDayTimingsForDate(date)
-  const dateRules = timings.filter(t => t.scope_type === 'date')
-  const weekdayRules = timings.filter(t => t.scope_type === 'weekday')
-
-  for (const pool of [dateRules, weekdayRules]) {
-    const override = pool.find(t => !t.is_default && t.staff_ids.includes(staffId))
-    if (override) return { late_cutoff: override.late_cutoff, checkout_cutoff: override.checkout_cutoff }
-  }
-  for (const pool of [dateRules, weekdayRules]) {
-    const everyone = pool.find(t => t.is_default)
-    if (everyone) return { late_cutoff: everyone.late_cutoff, checkout_cutoff: everyone.checkout_cutoff }
-  }
-  return null
+): Promise<{ late_cutoff: string | null; checkout_cutoff: string | null } | null> {
+  const found = await fetchCutoffsFor([{ staffId, date }])
+  return found.get(`${staffId}|${date}`) ?? null
 }
 
 // ============================================
@@ -2983,46 +3022,6 @@ export function formatMinutesAsHM(mins: number): string {
   return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`
 }
 
-// Same override priority as fetchEffectiveCutoffsForStaff, but against an
-// already-fetched timings list so a whole date range can be resolved without
-// re-querying per staff member.
-export function resolveLateCutoff(
-  timings: DayTimingGroup[],
-  staffId: string,
-  fallback: string | null
-): string | null {
-  const dateRules = timings.filter(t => t.scope_type === 'date')
-  const weekdayRules = timings.filter(t => t.scope_type === 'weekday')
-  for (const pool of [dateRules, weekdayRules]) {
-    const override = pool.find(t => !t.is_default && t.staff_ids.includes(staffId))
-    if (override) return override.late_cutoff
-  }
-  for (const pool of [dateRules, weekdayRules]) {
-    const everyone = pool.find(t => t.is_default)
-    if (everyone) return everyone.late_cutoff
-  }
-  return fallback
-}
-
-/** Sibling to resolveLateCutoff, resolving checkout_cutoff instead. */
-function resolveCheckoutCutoff(
-  timings: DayTimingGroup[],
-  staffId: string,
-  fallback: string | null
-): string | null {
-  const dateRules = timings.filter(t => t.scope_type === 'date')
-  const weekdayRules = timings.filter(t => t.scope_type === 'weekday')
-  for (const pool of [dateRules, weekdayRules]) {
-    const override = pool.find(t => !t.is_default && t.staff_ids.includes(staffId))
-    if (override) return override.checkout_cutoff
-  }
-  for (const pool of [dateRules, weekdayRules]) {
-    const everyone = pool.find(t => t.is_default)
-    if (everyone) return everyone.checkout_cutoff
-  }
-  return fallback
-}
-
 export interface AttendanceTimingDelta {
   /** Minutes the check-in landed past the effective late cutoff. 0 if not late / no cutoff. */
   lateByMinutes: number
@@ -3044,39 +3043,21 @@ export async function fetchAttendanceTimingDeltas(
   const relevant = records.filter(r => r.status === 'late' || r.status === 'half_day')
   if (relevant.length === 0) return new Map()
 
-  // A month of payroll asks about ~30 distinct dates, and resolving each one
-  // through fetchDayTimingsForDate would re-read the *weekday* rules 30 times
-  // over — there are only ever seven of those. Splitting the two scopes and
-  // reading each weekday once is the same set of rules for the same dates,
-  // for roughly half the round trips; on a screen that already makes over a
-  // hundred, and in a browser that runs six at a time, that is the difference
-  // between slow and timing out.
-  const uniqueDates = [...new Set(relevant.map(r => r.date))]
-  const weekdayOf = (d: string) => new Date(d + 'T12:00:00').getDay()
-  const uniqueWeekdays = [...new Set(uniqueDates.map(weekdayOf))]
-
-  const [globalConfig, dateRuleSets, weekdayRuleSets, timezone] = await Promise.all([
-    fetchAttendanceConfig(),
-    Promise.all(uniqueDates.map(d => fetchDayTimingsByScope({ type: 'date', date: d }))),
-    Promise.all(uniqueWeekdays.map(w => fetchDayTimingsByScope({ type: 'weekday', weekday: w }))),
+  // The cutoff that scored each of these days, as the database decides it:
+  // the version of each rule in force on that date.
+  const [cutoffs, timezone] = await Promise.all([
+    fetchCutoffsFor(relevant.map(r => ({ staffId: r.staff_id, date: r.date }))),
     fetchAttendanceTimezone(),
   ])
 
-  // Date rules first, then the weekday's — the same order fetchDayTimingsForDate
-  // concatenates them in, which is what resolveLateCutoff's precedence expects.
-  const rulesByWeekday = new Map(uniqueWeekdays.map((w, i) => [w, weekdayRuleSets[i]]))
-  const timingsByDate = new Map(uniqueDates.map((d, i) => [
-    d, [...dateRuleSets[i], ...(rulesByWeekday.get(weekdayOf(d)) ?? [])],
-  ]))
-
   const out = new Map<string, AttendanceTimingDelta>()
   for (const r of relevant) {
-    const timings = timingsByDate.get(r.date) ?? []
+    const inForce = cutoffs.get(`${r.staff_id}|${r.date}`)
     let lateByMinutes = 0
     let earlyByMinutes = 0
 
     if (r.status === 'late' && r.check_in_time) {
-      const cutoff = resolveLateCutoff(timings, r.staff_id, globalConfig.late_cutoff)
+      const cutoff = inForce?.late_cutoff ?? null
       const cutoffMinutes = minutesFromCutoff(cutoff)
       if (cutoffMinutes !== null) {
         const checkInMinutes = minuteOfDayInZone(new Date(r.check_in_time), timezone)
@@ -3085,7 +3066,7 @@ export async function fetchAttendanceTimingDeltas(
     }
 
     if (r.status === 'half_day' && r.check_out_time) {
-      const cutoff = resolveCheckoutCutoff(timings, r.staff_id, globalConfig.checkout_cutoff)
+      const cutoff = inForce?.checkout_cutoff ?? null
       const cutoffMinutes = minutesFromCutoff(cutoff)
       if (cutoffMinutes !== null) {
         const checkOutMinutes = minuteOfDayInZone(new Date(r.check_out_time), timezone)
@@ -3136,20 +3117,17 @@ export async function fetchLateSummaryReport(
   )
   if (records.length === 0) return []
 
-  const uniqueDates = [...new Set(records.map(r => r.date))]
   const uniqueStaffIds = [...new Set(records.map(r => r.staff_id))]
 
-  const [globalConfig, timingsPerDate, detailsMap, timezone] = await Promise.all([
-    fetchAttendanceConfig(),
-    Promise.all(uniqueDates.map(d => fetchDayTimingsForDate(d))),
+  const [cutoffs, detailsMap, timezone] = await Promise.all([
+    fetchCutoffsFor(records.map(r => ({ staffId: r.staff_id, date: r.date }))),
     fetchStaffDirectoryMap(uniqueStaffIds),
     fetchAttendanceTimezone(),
   ])
-  const timingsByDate = new Map(uniqueDates.map((d, i) => [d, timingsPerDate[i]]))
 
   const rows = records.map(r => {
     const staff = r.staff as UserProfile
-    const cutoff = resolveLateCutoff(timingsByDate.get(r.date) ?? [], r.staff_id, globalConfig.late_cutoff)
+    const cutoff = cutoffs.get(`${r.staff_id}|${r.date}`)?.late_cutoff ?? null
     const cutoffMinutes = minutesFromCutoff(cutoff)
     let lateByMinutes = 0
     if (cutoffMinutes !== null && r.check_in_time) {
@@ -3177,4 +3155,52 @@ export async function fetchLateSummaryReport(
 
   rows.sort((a, b) => (a.date === b.date ? a.employee_name.localeCompare(b.employee_name) : a.date.localeCompare(b.date)))
   return rows
+}
+
+// ============================================
+// Who marked a register (0027_attendance_cutoff_history.sql)
+// ============================================
+
+export interface RegisterMark {
+  homeroom_id: string
+  /** Marks made by a person (leave writes none of these). */
+  marks: number
+  last_by: string | null
+  /** The last marker's name; a smart board shows as the board's name. */
+  last_by_name: string | null
+  last_by_role: string | null
+  last_at: string | null
+  /** Someone other than the first marker changed it afterwards. */
+  edited: boolean
+  first_by_name: string | null
+  class_teacher_id: string | null
+  class_teacher_name: string | null
+}
+
+/** Who marked each homeroom's register on a day, or its class teacher while nothing is marked. */
+export async function fetchRegisterMarks(date: string, homeroomIds: string[]): Promise<Map<string, RegisterMark>> {
+  const out = new Map<string, RegisterMark>()
+  if (homeroomIds.length === 0) return out
+  const { data, error } = await supabase.rpc('attendance_register_marks', { p_date: date, p_homeroom_ids: homeroomIds })
+  if (error) {
+    // Offline, or a database without 0027: say nothing rather than something wrong.
+    console.error('fetchRegisterMarks error:', error)
+    return out
+  }
+  for (const r of (data ?? []) as RegisterMark[]) out.set(r.homeroom_id, r)
+  return out
+}
+
+/** "Marked by Priya, 9:12 am", "… · edited", or "Not marked yet" with the class teacher. */
+export function describeRegisterMark(m: RegisterMark, timezone?: string | null): { marked: boolean; text: string } {
+  if (m.marks === 0 || !m.last_by_name) {
+    return {
+      marked: false,
+      text: m.class_teacher_name ? `Not marked yet · class teacher ${m.class_teacher_name}` : 'Not marked yet',
+    }
+  }
+  const at = m.last_at
+    ? new Date(m.last_at).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit', ...(timezone ? { timeZone: timezone } : {}) })
+    : null
+  return { marked: true, text: `Marked by ${m.last_by_name}${at ? `, ${at}` : ''}${m.edited ? ' · edited' : ''}` }
 }

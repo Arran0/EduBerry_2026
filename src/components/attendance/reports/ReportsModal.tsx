@@ -5,7 +5,7 @@ import dynamic from 'next/dynamic'
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
 import {
   AlarmClock, UserX, Timer, ChevronLeft, ChevronRight, FileText, Loader2, Users,
-  AlertTriangle, FileSpreadsheet, Download, Eye, CalendarRange,
+  AlertTriangle, FileSpreadsheet, Download, Eye, CalendarRange, HardHat, Briefcase, UsersRound,
 } from 'lucide-react'
 import ModalShell from '@/components/ui/ModalShell'
 import { SETUP_SHEET_HEIGHT } from '@/components/attendance/reportKit'
@@ -23,6 +23,9 @@ import {
   validateReportRange,
   fetchAbsenceIrregularReport,
   fetchTimeTrackingReport,
+  fetchSupportLateRows,
+  ReportAudience,
+  REPORT_AUDIENCE_LABELS,
 } from '@/lib/attendanceReports'
 import {
   ReportData,
@@ -45,7 +48,15 @@ interface Props {
   todayStr: string
   /** Teams an admin can narrow a document to. */
   teams: { id: string; name: string }[]
+  /** Opens straight on one document (the rules page's report cards). */
+  initialKind?: ReportKind
 }
+
+const AUDIENCES: { key: ReportAudience; label: string; icon: typeof Users }[] = [
+  { key: 'all', label: 'Everyone', icon: UsersRound },
+  { key: 'staff', label: 'School staff', icon: Briefcase },
+  { key: 'support', label: 'Support staff', icon: HardHat },
+]
 
 interface ReportOption {
   kind: ReportKind
@@ -74,7 +85,7 @@ const OPTIONS: ReportOption[] = [
   {
     kind: 'time',
     title: 'Time tracking report',
-    detail: 'Check-in and check-out times for every staff member on every day you pick.',
+    detail: 'Check-in and check-out times for every staff member on every day you pick. Support staff show their marks.',
     icon: Timer,
     chip: 'bg-[linear-gradient(135deg,#8d9857,#5f6a37)]',
   },
@@ -106,9 +117,10 @@ type Outcome =
   | { state: 'error'; message: string }
   | { state: 'large'; data: ReportData; rows: number }
 
-export default function ReportsModal({ onClose, todayStr, teams }: Props) {
+export default function ReportsModal({ onClose, todayStr, teams, initialKind }: Props) {
   const reduceMotion = useReducedMotion()
-  const [kind, setKind] = useState<ReportKind | null>(null)
+  const [kind, setKind] = useState<ReportKind | null>(initialKind ?? null)
+  const [audience, setAudience] = useState<ReportAudience>('all')
   const [startDate, setStartDate] = useState(monthStart(todayStr))
   const [endDate, setEndDate] = useState(todayStr)
   const [teamId, setTeamId] = useState('')
@@ -120,7 +132,9 @@ export default function ReportsModal({ onClose, todayStr, teams }: Props) {
   const dayCount = rangeDayCount(startDate, endDate)
   const rangeError = validateReportRange(startDate, endDate, todayStr)
   const teamOptions: SmartOption[] = useMemo(() => teams.map(t => ({ value: t.id, label: t.name })), [teams])
-  const scopeLabel = teams.find(t => t.id === teamId)?.name ?? 'All staff'
+  // A team is school staff only: support staff are in no team.
+  const teamName = audience !== 'support' ? teams.find(t => t.id === teamId)?.name : undefined
+  const scopeLabel = teamName ?? REPORT_AUDIENCE_LABELS[audience]
   const rangePresets = useMemo(() => presets(todayStr), [todayStr])
 
   // Any change to what the document covers invalidates the last result.
@@ -133,19 +147,23 @@ export default function ReportsModal({ onClose, todayStr, teams }: Props) {
       // Same as opening the day view: apply any rule changed since the last
       // look, so the document never scores a day against a stale rule.
       await recomputePendingAttendance()
-      const staffIds = teamId ? (await fetchTeamStaffById(teamId)).map(m => m.id) : undefined
+      const team = audience !== 'support' && teamId ? teamId : ''
+      const staffIds = team ? (await fetchTeamStaffById(team)).map(m => m.id) : undefined
       let data: ReportData | null
       if (kind === 'late') {
-        const [rows, timezone] = await Promise.all([
-          fetchLateSummaryReport(startDate, endDate, staffIds),
+        const [rows, supportRows, timezone] = await Promise.all([
+          audience !== 'support' ? fetchLateSummaryReport(startDate, endDate, staffIds) : Promise.resolve([]),
+          audience !== 'staff' && !team ? fetchSupportLateRows(startDate, endDate) : Promise.resolve([]),
           fetchAttendanceTimezone(),
         ])
         // An empty team would otherwise read as "the whole school" downstream.
-        data = { kind: 'late', startDate, endDate, timezone, rows: staffIds && staffIds.length === 0 ? [] : rows }
+        const all = [...(staffIds && staffIds.length === 0 ? [] : rows), ...supportRows]
+          .sort((a, b) => (a.date === b.date ? a.employee_name.localeCompare(b.employee_name) : a.date.localeCompare(b.date)))
+        data = { kind: 'late', startDate, endDate, timezone, rows: all }
       } else if (kind === 'absence') {
-        data = await fetchAbsenceIrregularReport(startDate, endDate, todayStr, staffIds)
+        data = await fetchAbsenceIrregularReport(startDate, endDate, todayStr, staffIds, audience)
       } else {
-        data = await fetchTimeTrackingReport(startDate, endDate, todayStr, staffIds)
+        data = await fetchTimeTrackingReport(startDate, endDate, todayStr, staffIds, audience)
       }
       if (!data) {
         setOutcome({ state: 'error', message: 'The attendance records could not be read in full. Try again.' })
@@ -242,8 +260,31 @@ export default function ReportsModal({ onClose, todayStr, teams }: Props) {
             </motion.div>
           ) : (
             <motion.div key="configure" {...slide} className="space-y-4">
+              {/* Who: school staff, support staff, or both. */}
+              <div>
+                <span className="block text-[12px] font-medium text-slate-500 mb-1">Who</span>
+                <div role="radiogroup" aria-label="Who the document covers" className="grid grid-cols-3 gap-1 p-1 rounded-xl bg-[#F4F2EE]">
+                  {AUDIENCES.map(a => {
+                    const on = audience === a.key
+                    return (
+                      <button
+                        key={a.key}
+                        role="radio"
+                        aria-checked={on}
+                        onClick={() => { setAudience(a.key); reset() }}
+                        className={`inline-flex items-center justify-center gap-1.5 h-9 px-2 rounded-lg text-[12px] sm:text-[12.5px] font-semibold transition ${
+                          on ? 'bg-white text-slate-900 shadow-[0_1px_3px_rgba(15,23,42,0.12)]' : 'text-slate-500 hover:text-slate-800'
+                        }`}
+                      >
+                        <a.icon size={13} className="flex-shrink-0" /> <span className="truncate">{a.label}</span>
+                      </button>
+                    )
+                  })}
+                </div>
+              </div>
+
               {/* Scope first, so its list has room to drop open below it */}
-              {teamOptions.length > 0 && (
+              {teamOptions.length > 0 && audience !== 'support' && (
                 <div>
                   <span className="block text-[12px] font-medium text-slate-500 mb-1">Staff</span>
                   <SmartSelect
@@ -251,7 +292,7 @@ export default function ReportsModal({ onClose, todayStr, teams }: Props) {
                     value={teamId}
                     onChange={v => { setTeamId(v); reset() }}
                     allowClear
-                    placeholder="All staff"
+                    placeholder={audience === 'all' ? 'All school staff, and support staff' : 'All school staff'}
                     searchPlaceholder="Search teams…"
                     emptyText="No teams"
                     className="w-full"

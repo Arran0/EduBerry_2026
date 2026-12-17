@@ -56,8 +56,8 @@ const adminTools = [
     icon: MapPin,
   },
   {
-    title: 'Attendance Rules',
-    description: 'Staff and student attendance: cutoffs, groups, holiday calendars and who is tracked',
+    title: 'Attendance rules and reports',
+    description: 'Cutoffs and their history, holidays, groups, who is tracked, and the late, absence and time reports',
     href: '/admin/attendance',
     icon: Clock,
   },

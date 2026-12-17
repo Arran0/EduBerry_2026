@@ -1,7 +1,7 @@
 'use client'
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Attendance groups — one panel per half of Attendance Rules.
+// Attendance groups — one panel per half of Attendance rules and reports.
 //
 //   Staff     — named sets of people ("Primary teachers", "Office"), built by
 //               picking people or pulling in a whole teacher team.

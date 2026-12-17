@@ -9,7 +9,7 @@ import {
 import { UserProfile } from '@/lib/supabase'
 import {
   DayTimingGroupInput, DayTimingScope, fetchDayTimingsByScope, saveDayTimings,
-  recomputePendingAttendance,
+  recomputePendingAttendance, shiftDay, defaultRuleStart,
 } from '@/lib/attendance'
 import { fetchTeamStaffById } from '@/lib/teams'
 import { SHEET_MOTION } from '@/lib/sheetMotion'
@@ -44,9 +44,10 @@ const chipInactive = 'bg-[#F5F5F5] text-[#52525B] active:bg-[#E4E4E7]'
 
 interface Props {
   initialDate: string
+  /** The school's today ('YYYY-MM-DD'): a cutoff starts today or later, never in the past. */
+  todayStr: string
   /** Opens the modal already scoped to an existing rule (e.g. editing from a management list). */
   initialScope?: DayTimingScope
-  viewerId: string
   teams: { id: string; name: string }[]
   allStaff: UserProfile[]
   onClose: () => void
@@ -54,10 +55,17 @@ interface Props {
 }
 
 export default function DayTimingModal({
-  initialDate, initialScope, viewerId, teams, allStaff, onClose, onSaved,
+  initialDate, todayStr, initialScope, teams, allStaff, onClose, onSaved,
 }: Props) {
   const [scopeKind, setScopeKind] = useState<'date' | 'weekday'>(initialScope?.type ?? 'date')
-  const [scopeDate, setScopeDate] = useState(initialScope?.type === 'date' ? initialScope.date : initialDate)
+  const [scopeDate, setScopeDate] = useState(initialScope?.type === 'date' ? initialScope.date : (initialDate < todayStr ? todayStr : initialDate))
+  // When a weekly rule starts: tomorrow unless the admin picks another day.
+  // Days before it keep the cutoffs they were scored with; the database
+  // refuses a start in the past.
+  const [startDate, setStartDate] = useState(() => defaultRuleStart(todayStr))
+  // The ids of the rules on screen, so a save made while someone else changed
+  // them is refused rather than overwriting their change.
+  const [loadedIds, setLoadedIds] = useState<string[] | undefined>(undefined)
   const [scopeWeekdays, setScopeWeekdays] = useState<number[]>(initialScope?.type === 'weekday' ? [initialScope.weekday] : [])
 
   const [applyMode, setApplyMode] = useState<'everyone' | 'teams'>('everyone')
@@ -79,6 +87,7 @@ export default function DayTimingModal({
   const loadExistingForScope = useCallback(async (scope: DayTimingScope) => {
     setLoadingExisting(true)
     const rules = await fetchDayTimingsByScope(scope)
+    setLoadedIds(rules.map(r => r.id))
     const everyoneRule = rules.find(r => r.is_default) ?? null
     const overrideRules = rules.filter(r => !r.is_default)
 
@@ -120,6 +129,7 @@ export default function DayTimingModal({
       return
     }
     // Zero or multiple weekdays selected at once — nothing unambiguous to prefill.
+    setLoadedIds(undefined)
     setHasExistingRule(false)
     setApplyMode('everyone')
     setEveryoneLate(''); setEveryoneCheckout('')
@@ -234,6 +244,12 @@ export default function DayTimingModal({
         groups.some(g => effectiveIds(g).size > 0) &&
         groups.every(g => effectiveIds(g).size === 0 || (!!g.lateCutoff && !!g.checkoutCutoff && !!g.label.trim())))
 
+  // A one-date rule is in force from now; a weekly one from the start picked.
+  const saveOptions = () => ({
+    from: scopeKind === 'weekday' ? startDate : todayStr,
+    expected: activeScopes.length === 1 ? loadedIds : undefined,
+  })
+
   const handleSave = async () => {
     setError(null)
     if (activeScopes.length === 0) { setError('Pick a date, or at least one weekday to repeat on.'); return }
@@ -255,12 +271,10 @@ export default function DayTimingModal({
     }
 
     setSaving(true)
-    const results = await Promise.all(activeScopes.map(scope => saveDayTimings(scope, payload, viewerId)))
-    if (!results.every(Boolean)) { setSaving(false); setError('Failed to save. Please try again.'); return }
-    // Cutoffs are what decides Late and Half Day, and these ones may cover a day
-    // that is already over — where every status was scored against the cutoffs
-    // that just stopped applying. Re-derive before the caller reloads, or the
-    // day comes back reading exactly as it did a moment ago.
+    const results = await Promise.all(activeScopes.map(scope => saveDayTimings(scope, payload, saveOptions())))
+    const failed = results.find(r => !r.ok)
+    if (failed) { setSaving(false); setError(failed.error ?? 'Failed to save. Please try again.'); return }
+    // A cutoff that starts today re-scores today's punches; nothing earlier.
     await recomputePendingAttendance()
     setSaving(false)
     onSaved(); onClose()
@@ -270,18 +284,17 @@ export default function DayTimingModal({
     if (activeScopes.length === 0) return
     setError(null)
     setSaving(true)
-    const results = await Promise.all(activeScopes.map(scope => saveDayTimings(scope, [], viewerId)))
-    if (!results.every(Boolean)) { setSaving(false); setError('Failed to clear. Please try again.'); return }
-    // Removing an override puts those days back on the school-wide cutoffs, so
-    // they need re-scoring exactly as much as adding one does.
+    const results = await Promise.all(activeScopes.map(scope => saveDayTimings(scope, [], saveOptions())))
+    const failed = results.find(r => !r.ok)
+    if (failed) { setSaving(false); setError(failed.error ?? 'Failed to clear. Please try again.'); return }
+    // Ending an override puts the days from its end on the school-wide cutoffs.
     await recomputePendingAttendance()
     setSaving(false)
     onSaved(); onClose()
   }
 
-  const todayStr = useMemo(() => new Date().toISOString().split('T')[0], [])
-  const tomorrowStr = useMemo(() => new Date(Date.now() + 86400000).toISOString().split('T')[0], [])
-  const nextWeekStr = useMemo(() => new Date(Date.now() + 7 * 86400000).toISOString().split('T')[0], [])
+  const tomorrowStr = shiftDay(todayStr, 1)
+  const nextWeekStr = shiftDay(todayStr, 7)
 
   if (typeof document === 'undefined') return null
 
@@ -367,10 +380,11 @@ export default function DayTimingModal({
                   <input
                     type="date"
                     value={scopeDate}
+                    min={todayStr}
                     onChange={e => setScopeDate(e.target.value)}
                     className="w-full border border-[#E4E4E7] rounded-lg px-4 py-3 text-base sm:text-sm bg-[#F5F5F5] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#B8983C]/40 focus:border-[#27272A] transition-colors"
                   />
-                  <p className="text-[11px] text-[#A1A1AA] pl-0.5">Any date — today, an earlier date to correct, or a day ahead to plan in advance.</p>
+                  <p className="text-[11px] text-[#A1A1AA] pl-0.5">Today or a day ahead. A day that has passed keeps the cutoffs it was scored with; correct one person&apos;s day by hand on the staff attendance page.</p>
                 </>
               ) : (
                 <>
@@ -396,8 +410,33 @@ export default function DayTimingModal({
                   <p className="text-[11px] text-[#A1A1AA] pl-0.5">
                     {scopeWeekdays.length === 0
                       ? 'Pick one or more days — the rule repeats on those days every week.'
-                      : 'A specific date’s override (if any) still wins over this repeating rule for that day.'}
+                      : 'A specific date’s override (if any) still wins over this repeating rule for that day, and a team’s rule wins over everyone’s.'}
                   </p>
+                  <div className="flex flex-wrap items-center gap-2 pt-1">
+                    <span className="flex-1 text-xs text-[#71717A] font-medium">Starts</span>
+                    {[
+                      { label: 'Today', value: todayStr },
+                      { label: 'Tomorrow', value: tomorrowStr },
+                    ].map(opt => (
+                      <button
+                        key={opt.label}
+                        type="button"
+                        onClick={() => setStartDate(opt.value)}
+                        className={`${chipBase} ${startDate === opt.value ? chipActive : chipInactive}`}
+                      >
+                        {opt.label}
+                      </button>
+                    ))}
+                    <input
+                      type="date"
+                      value={startDate}
+                      min={todayStr}
+                      onChange={e => setStartDate(e.target.value < todayStr ? todayStr : e.target.value)}
+                      aria-label="Starts"
+                      className="w-[9.5rem] border border-[#E4E4E7] rounded-lg px-3 py-2 text-sm bg-[#F5F5F5] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#B8983C]/40 focus:border-[#27272A] transition-colors"
+                    />
+                  </div>
+                  <p className="text-[11px] text-[#A1A1AA] pl-0.5">The weeks before keep their cutoffs. Changing this rule later ends this version the day before the new one starts.</p>
                 </>
               )}
             </div>
@@ -452,7 +491,7 @@ export default function DayTimingModal({
                       <div className="flex items-center gap-1.5">
                         <AlertTriangle size={14} className="text-[#B8983C] flex-shrink-0" />
                         <p className="text-xs font-semibold text-[#27272A]">
-                          {conflicts.length} teacher{conflicts.length > 1 ? 's' : ''} landed in more than one team — choose one for each
+                          {conflicts.length} teacher{conflicts.length > 1 ? 's' : ''} landed in more than one team, so it isn&apos;t clear which cutoff applies — choose one for each
                         </p>
                       </div>
                       <div className="space-y-1.5">
