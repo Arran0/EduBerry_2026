@@ -27,6 +27,7 @@ import {
   EyeOff,
   Filter,
   ArrowUpDown,
+  Download,
 } from 'lucide-react'
 import dynamic from 'next/dynamic'
 const BulkImportModal = dynamic(() => import('@/components/BulkImportModal'))
@@ -45,6 +46,7 @@ import {
   NewUserInput,
 } from '@/lib/admin'
 import { upsertStudentDetails } from '@/lib/studentDetails'
+import { exportStudents } from '@/lib/profileExport'
 import { GRADE_OPTIONS, gradeLabel } from '@/lib/grades'
 import { useServerPagedList } from '@/hooks/useServerPagedList'
 import useDebounce from '@/hooks/useDebounce'
@@ -102,6 +104,7 @@ export default function StudentProfileManagerPage() {
   const [showBulkImport, setShowBulkImport] = useState(false)
   const [importEmails, setImportEmails] = useState<Set<string>>(new Set())
   const [preparingImport, setPreparingImport] = useState(false)
+  const [exporting, setExporting] = useState(false)
 
   const [, setPageBannerCfg] = useState<AnnouncementBannerConfig>(STUDENTS_BANNER_DEFAULT)
   const [bannerEditing, setBannerEditing] = useState(false)
@@ -185,6 +188,14 @@ export default function StudentProfileManagerPage() {
     setPreparingImport(false)
     setShowBulkImport(true)
   }, [])
+
+  /** Every student the current search and filters match, in the import layout. */
+  const handleExport = async () => {
+    setExporting(true)
+    try { await exportStudents(query) }
+    catch (e) { alert('Export failed: ' + (e instanceof Error ? e.message : String(e))) }
+    finally { setExporting(false) }
+  }
 
   const filtersActive = gradeFilter !== 'all' || sectionFilter !== 'all' || statusFilter !== 'all'
   const clearFilters = () => { setGradeFilter('all'); setSectionFilter('all'); setStatusFilter('all') }
@@ -315,6 +326,15 @@ export default function StudentProfileManagerPage() {
               </button>
               <button onClick={openBulkImport} disabled={preparingImport} className="sm:hidden w-10 h-10 rounded-lg bg-white/95 hover:bg-white text-[#18181B] ring-1 ring-black/5 shadow-[0_6px_16px_-8px_rgba(24,24,27,.55)] transition-colors flex items-center justify-center disabled:opacity-60" title="Import CSV">
                 {preparingImport ? <Loader2 size={18} className="animate-spin" /> : <FileSpreadsheet size={18} />}
+              </button>
+              <button
+                onClick={handleExport} disabled={exporting || total === 0}
+                className="hidden sm:flex items-center gap-2 h-10 px-4 rounded-lg bg-white/95 hover:bg-white text-[#18181B] ring-1 ring-black/5 shadow-[0_6px_16px_-8px_rgba(24,24,27,.55)] transition-colors text-sm font-semibold disabled:opacity-60"
+              >
+                {exporting ? <Loader2 size={15} className="animate-spin" /> : <Download size={15} />} Export {total}
+              </button>
+              <button onClick={handleExport} disabled={exporting || total === 0} className="sm:hidden w-10 h-10 rounded-lg bg-white/95 hover:bg-white text-[#18181B] ring-1 ring-black/5 shadow-[0_6px_16px_-8px_rgba(24,24,27,.55)] transition-colors flex items-center justify-center disabled:opacity-60" title={`Export ${total} to Excel`}>
+                {exporting ? <Loader2 size={18} className="animate-spin" /> : <Download size={18} />}
               </button>
               <button
                 onClick={() => setShowCreateModal(true)}

@@ -26,6 +26,7 @@ import {
   HardHat,
   Filter,
   ArrowUpDown,
+  Download,
 } from 'lucide-react'
 import dynamic from 'next/dynamic'
 const BulkImportModal = dynamic(() => import('@/components/BulkImportModal'))
@@ -43,6 +44,7 @@ import {
 } from '@/lib/admin'
 import { UserRole, getDisplayRole } from '@/lib/supabase'
 import { upsertStaffDetails, fetchStaffDirectoryMap, StaffDirectoryEntry } from '@/lib/staffDetails'
+import { exportStaff } from '@/lib/profileExport'
 import {
   SupportStaff,
   fetchSupportStaff,
@@ -174,6 +176,7 @@ export default function StaffProfileManagerPage() {
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('all')
   const [sortBy, setSortBy] = useState<SortKey>('role')
   const [showBulkImport, setShowBulkImport] = useState(false)
+  const [exporting, setExporting] = useState(false)
   const [editingDetails, setEditingDetails] = useState<ProfileWithTeams | null>(null)
   const [editingSupport, setEditingSupport] = useState<SupportStaff | null>(null)
 
@@ -337,6 +340,14 @@ export default function StaffProfileManagerPage() {
     [searchedSupport, roleFilter, statusFilter, sortBy])
 
   const totalRows = filteredProfiles.length + filteredSupport.length
+
+  /** The list exactly as filtered and sorted on screen, in the import layout. */
+  const handleExport = async () => {
+    setExporting(true)
+    try { await exportStaff(filteredProfiles, filteredSupport) }
+    catch (e) { alert('Export failed: ' + (e instanceof Error ? e.message : String(e))) }
+    finally { setExporting(false) }
+  }
   const filtersActive = roleFilter !== 'all' || statusFilter !== 'all'
   const clearFilters = () => { setRoleFilter('all'); setStatusFilter('all') }
 
@@ -512,6 +523,12 @@ export default function StaffProfileManagerPage() {
               </button>
               <button onClick={() => setShowBulkImport(true)} className="sm:hidden w-10 h-10 rounded-lg bg-white/95 hover:bg-white text-[#18181B] ring-1 ring-black/5 shadow-[0_6px_16px_-8px_rgba(24,24,27,.55)] transition-colors flex items-center justify-center" title="Import CSV">
                 <FileSpreadsheet size={18} />
+              </button>
+              <button onClick={handleExport} disabled={exporting || loading || totalRows === 0} className="hidden sm:flex items-center gap-2 h-10 px-4 rounded-lg bg-white/95 hover:bg-white text-[#18181B] ring-1 ring-black/5 shadow-[0_6px_16px_-8px_rgba(24,24,27,.55)] transition-colors text-sm font-semibold disabled:opacity-60">
+                {exporting ? <Loader2 size={15} className="animate-spin" /> : <Download size={15} />} Export {totalRows}
+              </button>
+              <button onClick={handleExport} disabled={exporting || loading || totalRows === 0} className="sm:hidden w-10 h-10 rounded-lg bg-white/95 hover:bg-white text-[#18181B] ring-1 ring-black/5 shadow-[0_6px_16px_-8px_rgba(24,24,27,.55)] transition-colors flex items-center justify-center disabled:opacity-60" title={`Export ${totalRows} to Excel`}>
+                {exporting ? <Loader2 size={18} className="animate-spin" /> : <Download size={18} />}
               </button>
               <button onClick={() => setShowCreateModal(true)} className="hidden sm:flex items-center gap-2 h-10 px-4 rounded-lg bg-white/95 hover:bg-white text-[#18181B] ring-1 ring-black/5 shadow-[0_6px_16px_-8px_rgba(24,24,27,.55)] transition-colors text-sm font-semibold">
                 <Plus size={15} /> Add Staff
