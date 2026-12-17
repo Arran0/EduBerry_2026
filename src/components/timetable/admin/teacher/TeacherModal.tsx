@@ -4,8 +4,7 @@ import React, { useState, useEffect, useCallback, useMemo } from 'react'
 import { GraduationCap, UserCog, Gauge, CalendarRange } from 'lucide-react'
 import { fetchAllHomerooms } from '@/lib/homerooms'
 import type { Homeroom } from '@/lib/homerooms'
-import { fetchStaffProfiles } from '@/lib/admin'
-import type { UserProfile } from '@/lib/supabase'
+import { fetchTimetableStaff, staffMeta, type TimetableStaff } from '@/lib/timetable/staff'
 import type { TimetableConfig, Weekday } from '@/lib/timetable'
 import { SmartSelect, Section, Field, Loading, Notice, Chip, SECTION_LABEL } from '../../ui'
 import type { SmartOption } from '../../ui'
@@ -31,12 +30,12 @@ export default function TeacherModal({ config }: { config: TimetableConfig | nul
   const draft = useTimetableDraftOptional()
   // The draft has already read the staff list and every class; only without
   // one (no timetable yet) does the editor read them itself.
-  const [own, setOwn] = useState<{ teachers: UserProfile[]; homerooms: Homeroom[] } | null>(null)
+  const [own, setOwn] = useState<{ teachers: TimetableStaff[]; homerooms: Homeroom[] } | null>(null)
   const [query, setQuery] = useState('')
   const [selectedId, setSelectedId] = useState('')
 
   const load = useCallback(async () => {
-    const [profiles, hr] = await Promise.all([fetchStaffProfiles(), fetchAllHomerooms()])
+    const [profiles, hr] = await Promise.all([fetchTimetableStaff(), fetchAllHomerooms()])
     setOwn({ teachers: profiles, homerooms: hr })
   }, [])
 
@@ -93,7 +92,7 @@ export default function TeacherModal({ config }: { config: TimetableConfig | nul
                     ? `${w.over} period${w.over === 1 ? '' : 's'} over their week`
                     : owns > 0
                       ? `Class teacher · ${owns} homeroom${owns > 1 ? 's' : ''}`
-                      : t.email
+                      : staffMeta(t)
                 }
               />
             )
@@ -107,7 +106,7 @@ export default function TeacherModal({ config }: { config: TimetableConfig | nul
         <>
           <DetailHeader
             icon={UserCog}
-            meta={selected.email}
+            meta={staffMeta(selected)}
             right={<TeacherBands teacherId={selected.id} />}
           >
             <NameLink kind="teacher" id={selected.id} name={selected.full_name} />
@@ -205,7 +204,7 @@ function TeacherConstraintsPanel({
   config, teacher, homerooms,
 }: {
   config: TimetableConfig
-  teacher: UserProfile
+  teacher: TimetableStaff
   homerooms: Homeroom[]
 }) {
   const { slots, constraints, loading, toggleSlot, commitValue } = useConstraints(config)

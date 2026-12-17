@@ -24,8 +24,8 @@ import { teacherWorkloads, overloadedTeachers } from '@/lib/timetable/workload'
 import type { TeacherWorkload } from '@/lib/timetable/workload'
 import { fetchAllHomerooms } from '@/lib/homerooms'
 import type { Homeroom } from '@/lib/homerooms'
-import { fetchStaffProfiles } from '@/lib/admin'
-import type { UserProfile } from '@/lib/supabase'
+import { fetchTimetableStaff } from '@/lib/timetable/staff'
+import type { TimetableStaff } from '@/lib/timetable/staff'
 
 // ============================================================
 // One draft, shared by every surface that shows it.
@@ -82,7 +82,8 @@ export interface TimetableDraft {
   homerooms: Homeroom[]
   scheduledHomerooms: Homeroom[]
   homeroomsLite: HomeroomLite[]
-  teachers: UserProfile[]
+  /** Staff profiles and support staff (labelled "Support staff"), one id space. */
+  teachers: TimetableStaff[]
   subjects: Subject[]
   rooms: Room[]
   groups: HomeroomGroup[]
@@ -199,7 +200,7 @@ export function TimetableDraftProvider({
   const [rooms, setRooms] = useState<Room[]>([])
   const [subjects, setSubjects] = useState<Subject[]>([])
   const [homerooms, setHomerooms] = useState<Homeroom[]>([])
-  const [teachers, setTeachers] = useState<UserProfile[]>([])
+  const [teachers, setTeachers] = useState<TimetableStaff[]>([])
   const [groups, setGroups] = useState<HomeroomGroup[]>([])
   const [timetable, setTimetable] = useState<Timetable | null>(null)
   const [entries, setEntries] = useState<PlacedEntry[]>([])
@@ -219,7 +220,7 @@ export function TimetableDraftProvider({
         fetchRooms(),
         fetchSubjects(),
         fetchAllHomerooms(),
-        fetchStaffProfiles(),
+        fetchTimetableStaff(),
         fetchTimetables(config.id),
         fetchOverrides(config.id),
       ])

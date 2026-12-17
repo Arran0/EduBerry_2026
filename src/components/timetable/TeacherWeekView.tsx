@@ -82,6 +82,11 @@ export default function TeacherWeekView({ teacherId }: { teacherId: string }) {
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
         <span className="inline-flex items-center gap-1.5 text-[14px] font-semibold text-slate-900 min-w-0 break-words">
           <UserCog size={15} className="text-slate-400 flex-shrink-0" /> {teacher.full_name}
+          {teacher.is_support_staff && (
+            <span className="text-[10.5px] font-semibold uppercase tracking-wider px-1.5 py-0.5 rounded bg-lime-50 text-lime-800 border border-lime-200">
+              Support staff
+            </span>
+          )}
         </span>
         <span className="inline-flex items-center gap-1 text-[12px] text-slate-500 tabular-nums">
           <Gauge size={13} /> {periodCount} period{periodCount === 1 ? '' : 's'} a week
