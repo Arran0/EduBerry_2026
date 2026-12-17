@@ -1,5 +1,7 @@
 'use client'
 
+import { guardBackdrop } from '@/lib/modalGuard'
+import { useDiscardGuard } from '@/components/ui/DiscardPrompt'
 import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react'
 import { createPortal } from 'react-dom'
 import { motion, AnimatePresence } from 'framer-motion'
@@ -272,6 +274,8 @@ export default function NonWorkingDayModal({
   const tomorrowStr = useMemo(() => new Date(Date.now() + 86400000).toISOString().split('T')[0], [])
   const nextWeekStr = useMemo(() => new Date(Date.now() + 7 * 86400000).toISOString().split('T')[0], [])
 
+  const guard = useDiscardGuard(onClose)
+
   if (typeof document === 'undefined') return null
 
   return createPortal(
@@ -279,13 +283,13 @@ export default function NonWorkingDayModal({
       <motion.div
         initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
         className="fixed inset-0 z-[200] flex items-end sm:items-center justify-center sm:p-4 bg-[#18181B]/50"
-        onClick={onClose}
+        onClick={guardBackdrop(onClose)}
       >
         <motion.div
           {...SHEET_MOTION} // slides, never fades — see lib/sheetMotion
           className="relative bg-white border border-[#D4D4D8] w-full sm:max-w-xl flex flex-col overflow-hidden shadow-[0_24px_60px_-20px_rgba(24,24,27,.55)]"
           style={{ maxHeight: '92dvh' }}
-          onClick={e => e.stopPropagation()}
+          onClick={e => e.stopPropagation()} {...guard.trackEdits}
         >
           {/* Drag handle — mobile only */}
           <div className="flex justify-center pt-3 pb-1 sm:hidden flex-shrink-0">
@@ -304,7 +308,8 @@ export default function NonWorkingDayModal({
               </div>
             </div>
             <button
-              onClick={onClose}
+              onClick={guard.requestClose}
+              aria-label="Close"
               className="w-9 h-9 rounded-lg flex items-center justify-center flex-shrink-0 text-[#71717A] hover:text-[#18181B] hover:bg-[#F5F5F5] border border-[#E4E4E7] transition-colors"
             >
               <X size={18} />
@@ -587,6 +592,7 @@ export default function NonWorkingDayModal({
             </button>
           </div>
         </motion.div>
+        {guard.prompt}
       </motion.div>
     </AnimatePresence>,
     document.body

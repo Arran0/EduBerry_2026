@@ -24,6 +24,7 @@
  * directions, so the tone is driven off `warning.strict` and nothing else.
  */
 
+import { guardBackdrop } from '@/lib/modalGuard'
 import React from 'react'
 import { createPortal } from 'react-dom'
 import { motion } from 'framer-motion'
@@ -246,7 +247,7 @@ export function LocationWarningModal({
   return createPortal(
     <div
       className="fixed inset-0 z-[220] flex items-end sm:items-center justify-center p-3 sm:p-4 bg-[#1c1a1e]/45"
-      onClick={onClose}
+      onClick={guardBackdrop(onClose)}
     >
       <motion.div
         {...SHEET_MOTION} // slides, never fades — see lib/sheetMotion

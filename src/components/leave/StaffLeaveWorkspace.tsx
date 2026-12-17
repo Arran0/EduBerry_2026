@@ -6,6 +6,7 @@ import React, {
 } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import Avatar from '@/components/Avatar'
+import { useDiscardGuard } from '@/components/ui/DiscardPrompt'
 import { useAuth } from '@/contexts/AuthContext'
 import {
   Send, Inbox, X, Search,
@@ -263,6 +264,9 @@ const StaffLeaveWorkspace = forwardRef<StaffLeaveWorkspaceHandle, StaffLeaveWork
     if (fileRef.current) fileRef.current.value = ''
   }, [])
 
+  // The form's close button asks first once something was typed (pop-up rule, doc 16).
+  const formGuard = useDiscardGuard(() => { setShowForm(false); resetForm() }, { open: showForm })
+
   const openNewApplication = useCallback((start?: string, end?: string) => {
     resetForm()
     if (start) { setStartDate(start); setEndDate(end && end >= start ? end : start) }
@@ -376,12 +380,12 @@ const StaffLeaveWorkspace = forwardRef<StaffLeaveWorkspaceHandle, StaffLeaveWork
             exit={{ opacity: 0, height: 0 }}
             className="mb-5 overflow-hidden"
           >
-            <form onSubmit={handleSubmit} className="rounded-[22px] bg-[#FAF9F6] border border-[#27272A]/[0.06] shadow-[inset_0_1px_0_rgba(255,255,255,0.9)] p-4 sm:p-5 space-y-4">
+            <form onSubmit={handleSubmit} {...formGuard.trackEdits} className="relative rounded-[22px] bg-[#FAF9F6] border border-[#27272A]/[0.06] shadow-[inset_0_1px_0_rgba(255,255,255,0.9)] p-4 sm:p-5 space-y-4">
               <div className="flex items-center justify-between">
                 <h2 className="font-display text-[1.05rem] font-bold text-slate-900 headline">New OD / leave application</h2>
                 <button
                   type="button"
-                  onClick={() => { setShowForm(false); resetForm() }}
+                  onClick={formGuard.requestClose}
                   aria-label="Close form"
                   className="lg-control w-8 h-8"
                 >
@@ -631,6 +635,7 @@ const StaffLeaveWorkspace = forwardRef<StaffLeaveWorkspaceHandle, StaffLeaveWork
                   {submitting ? 'Submitting…' : 'Submit Application'}
                 </button>
               </div>
+              {formGuard.prompt}
             </form>
           </motion.div>
         )}

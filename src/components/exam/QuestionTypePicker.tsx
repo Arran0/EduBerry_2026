@@ -1,5 +1,6 @@
 'use client'
 
+import { guardBackdrop } from '@/lib/modalGuard'
 import React from 'react'
 import { createPortal } from 'react-dom'
 import { motion, AnimatePresence } from 'framer-motion'
@@ -45,7 +46,7 @@ export default function QuestionTypePicker({
           exit={{ opacity: 0 }}
           transition={{ duration: 0.18 }}
           className="fixed inset-0 z-[60] flex items-end sm:items-center sm:justify-center sm:p-4 bg-black/50 backdrop-blur-sm"
-          onClick={onClose}
+          onClick={guardBackdrop(onClose)}
         >
           <motion.div
             initial={{ y: '100%', opacity: 0.6 }}

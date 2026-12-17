@@ -1,11 +1,13 @@
 'use client'
 
-import React, { useEffect, useRef } from 'react'
+import React, { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { motion, useDragControls, useIsPresent, useReducedMotion, PanInfo } from 'framer-motion'
 import { sheetMotion, SCRIM_MOTION } from '@/lib/sheetMotion'
 import { X } from 'lucide-react'
 import useBodyScrollLock from '@/hooks/useBodyScrollLock'
+import { FIELD_SELECTOR } from '@/lib/modalGuard'
+import { DiscardPrompt, isEdit } from './DiscardPrompt'
 
 /**
  * ModalShell — the shared popup surface for the classroom experience.
@@ -99,8 +101,22 @@ interface ModalShellProps {
    * on their own. On a phone the card still scrolls as a whole.
    */
   fill?: boolean
+  /**
+   * Whether the pop-up holds a form. A form never closes on an outside click.
+   * Left out, the shell looks for a text field, text area or dropdown inside
+   * the panel (search boxes don't count), so read-only pop-ups, details and
+   * pickers still close on a click outside.
+   */
+  form?: boolean
+  /**
+   * Whether the user has changed something. When true, Escape, the drag down
+   * and the close button ask "Discard your changes?" first. Left out, the shell
+   * counts the user's typing and choosing inside the panel.
+   */
+  dirty?: boolean
   children: React.ReactNode
 }
+
 
 /** Page themes whose popups default to the glass sheet. */
 const GLASS_THEMES = new Set(['staff-attendance', 'staff-leave', 'student-attendance', 'student-leave', 'fees', 'salary', 'timetable', 'academics', 'classrooms'])
@@ -123,6 +139,8 @@ export default function ModalShell({
   cardless = false,
   fullHeight = false,
   fill = false,
+  form: formProp,
+  dirty: dirtyProp,
   children,
 }: ModalShellProps) {
   const dragControls = useDragControls()
@@ -172,13 +190,44 @@ export default function ModalShell({
   // from inside it.
   const onCloseRef = useRef(onClose)
   onCloseRef.current = onClose
+
+  // Unsaved input. `touched` counts edits made inside the panel; the `dirty`
+  // prop, when given, overrides it. Closing by Escape, drag or the close
+  // button asks first when dirty; a click on the backdrop never closes a form.
+  const touched = useRef(false)
+  const [confirming, setConfirming] = useState(false)
+  const dirtyPropRef = useRef(dirtyProp)
+  dirtyPropRef.current = dirtyProp
+  const formPropRef = useRef(formProp)
+  formPropRef.current = formProp
+  const confirmingRef = useRef(false)
+  confirmingRef.current = confirming
+
+  const requestClose = () => {
+    if (dirtyPropRef.current ?? touched.current) setConfirming(true)
+    else onCloseRef.current()
+  }
+  const requestCloseRef = useRef(requestClose)
+  requestCloseRef.current = requestClose
+
+  const holdsForm = () =>
+    formPropRef.current ?? !!panelRef.current?.querySelector(FIELD_SELECTOR)
+  const onBackdropClick = () => {
+    if (holdsForm()) return
+    requestClose()
+  }
+  const noteEdit = (e: React.SyntheticEvent) => {
+    if (isEdit(e.nativeEvent)) touched.current = true
+  }
+
   useEffect(() => {
     const token = {}
     ESCAPE_STACK.push(token)
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== 'Escape') return
       if (ESCAPE_STACK[ESCAPE_STACK.length - 1] !== token) return
-      onCloseRef.current()
+      if (confirmingRef.current) { setConfirming(false); return }
+      requestCloseRef.current()
     }
     window.addEventListener('keydown', onKey)
     return () => {
@@ -189,8 +238,12 @@ export default function ModalShell({
   }, [])
 
   const handleDragEnd = (_: unknown, info: PanInfo) => {
-    if (info.offset.y > 90 || info.velocity.y > 600) onClose()
+    if (info.offset.y > 90 || info.velocity.y > 600) requestClose()
   }
+
+  const discardPrompt = confirming && (
+    <DiscardPrompt onKeep={() => setConfirming(false)} onDiscard={() => { setConfirming(false); onCloseRef.current() }} />
+  )
 
   if (typeof document === 'undefined') return null
 
@@ -220,7 +273,7 @@ export default function ModalShell({
         <motion.div
           className="absolute inset-0 bg-[#1c1a1e]/45"
           {...SCRIM_MOTION}
-          onClick={onClose}
+          onClick={onBackdropClick}
         />
 
         <motion.div
@@ -236,6 +289,8 @@ export default function ModalShell({
           dragConstraints={{ top: 0, bottom: 0 }}
           dragElastic={{ top: 0, bottom: 0.55 }}
           onDragEnd={handleDragEnd}
+          onInputCapture={noteEdit}
+          onChangeCapture={noteEdit}
         >
           <div
             className={`sm:hidden flex-shrink-0 flex justify-center pt-2.5 pb-1 cursor-grab active:cursor-grabbing touch-none ${bare ? 'absolute top-0 left-0 right-0 z-20' : ''}`}
@@ -261,7 +316,7 @@ export default function ModalShell({
                 )}
               </div>
               {headerActions}
-              <button onClick={onClose} aria-label="Close" className="lg-control w-9 h-9 flex-shrink-0">
+              <button onClick={requestClose} aria-label="Close" className="lg-control w-9 h-9 flex-shrink-0">
                 <X size={16} strokeWidth={2.4} />
               </button>
             </div>
@@ -284,6 +339,7 @@ export default function ModalShell({
             </div>
           )}
         </motion.div>
+        {discardPrompt}
       </div>,
       document.body
     )
@@ -307,7 +363,7 @@ export default function ModalShell({
       <motion.div
         className="absolute inset-0 bg-slate-950/50"
         {...SCRIM_MOTION}
-        onClick={onClose}
+        onClick={onBackdropClick}
       />
 
       {/* Panel */}
@@ -328,6 +384,8 @@ export default function ModalShell({
         dragConstraints={{ top: 0, bottom: 0 }}
         dragElastic={{ top: 0, bottom: 0.55 }}
         onDragEnd={handleDragEnd}
+        onInputCapture={noteEdit}
+        onChangeCapture={noteEdit}
       >
         {/* Grab handle — phones only; the touch strip starts the drag */}
         <div
@@ -353,7 +411,7 @@ export default function ModalShell({
             </div>
             {headerActions}
             <button
-              onClick={onClose}
+              onClick={requestClose}
               aria-label="Close"
               className={`w-8 h-8 flex-shrink-0 flex items-center justify-center ${sharp ? '' : '!rounded-full'} bg-slate-100 text-slate-500 hover:bg-slate-200 hover:text-slate-700 active:scale-95 transition-all`}
             >
@@ -382,6 +440,7 @@ export default function ModalShell({
           </div>
         )}
       </motion.div>
+      {discardPrompt}
     </div>,
     document.body
   )

@@ -10,6 +10,7 @@ import { UserRole, isStaffRole } from '@/lib/supabase'
 import {
   EduMonthSummary, EduLeaderboardRow, EduLeaderboardSort, AssessmentTrendRow,
   fetchClassroomEduMonthSummary, fetchClassroomEduLeaderboard, fetchClassroomAssessmentTrend,
+  MyEduMonth, MyAssessmentTrendRow, fetchMyClassroomEduMonths, fetchMyClassroomAssessmentTrend,
 } from '@/lib/gamification'
 import LineChart, { ChartSeries } from '@/components/charts/LineChart'
 import Avatar from '@/components/Avatar'
@@ -22,10 +23,15 @@ interface AnalysisTabProps {
   classroom: ClassroomWithDetails
 }
 
-const AVG_COLOR = '#10b981'      // emerald — class average
-const TOP_COLOR = '#f59e0b'      // amber — the month's top scorer
-const FOCUS_COLOR = '#6366f1'    // indigo — the student picked above
-const EXAM_AVG_COLOR = '#94a3b8' // slate — class average on the assessment chart
+// Each series has its own colour, line style and point shape, so the charts
+// read without colour: the student in focus (or "You") is a solid line of
+// circles, the class average a dashed line of squares, the top score a
+// dotted line of diamonds. The class average is slate, so it never sits next
+// to the amber top score in a similar shade.
+const AVG_COLOR = '#475569'      // slate — class average
+const TOP_COLOR = '#d97706'      // amber — the month's top scorer
+const FOCUS_COLOR = '#4f46e5'    // indigo — the student picked above, or "You"
+const EXAM_AVG_COLOR = '#475569' // slate — class average on the assessment chart
 
 const PAGE = 10
 
@@ -110,15 +116,15 @@ export default function AnalysisTab({ classroomId, userRole }: AnalysisTabProps)
   const eduSeries = useMemo<ChartSeries[]>(() => {
     if (summary.length === 0) return []
     const series: ChartSeries[] = [
-      { name: 'Class average', color: AVG_COLOR, area: true, values: summary.map(r => r.class_avg) },
+      { name: 'Class average', color: AVG_COLOR, marker: 'square', dashed: !!focus, area: !focus, showValues: !focus, values: summary.map(r => r.class_avg) },
       {
-        name: 'Top scorer', color: TOP_COLOR, dashed: true,
+        name: 'Top scorer', color: TOP_COLOR, dotted: true, marker: 'diamond',
         values: summary.map(r => r.top_points),
         detail: summary.map(r => r.top_student_name),
       },
     ]
     if (focus) {
-      series.push({ name: focus.full_name, color: FOCUS_COLOR, values: summary.map(r => r.student_points ?? 0) })
+      series.push({ name: focus.full_name, color: FOCUS_COLOR, marker: 'circle', showValues: true, area: true, values: summary.map(r => r.student_points ?? 0) })
     }
     return series
   }, [summary, focus])
@@ -126,9 +132,10 @@ export default function AnalysisTab({ classroomId, userRole }: AnalysisTabProps)
   // ── Assessments ────────────────────────────────────────────────────────────
   const examSeries = useMemo<ChartSeries[]>(() => {
     const series: ChartSeries[] = [{
-      name: 'Class average', color: EXAM_AVG_COLOR, area: !focus, values: trend.map(a => a.class_avg),
+      name: 'Class average', color: EXAM_AVG_COLOR, marker: 'square', dashed: !!focus, area: !focus, showValues: !focus,
+      values: trend.map(a => a.class_avg),
     }]
-    if (focus) series.push({ name: focus.full_name, color: FOCUS_COLOR, area: true, values: trend.map(a => a.student_pct) })
+    if (focus) series.push({ name: focus.full_name, color: FOCUS_COLOR, marker: 'circle', showValues: true, area: true, values: trend.map(a => a.student_pct) })
     return series
   }, [trend, focus])
 
@@ -145,11 +152,13 @@ export default function AnalysisTab({ classroomId, userRole }: AnalysisTabProps)
     }
   }, [trend])
 
+  if (userRole === 'student') return <StudentAnalysis classroomId={classroomId} />
+
   if (!isStaff) {
     return (
       <div className="text-center py-16">
         <BarChart3 size={32} className="text-slate-300 mx-auto mb-2" />
-        <p className="text-sm text-slate-600">Analysis is available to staff only.</p>
+        <p className="text-sm text-slate-600">Analysis is available to staff and the classroom&apos;s students.</p>
       </div>
     )
   }
@@ -184,7 +193,9 @@ export default function AnalysisTab({ classroomId, userRole }: AnalysisTabProps)
                 labels={months.map(shortMonth)}
                 series={eduSeries}
                 unit=" EP"
-                height={240}
+                height={260}
+                xTitle="Month"
+                yTitle="EduPoints earned"
                 activeIndex={monthIdx}
                 onSelectIndex={i => setMonth(months[i])}
                 ariaLabel="EduPoints by month"
@@ -229,7 +240,9 @@ export default function AnalysisTab({ classroomId, userRole }: AnalysisTabProps)
                 series={examSeries}
                 yMax={100}
                 unit="%"
-                height={200}
+                height={240}
+                xTitle="Assessment, oldest first"
+                yTitle="Score (%)"
                 ariaLabel="Assessment scores"
               />
             </div>
@@ -296,6 +309,176 @@ export default function AnalysisTab({ classroomId, userRole }: AnalysisTabProps)
           </div>
         </section>
       )}
+    </div>
+  )
+}
+
+// ─── A student's own Analysis ─────────────────────────────────────────────────
+// The student against the class as a whole
+// (supabase-migrations/add_student_classroom_analysis.sql): their EduPoints and
+// rank by month, and their score on each assessment, each beside the class
+// average. Nobody else is named.
+
+function StudentAnalysis({ classroomId }: { classroomId: string }) {
+  const [loading, setLoading] = useState(true)
+  const [months, setMonths] = useState<MyEduMonth[]>([])
+  const [trend, setTrend] = useState<MyAssessmentTrendRow[]>([])
+  const [month, setMonth] = useState('')
+
+  useEffect(() => {
+    let active = true
+    setLoading(true)
+    Promise.all([fetchMyClassroomEduMonths(classroomId), fetchMyClassroomAssessmentTrend(classroomId)])
+      .then(([m, t]) => {
+        if (!active) return
+        setMonths(m)
+        setTrend(t)
+        setMonth(m.length ? m[m.length - 1].month : '')
+      })
+      .finally(() => { if (active) setLoading(false) })
+    return () => { active = false }
+  }, [classroomId])
+
+  const monthKeys = useMemo(() => months.map(r => r.month), [months])
+  const monthIdx = monthKeys.indexOf(month)
+  const now = monthIdx >= 0 ? months[monthIdx] : null
+  const anyPoints = months.some(r => r.top_points > 0)
+
+  const eduSeries = useMemo<ChartSeries[]>(() => [
+    { name: 'You', color: FOCUS_COLOR, marker: 'circle', showValues: true, area: true, values: months.map(r => r.my_points) },
+    { name: 'Class average', color: AVG_COLOR, marker: 'square', dashed: true, values: months.map(r => r.class_avg) },
+    { name: 'Top score in class', color: TOP_COLOR, marker: 'diamond', dotted: true, values: months.map(r => r.top_points) },
+  ], [months])
+
+  const examSeries = useMemo<ChartSeries[]>(() => [
+    { name: 'You', color: FOCUS_COLOR, marker: 'circle', showValues: true, area: true, values: trend.map(a => a.my_pct) },
+    { name: 'Class average', color: EXAM_AVG_COLOR, marker: 'square', dashed: true, values: trend.map(a => a.class_avg) },
+  ], [trend])
+
+  const exam = useMemo(() => {
+    const both = trend.filter(a => a.class_avg != null && a.my_pct != null)
+    const mean = (xs: number[]) => xs.reduce((s, v) => s + v, 0) / xs.length
+    const round1 = (v: number) => Math.round(v * 10) / 10
+    return {
+      sat: both.length,
+      above: both.filter(a => (a.my_pct as number) > (a.class_avg as number)).length,
+      mine: both.length ? round1(mean(both.map(a => a.my_pct as number))) : null,
+      classMean: both.length ? round1(mean(both.map(a => a.class_avg as number))) : null,
+      gap: both.length ? round1(mean(both.map(a => (a.my_pct as number) - (a.class_avg as number)))) : null,
+    }
+  }, [trend])
+
+  if (loading) return <AnalysisSkeleton />
+
+  // One plain sentence of what the charts say, read first by everyone and
+  // the only summary a screen reader needs.
+  const pointsLine = now && anyPoints
+    ? now.my_points > now.class_avg
+      ? `In ${longMonth(now.month)} you earned ${now.my_points} EduPoints, ${fmt(Math.round((now.my_points - now.class_avg) * 10) / 10)} above the class average.`
+      : now.my_points < now.class_avg
+        ? `In ${longMonth(now.month)} you earned ${now.my_points} EduPoints, ${fmt(Math.round((now.class_avg - now.my_points) * 10) / 10)} below the class average of ${fmt(now.class_avg)}.`
+        : `In ${longMonth(now.month)} you earned ${now.my_points} EduPoints, level with the class average.`
+    : null
+  const examLine = exam.sat > 0
+    ? `You scored above the class average in ${exam.above} of ${exam.sat} assessment${exam.sat === 1 ? '' : 's'}.`
+    : null
+
+  return (
+    <div className="space-y-4">
+      {/* How you compare, at a glance */}
+      <section className={`${CARD} p-3 sm:p-4`} aria-labelledby="my-analysis-heading">
+        <div className="flex items-start gap-3 flex-wrap mb-3">
+          <span className="keep-round w-9 h-9 rounded-full bg-indigo-50 text-indigo-600 grid place-items-center flex-shrink-0">
+            <BarChart3 size={16} />
+          </span>
+          <div className="min-w-[12rem] flex-1">
+            <h3 id="my-analysis-heading" className="text-[15px] font-bold text-slate-800">How you compare with your class</h3>
+            <p className="text-[13px] text-slate-600 leading-snug mt-0.5">
+              {pointsLine ?? 'No EduPoints in this classroom yet.'}{examLine ? ` ${examLine}` : ''}
+            </p>
+          </div>
+          {monthKeys.length > 1 && <MonthStepper months={monthKeys} value={month} onChange={setMonth} />}
+        </div>
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+          <StatCell label={now ? `Your EduPoints, ${longMonth(now.month)}` : 'Your EduPoints'} accent>
+            <span className="font-display text-2xl font-bold text-indigo-700 tabular-nums">{now?.my_points ?? 0}</span>
+            <span className="text-[12px] font-semibold text-indigo-700/70 ml-1">EP</span>
+            {now && <DeltaChip value={Math.round((now.my_points - now.class_avg) * 10) / 10} suffix=" vs class avg" />}
+          </StatCell>
+          <StatCell label="Your place this month">
+            {now && now.my_points > 0 && now.my_rank ? (
+              <>
+                <span className="font-display text-2xl font-bold text-slate-900 tabular-nums">#{now.my_rank}</span>
+                <span className="text-[12px] font-semibold text-slate-500 ml-1">of {now.class_size}</span>
+              </>
+            ) : (
+              <span className="text-[13px] text-slate-500">Earn EduPoints this month to get a place</span>
+            )}
+          </StatCell>
+          <StatCell label="Your assessment average">
+            {exam.mine != null ? (
+              <>
+                <span className="font-display text-2xl font-bold text-slate-900 tabular-nums">{fmt(exam.mine)}%</span>
+                <span className="text-[12px] font-semibold text-slate-500 ml-1">class {fmt(exam.classMean as number)}%</span>
+                <DeltaChip value={exam.gap as number} suffix=" pts vs class" />
+              </>
+            ) : (
+              <span className="text-[13px] text-slate-500">No marks yet</span>
+            )}
+          </StatCell>
+        </div>
+      </section>
+
+      <div className="grid gap-4 lg:grid-cols-2">
+        <section className={`${CARD} flex flex-col`}>
+          <PanelHeader
+            icon={<Star size={15} />} tone="amber"
+            title="Your EduPoints by month"
+            subtitle={anyPoints ? 'Each point is one month: you, the class average and the class’s top score. Tap a month to see it above.' : undefined}
+          />
+          {!anyPoints ? (
+            <EmptyNote>No EduPoints earned in this classroom yet. Finish work that carries points to start your line.</EmptyNote>
+          ) : (
+            <div className="flex-1 flex flex-col justify-center p-3 sm:p-4">
+              <LineChart
+                labels={monthKeys.map(shortMonth)}
+                series={eduSeries}
+                unit=" EP"
+                height={260}
+                xTitle="Month"
+                yTitle="EduPoints earned"
+                activeIndex={monthIdx}
+                onSelectIndex={i => setMonth(monthKeys[i])}
+                ariaLabel="Your EduPoints by month against the class average and the top score"
+              />
+            </div>
+          )}
+        </section>
+
+        <section className={`${CARD} flex flex-col`}>
+          <PanelHeader
+            icon={<ClipboardList size={15} />} tone="indigo"
+            title="Your assessment scores"
+            subtitle={trend.length ? 'Each point is one assessment, oldest first: your score and the class average, in %.' : undefined}
+          />
+          {trend.length === 0 ? (
+            <EmptyNote>No assessments in this classroom yet.</EmptyNote>
+          ) : (
+            <div className="flex-1 flex flex-col justify-center p-3 sm:p-4">
+              <LineChart
+                labels={trend.map(a => a.title)}
+                series={examSeries}
+                yMax={100}
+                unit="%"
+                height={260}
+                xTitle="Assessment, oldest first"
+                yTitle="Score (%)"
+                ariaLabel="Your assessment scores against the class average"
+              />
+            </div>
+          )}
+        </section>
+      </div>
     </div>
   )
 }

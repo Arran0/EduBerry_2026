@@ -1,5 +1,6 @@
 'use client'
 
+import { guardBackdrop } from '@/lib/modalGuard'
 import React, { useState, useEffect, useCallback, useMemo } from 'react'
 import Link from 'next/link'
 import {
@@ -333,7 +334,7 @@ function LocationEditor({ location, entities, ruleSets, onClose, onSaved }: {
   }
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/30 flex items-end sm:items-center justify-center p-0 sm:p-4" onClick={onClose}>
+    <div className="fixed inset-0 z-50 bg-black/30 flex items-end sm:items-center justify-center p-0 sm:p-4" onClick={guardBackdrop(onClose)}>
       <div className="bg-white w-full sm:max-w-lg rounded-t-2xl sm:rounded-2xl max-h-[92vh] overflow-y-auto" onClick={e => e.stopPropagation()}>
         <div className="sticky top-0 bg-white border-b border-[#E4E4E7] px-4 py-3 flex items-center justify-between">
           <p className="text-sm font-bold text-[#27272A]">{location ? 'Edit location' : 'New location'}</p>
@@ -458,7 +459,7 @@ function AssignDrawer({ location, staff, locations, actorId, onClose, onSaved }:
   }
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/30 flex items-end sm:items-center justify-center p-0 sm:p-4" onClick={onClose}>
+    <div className="fixed inset-0 z-50 bg-black/30 flex items-end sm:items-center justify-center p-0 sm:p-4" onClick={guardBackdrop(onClose)}>
       <div className="bg-white w-full sm:max-w-lg rounded-t-2xl sm:rounded-2xl max-h-[92vh] overflow-y-auto" onClick={e => e.stopPropagation()}>
         <div className="sticky top-0 bg-white border-b border-[#E4E4E7] px-4 py-3 flex items-center justify-between">
           <div>
@@ -610,7 +611,7 @@ function EntityEditor({ entity, onClose, onSaved }: {
   }
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/30 flex items-end sm:items-center justify-center p-0 sm:p-4" onClick={onClose}>
+    <div className="fixed inset-0 z-50 bg-black/30 flex items-end sm:items-center justify-center p-0 sm:p-4" onClick={guardBackdrop(onClose)}>
       <div className="bg-white w-full sm:max-w-lg rounded-t-2xl sm:rounded-2xl" onClick={e => e.stopPropagation()}>
         <div className="border-b border-[#E4E4E7] px-4 py-3 flex items-center justify-between">
           <p className="text-sm font-bold text-[#27272A]">{entity ? 'Edit entity' : 'New legal entity'}</p>

@@ -13,6 +13,7 @@
  * mounted, an icon element) — so swapping it in is an import change.
  */
 
+import { guardBackdrop } from '@/lib/modalGuard'
 import React, { useEffect } from 'react'
 import { createPortal } from 'react-dom'
 import { AnimatePresence, motion } from 'framer-motion'
@@ -88,7 +89,7 @@ export default function BusModal({
           // page's own glass make Chrome flash black frames. The sheet keeps
           // its glass look from the fill, rim and highlight instead.
           className="fixed inset-0 z-[1200] flex items-end sm:items-center justify-center sm:p-5 bg-[#0B2150]/45"
-          onClick={onClose}
+          onClick={guardBackdrop(onClose)}
           data-page-theme="bus"
         >
           <motion.div

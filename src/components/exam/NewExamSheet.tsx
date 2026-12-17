@@ -1,5 +1,7 @@
 'use client'
 
+import { guardBackdrop } from '@/lib/modalGuard'
+import { useDiscardGuard } from '@/components/ui/DiscardPrompt'
 import React, { useState } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { X, FileText, AlertCircle, Loader2, ArrowRight } from 'lucide-react'
@@ -43,6 +45,7 @@ export default function NewExamSheet({
     reset()
     onClose()
   }
+  const guard = useDiscardGuard(handleClose, { open: isOpen })
 
   const handleCreate = async () => {
     if (!settings.title.trim()) { setError('Title is required'); return }
@@ -71,7 +74,7 @@ export default function NewExamSheet({
           exit={{ opacity: 0 }}
           transition={{ duration: 0.18 }}
           className="fixed inset-0 z-50 flex items-end sm:items-center sm:justify-center sm:p-4 bg-black/50 backdrop-blur-sm"
-          onClick={handleClose}
+          onClick={guardBackdrop(handleClose)}
         >
           <motion.div
             initial={{ y: '100%' }}
@@ -79,7 +82,7 @@ export default function NewExamSheet({
             exit={{ y: '100%' }}
             transition={{ type: 'tween', duration: 0.42, ease: [0.32, 0.72, 0, 1] }}
             className="bg-white border border-[#E4E1D8] shadow-2xl w-full sm:max-w-lg flex flex-col max-h-[90svh] sm:max-h-[90vh]"
-            onClick={e => e.stopPropagation()}
+            onClick={e => e.stopPropagation()} {...guard.trackEdits}
           >
             {/* Header */}
             <div className="flex-shrink-0 bg-white border-b border-[#EAE7DF] px-4 py-3.5 sm:px-5 sm:py-4 flex items-center justify-between">
@@ -93,7 +96,7 @@ export default function NewExamSheet({
                 </div>
               </div>
               <button
-                onClick={handleClose}
+                onClick={guard.requestClose} aria-label="Close"
                 className="h-8 w-8 flex items-center justify-center text-[#A8A29A] hover:text-[#18181B] hover:bg-[#FAF9F6] transition-colors"
               >
                 <X size={18} />
@@ -128,6 +131,7 @@ export default function NewExamSheet({
               </button>
             </div>
           </motion.div>
+          {guard.prompt}
         </motion.div>
       )}
     </AnimatePresence>

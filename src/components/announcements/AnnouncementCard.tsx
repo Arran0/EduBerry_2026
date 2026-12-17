@@ -1,5 +1,6 @@
 'use client'
 
+import { guardBackdrop } from '@/lib/modalGuard'
 import React, { useState, useRef, useEffect, useCallback } from 'react'
 import { createPortal } from 'react-dom'
 import { motion, AnimatePresence } from 'framer-motion'
@@ -601,7 +602,7 @@ export default function AnnouncementCard({
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
               className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40 backdrop-blur-md"
-              onClick={() => !deleting && setShowConfirm(false)}
+              onClick={guardBackdrop(() => !deleting && setShowConfirm(false))}
             >
               <motion.div
                 initial={{ scale: 0.93, opacity: 0, y: 8 }}

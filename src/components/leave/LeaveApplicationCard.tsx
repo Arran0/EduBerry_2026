@@ -1,5 +1,6 @@
 'use client'
 
+import { guardBackdrop } from '@/lib/modalGuard'
 import React, { useState, useEffect, useCallback } from 'react'
 import { createPortal } from 'react-dom'
 import { motion, AnimatePresence } from 'framer-motion'
@@ -634,7 +635,7 @@ export default function LeaveApplicationCard({
             <motion.div
               initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
               className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#1c1a1e]/45"
-              onClick={() => setShowDeleteConfirm(false)}
+              onClick={guardBackdrop(() => setShowDeleteConfirm(false))}
             >
               <motion.div
                 {...SHEET_MOTION} // slides, never fades — see lib/sheetMotion

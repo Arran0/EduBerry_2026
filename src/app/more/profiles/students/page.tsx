@@ -1,5 +1,7 @@
 'use client'
 
+import { guardBackdrop } from '@/lib/modalGuard'
+import { useDiscardGuard } from '@/components/ui/DiscardPrompt'
 import React, { useState, useEffect, useCallback, useMemo } from 'react'
 import { MIN_PASSWORD_LENGTH, generateTempPassword } from '@/lib/passwords'
 import { motion, AnimatePresence } from 'framer-motion'
@@ -123,6 +125,8 @@ export default function StudentProfileManagerPage() {
   const [createdInviteLink, setCreatedInviteLink] = useState('')
   // A success screen left open for its link mustn't greet the next opening.
   useEffect(() => { if (!showCreateModal) { setCreatedInviteLink(''); setCreateSuccess(false) } }, [showCreateModal])
+  // Closing the add-student form asks first once something was typed, until it is saved.
+  const guard = useDiscardGuard(() => setShowCreateModal(false), { open: showCreateModal, dirty: createSuccess ? false : undefined })
 
   const [createForm, setCreateForm] = useState({ email: '', full_name: '', grade: '', section: '' })
   const [createStudentFields, setCreateStudentFields] = useState({
@@ -483,15 +487,15 @@ export default function StudentProfileManagerPage() {
           <AnimatePresence>
             {showCreateModal && (
               <>
-                <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={() => setShowCreateModal(false)} className="fixed inset-0 bg-black/60 z-40" />
+                <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={guardBackdrop(() => setShowCreateModal(false))} className="fixed inset-0 bg-black/60 z-40" />
                 <motion.div initial={{ opacity: 0, scale: 0.97, y: 16 }} animate={{ opacity: 1, scale: 1, y: 0 }} exit={{ opacity: 0, scale: 0.97, y: 16 }} transition={{ type: 'spring', stiffness: 380, damping: 30 }} className="fixed inset-0 z-50 flex items-center justify-center p-4">
-                  <div className="bg-white shadow-2xl w-full max-w-xl flex flex-col max-h-[90vh] overflow-hidden" onClick={e => e.stopPropagation()}>
+                  <div className="bg-white shadow-2xl w-full max-w-xl flex flex-col max-h-[90vh] overflow-hidden" onClick={e => e.stopPropagation()} {...guard.trackEdits}>
                     <div className="bg-[#27272A] px-6 py-4 flex items-center justify-between flex-shrink-0">
                       <div className="flex items-center gap-3">
                         <div className="p-2 bg-white/10 rounded-lg"><UserPlus size={18} className="text-white" /></div>
                         <h2 className="text-lg font-bold text-white">Add Student</h2>
                       </div>
-                      <button onClick={() => setShowCreateModal(false)} className="p-1.5 bg-white/10 hover:bg-white/20 rounded-lg transition-colors"><X size={18} className="text-white" /></button>
+                      <button onClick={guard.requestClose} aria-label="Close" className="p-1.5 bg-white/10 hover:bg-white/20 rounded-lg transition-colors"><X size={18} className="text-white" /></button>
                     </div>
 
                     <div className="p-6 overflow-y-auto flex-1" style={{ backgroundColor: '#FDFCF9' }}>
@@ -617,6 +621,7 @@ export default function StudentProfileManagerPage() {
                       )}
                     </div>
                   </div>
+                  {guard.prompt}
                 </motion.div>
               </>
             )}
@@ -651,7 +656,7 @@ export default function StudentProfileManagerPage() {
           <motion.div
             initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
             className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm"
-            onClick={() => { if (!setPwLoading) setSetPwTarget(null) }}
+            onClick={guardBackdrop(() => { if (!setPwLoading) setSetPwTarget(null) })}
           >
             <motion.div
               initial={{ scale: 0.95, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} exit={{ scale: 0.95, opacity: 0 }}
