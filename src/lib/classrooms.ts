@@ -2,6 +2,7 @@ import { supabase, UserProfile, UserRole } from './supabase'
 import { compressImageIfNeeded } from './imageCompression'
 import { fetchPublishedKeys, publicationKey } from './reportCardPublication'
 import { PROFILE_COLUMNS, profileDirectory } from './profileColumns'
+import { classroomTeaches, classroomTeachesFilter } from './classroomClasses'
 
 // --- Types ---
 
@@ -15,8 +16,11 @@ export interface Classroom {
   id: string
   title: string
   description: string | null
+  /** The main class. Required since classroom_more_classes.sql. */
   grade: number | null
   section: string | null
+  /** Classes taught besides the main one, as classKey()s ('2-B'). */
+  extra_classes: string[]
   subject: string | null
   start_date: string | null
   end_date: string | null
@@ -221,6 +225,7 @@ export async function createClassroom(input: {
   description?: string
   grade?: number | null
   section?: string | null
+  extra_classes?: string[]
   subject?: string | null
   start_date?: string
   end_date?: string
@@ -237,6 +242,7 @@ export async function createClassroom(input: {
       description: input.description || null,
       grade: input.grade ?? null,
       section: input.section || null,
+      extra_classes: input.extra_classes ?? [],
       subject: input.subject || null,
       start_date: input.start_date || null,
       end_date: input.end_date || null,
@@ -266,6 +272,7 @@ export async function createClassroom(input: {
     description: input.description || null,
     grade: input.grade ?? null,
     section: input.section || null,
+    extra_classes: input.extra_classes ?? [],
     subject: input.subject || null,
     start_date: input.start_date || null,
     end_date: input.end_date || null,
@@ -283,6 +290,7 @@ export async function updateClassroom(classroomId: string, input: {
   description?: string | null
   grade?: number | null
   section?: string | null
+  extra_classes?: string[]
   subject?: string | null
   start_date?: string | null
   end_date?: string | null
@@ -1821,17 +1829,19 @@ export async function deleteReportCardTitle(title: string): Promise<boolean> {
  *  removed from the suggestions still opens the marks already under it. */
 export async function fetchReportCardTitlesInUse(grade: number, section: string): Promise<string[]> {
   const today = new Date().toISOString().split('T')[0]
+  // The class's classrooms, by main class or extra one; still running is
+  // checked here, as a second `or` filter would not combine with the first.
   const { data: classrooms, error: clsError } = await supabase
     .from('classrooms')
-    .select('id')
-    .eq('grade', grade)
-    .ilike('section', section)
-    .or(`end_date.is.null,end_date.gte.${today}`)
+    .select('id, end_date')
+    .or(classroomTeachesFilter(grade, section))
   if (clsError) {
     console.error('Failed to fetch classrooms for report card titles:', clsError.message)
     return []
   }
-  const ids = (classrooms ?? []).map((c: { id: string }) => c.id)
+  const ids = (classrooms ?? [])
+    .filter((c: { end_date: string | null }) => !c.end_date || c.end_date >= today)
+    .map((c: { id: string }) => c.id)
   if (ids.length === 0) return []
   const { data, error } = await supabase
     .from('classroom_assessments')
@@ -1875,8 +1885,9 @@ interface ReportCardClassroom {
   title: string
   start_date: string | null
   end_date: string | null
-  /** The class this classroom belongs to — the level report cards are
-   *  published at (see lib/reportCardPublication). */
+  /** The class this classroom counts in for the student — the level report
+   *  cards are published at (see lib/reportCardPublication): the student's
+   *  own class when the classroom teaches it, else its main class. */
   grade: number | null
   section: string | null
 }
@@ -1886,18 +1897,27 @@ interface ReportCardClassroom {
  *  Date filtering is left to the caller: a student's membership list is small,
  *  so filtering it in JS is cheaper than another round trip. */
 async function fetchStudentClassrooms(studentId: string): Promise<ReportCardClassroom[]> {
-  const { data, error } = await supabase
-    .from('classroom_members')
-    .select('classroom:classrooms!inner(id, title, start_date, end_date, grade, section)')
-    .eq('user_id', studentId)
+  const [{ data, error }, { data: student }] = await Promise.all([
+    supabase
+      .from('classroom_members')
+      .select('classroom:classrooms!inner(id, title, start_date, end_date, grade, section, extra_classes)')
+      .eq('user_id', studentId),
+    supabase.from('profiles').select('grade, section').eq('id', studentId).maybeSingle(),
+  ])
 
   if (error) {
     console.error('Failed to fetch student classrooms:', error.message)
     return []
   }
+  // A classroom teaching several classes counts in the student's own.
+  const own = student as { grade: number | null; section: string | null } | null
   return (data ?? [])
-    .map(row => embeddedOne<ReportCardClassroom>(row.classroom as never))
-    .filter((c): c is ReportCardClassroom => !!c)
+    .map(row => embeddedOne<ReportCardClassroom & Pick<Classroom, 'extra_classes'>>(row.classroom as never))
+    .filter((c): c is ReportCardClassroom & Pick<Classroom, 'extra_classes'> => !!c)
+    .map(({ extra_classes, ...c }) => own?.grade != null && own.section && c.grade != null
+      && classroomTeaches({ ...c, extra_classes }, own.grade, own.section)
+      ? { ...c, grade: own.grade, section: own.section.trim().toUpperCase() }
+      : c)
 }
 
 /** True when the classroom is still running (no end date, or not yet past). */
@@ -2483,18 +2503,19 @@ export async function fetchClasswiseMarks(
       .order('full_name', { ascending: true }),
     supabase
       .from('classrooms')
-      .select('id, title, subject')
-      .eq('grade', grade)
-      .ilike('section', section)
-      .or(`end_date.is.null,end_date.gte.${today}`),
+      .select('id, title, subject, end_date')
+      .or(classroomTeachesFilter(grade, section)),
   ])
 
   if (stuErr || !studentData || studentData.length === 0) return empty
   const students = studentData as UserProfile[]
   const studentIds = students.map(s => s.id)
 
-  if (clsErr || !classroomData || classroomData.length === 0) return { ...empty, students }
-  const classroomIds = classroomData.map((c: { id: string }) => c.id)
+  // Still running, checked here: the class filter above is already the `or`.
+  const runningClassrooms = (classroomData ?? [])
+    .filter((c: { end_date: string | null }) => !c.end_date || c.end_date >= today)
+  if (clsErr || runningClassrooms.length === 0) return { ...empty, students }
+  const classroomIds = runningClassrooms.map((c: { id: string }) => c.id)
 
   // 3. Assessments in those classrooms tagged with the selected report card title
   const { data: assessmentData, error: assErr } = await supabase
@@ -2513,7 +2534,7 @@ export async function fetchClasswiseMarks(
   const columnOf = (a: ClassroomAssessment) =>
     a.in_overall === false ? a.classroom_id + OUTSIDE_OVERALL_SUFFIX : a.classroom_id
   const classroomById = new Map(
-    (classroomData as Array<{ id: string; title: string; subject: string | null }>).map(c => [c.id, c])
+    (runningClassrooms as Array<{ id: string; title: string; subject: string | null }>).map(c => [c.id, c])
   )
   const columns = new Map<string, { id: string; title: string; subject: string; inOverall: boolean }>()
   for (const a of assessments) {

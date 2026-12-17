@@ -20,7 +20,8 @@ import { importHomeroomIntoClassroom, fetchSmartboardAccounts, addSmartboardToCl
 import { fetchClassTeachersForGradeSection } from '@/lib/homeroomClassTeachers'
 import { UserProfile, getDisplayRole } from '@/lib/supabase'
 import { CLASSROOMS_BANNER_DEFAULT } from '@/lib/pageConfig'
-import { ClassroomMember, ClassroomMemberRole, ClassroomWithDetails, fetchClassroomManagerPage, createClassroom, updateClassroom, fetchClassroomById, addMemberByEmail, removeClassroomMember, deleteClassroom, isClassroomClosed } from '@/lib/classrooms'
+import { classKey, classKeyLabel, classroomClassKeys, parseClassKey, parseClassList } from '@/lib/classroomClasses'
+import { ClassroomMember, ClassroomWithDetails, fetchClassroomManagerPage, createClassroom, updateClassroom, fetchClassroomById, addMemberByEmail, removeClassroomMember, deleteClassroom, isClassroomClosed } from '@/lib/classrooms'
 import { supabase } from '@/lib/supabase'
 import { useServerPagedList } from '@/hooks/useServerPagedList'
 import useDebounce from '@/hooks/useDebounce'
@@ -39,6 +40,50 @@ const itemVariants = {
 /** The academic years a classroom can be set in, "2020-21" onwards. */
 const ACADEMIC_YEARS = Array.from({ length: 21 }, (_, i) => { const y = 2020 + i; return `${y}-${String(y + 1).slice(-2)}` })
 const SUBJECT_REQUIRED = 'Choose the subject this classroom teaches.'
+const CLASS_REQUIRED = 'Give the classroom its grade and section.'
+
+/** The main class and any others typed in a classroom form, or why they can't
+ *  be saved. Every classroom needs its class: Class marks, report cards and
+ *  the marks gate find it by its classes (classroom_more_classes.sql). */
+function readClasses(form: { grade: string; section: string; also: string }):
+  { grade: number; section: string; extra: string[] } | { error: string } {
+  const grade = Number(form.grade)
+  const section = form.section.trim().toUpperCase()
+  if (!form.grade.trim() || !Number.isInteger(grade) || grade < 1 || grade > 12 || !/^[A-Z]+$/.test(section)) {
+    return { error: CLASS_REQUIRED }
+  }
+  const { keys, bad } = parseClassList(form.also)
+  if (bad.length) return { error: `Couldn’t read ${bad.map(b => `“${b}”`).join(', ')} — write the other classes like 2B, 2C.` }
+  const main = classKey(grade, section)
+  return { grade, section, extra: keys.filter(k => k !== main) }
+}
+
+/** The create form's line on who joins, for the classes typed so far. */
+function classesNote(form: { grade: string; section: string; also: string }): React.ReactNode {
+  const read = readClasses(form)
+  if ('error' in read) {
+    return <>Every classroom needs its grade and section. Every homeroom for its classes joins: students, smart board and class teacher.</>
+  }
+  const labels = classroomClassKeys({ grade: read.grade, section: read.section, extra_classes: read.extra }).map(classKeyLabel)
+  return <>Every homeroom for <strong>{labels.length > 1 ? `Grades ${labels.join(', ')}` : `Grade ${labels[0]}`}</strong> joins: its students, its smart board and its class teacher.</>
+}
+
+/** Who joins a classroom with its classes: each class's students, smart
+ *  board(s) and homeroom class teacher(s). */
+async function startingMembersFor(keys: string[]): Promise<{ id: string; role: string }[]> {
+  const perClass = await Promise.all(keys.map(parseClassKey).filter(c => c != null).map(c => Promise.all([
+    supabase.from('profiles').select('id').eq('role', 'student').eq('grade', c!.grade).eq('section', c!.section),
+    fetchSmartboardIdsForGradeSection(c!.grade, c!.section),
+    fetchClassTeachersForGradeSection(c!.grade, c!.section),
+  ])))
+  return [
+    ...perClass.flatMap(([students]) => ((students.data ?? []) as { id: string }[]).map(s => ({ id: s.id, role: 'student' }))),
+    ...perClass.flatMap(([, boards]) => boards.map(id => ({ id, role: 'teacher' }))),
+    // A homeroom's class teacher comes with the homeroom, at their own staff
+    // role — never as a student, so they stay out of rosters and mark sheets.
+    ...perClass.flatMap(([, , teachers]) => teachers.map(t => ({ id: t.id, role: t.role as string }))),
+  ]
+}
 
 export default function ClassroomManagerPage() {
   const { user, profile } = useAuth()
@@ -51,14 +96,14 @@ export default function ClassroomManagerPage() {
   const [expandedDetails, setExpandedDetails] = useState<ClassroomWithDetails | null>(null)
 
   const [newClassroom, setNewClassroom] = useState({
-    title: '', description: '', grade: '', section: '', subject: '',
+    title: '', description: '', grade: '', section: '', also: '', subject: '',
     academic_year: '', coordinator_email: '', teacher_email: '',
   })
   const [creating, setCreating] = useState(false)
   const [createError, setCreateError] = useState('')
 
   const [editingClassroom, setEditingClassroom] = useState<string | null>(null)
-  const [editForm, setEditForm] = useState({ title: '', description: '', academic_year: '', grade: '', section: '', subject: '' })
+  const [editForm, setEditForm] = useState({ title: '', description: '', academic_year: '', grade: '', section: '', also: '', subject: '' })
   const [saving, setSaving] = useState(false)
   const [editError, setEditError] = useState('')
 
@@ -142,6 +187,7 @@ export default function ClassroomManagerPage() {
       academic_year: datesToAcademicYear(classroom.start_date),
       grade: classroom.grade != null ? String(classroom.grade) : '',
       section: classroom.section || '',
+      also: (classroom.extra_classes ?? []).map(classKeyLabel).join(', '),
       subject: classroom.subject || '',
     })
     setEditError('')
@@ -152,18 +198,32 @@ export default function ClassroomManagerPage() {
     // Every classroom names its subject: the class marks grid and the report
     // card columns are built from it.
     if (!editForm.subject.trim()) { setEditError(SUBJECT_REQUIRED); return }
+    const classes = readClasses(editForm)
+    if ('error' in classes) { setEditError(classes.error); return }
     setEditError('')
     setSaving(true)
+    const before = classroomClassKeys(visibleRows.find(r => r.classroom.id === classroomId)?.classroom ?? { grade: null, section: null })
     const { start_date, end_date } = academicYearToDates(editForm.academic_year)
     const ok = await updateClassroom(classroomId, {
       title: editForm.title.trim(),
       description: editForm.description.trim() || null,
-      grade: editForm.grade ? parseInt(editForm.grade) : null,
-      section: editForm.section.trim() || null,
+      grade: classes.grade,
+      section: classes.section,
+      extra_classes: classes.extra,
       subject: editForm.subject.trim() || null,
       start_date, end_date,
     })
     if (ok) {
+      // A class the classroom now teaches brings its students in, as on create.
+      const added = classroomClassKeys({ grade: classes.grade, section: classes.section, extra_classes: classes.extra })
+        .filter(k => !before.includes(k))
+      const joining = added.length ? await startingMembersFor(added) : []
+      if (joining.length) {
+        const rows = [...new Map(joining.map(m => [m.id, { classroom_id: classroomId, user_id: m.id, role: m.role }])).values()]
+        const { error } = await supabase.from('classroom_members')
+          .upsert(rows, { onConflict: 'classroom_id,user_id', ignoreDuplicates: true })
+        if (error) console.error('Failed to add the new classes\u2019 members:', error.message)
+      }
       setEditingClassroom(null)
       await loadClassrooms()
       if (expandedClassroom === classroomId) await loadClassroomDetails(classroomId)
@@ -176,6 +236,8 @@ export default function ClassroomManagerPage() {
     if (!newClassroom.title.trim() || !user || !profile) return
     if (!newClassroom.academic_year) { setCreateError('Academic year is required'); return }
     if (!newClassroom.subject.trim()) { setCreateError(SUBJECT_REQUIRED); return }
+    const classes = readClasses(newClassroom)
+    if ('error' in classes) { setCreateError(classes.error); return }
     setCreateError('')
     setCreating(true)
 
@@ -197,8 +259,9 @@ export default function ClassroomManagerPage() {
     const result = await createClassroom({
       title: newClassroom.title.trim(),
       description: newClassroom.description.trim() || undefined,
-      grade: newClassroom.grade ? parseInt(newClassroom.grade) : null,
-      section: newClassroom.section.trim() || null,
+      grade: classes.grade,
+      section: classes.section,
+      extra_classes: classes.extra,
       subject: newClassroom.subject.trim() || null,
       start_date: ayStart || undefined,
       end_date: ayEnd || undefined,
@@ -207,30 +270,18 @@ export default function ClassroomManagerPage() {
     }, user.id)
 
     if (result) {
-      const gradeNum = newClassroom.grade ? parseInt(newClassroom.grade) : null
-      const section  = newClassroom.section.trim().toUpperCase()
-
       // Every roster lookup is independent of the others, so they go together
       // rather than the smart board query waiting behind two inserts.
-      const [defaultRes, studentsRes, boardIds, classTeachers] = await Promise.all([
+      const [defaultRes, classMembers] = await Promise.all([
         supabase.from('profiles').select('id, role').in('role', ['principal', 'admin']),
-        gradeNum && section
-          ? supabase.from('profiles').select('id').eq('role', 'student').eq('grade', gradeNum).eq('section', section)
-          : Promise.resolve({ data: [] as { id: string }[] }),
-        gradeNum && section
-          ? fetchSmartboardIdsForGradeSection(gradeNum, section)
-          : Promise.resolve([] as string[]),
-        gradeNum && section
-          ? fetchClassTeachersForGradeSection(gradeNum, section)
-          : Promise.resolve([] as { id: string; role: ClassroomMemberRole }[]),
+        startingMembersFor(classroomClassKeys({ grade: classes.grade, section: classes.section, extra_classes: classes.extra })),
       ])
       if (newClassroom.teacher_email.trim()) {
         await addMemberByEmail(result.id, newClassroom.teacher_email.trim())
       }
 
-      // One insert for the whole starting roster — admins/principals, the
-      // grade+section's students, its smart board(s), and the class teacher(s)
-      // of its homeroom(s) — instead of four.
+      // One insert for the whole starting roster — admins/principals, and each
+      // class's students, smart board(s) and homeroom class teacher(s).
       // (classroom_members is UNIQUE (classroom_id, user_id), and a duplicate
       // *within* a single statement fails the whole insert rather than just
       // that row, so the same id appearing in two of these lists is dropped
@@ -242,18 +293,14 @@ export default function ClassroomManagerPage() {
         memberRows.set(id, { classroom_id: result.id, user_id: id, role })
       }
       for (const m of (defaultRes.data ?? []) as { id: string; role: string }[]) addRow(m.id, m.role)
-      for (const s of (studentsRes.data ?? []) as { id: string }[]) addRow(s.id, 'student')
-      for (const id of boardIds) addRow(id, 'teacher')
-      // A homeroom's class teacher comes with the homeroom, at their own staff
-      // role — never as a student, so they stay out of rosters and mark sheets.
-      for (const t of classTeachers) addRow(t.id, t.role)
+      for (const m of classMembers) addRow(m.id, m.role)
 
       if (memberRows.size > 0) {
         const { error } = await supabase.from('classroom_members').insert([...memberRows.values()])
         if (error && error.code !== '23505') console.error('Failed to add starting roster:', error.message)
       }
 
-      setNewClassroom({ title: '', description: '', grade: '', section: '', subject: '', academic_year: '', coordinator_email: '', teacher_email: '' })
+      setNewClassroom({ title: '', description: '', grade: '', section: '', also: '', subject: '', academic_year: '', coordinator_email: '', teacher_email: '' })
       setShowCreateForm(false)
       await loadClassrooms()
     }
@@ -436,11 +483,11 @@ export default function ClassroomManagerPage() {
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
                 <div>
                   <SheetLabel htmlFor="nc-grade">Grade</SheetLabel>
-                  <input id="nc-grade" type="number" inputMode="numeric" value={newClassroom.grade} onChange={e => setNewClassroom({ ...newClassroom, grade: e.target.value })} className={SHEET_INPUT} placeholder="10" min="1" max="12" />
+                  <input id="nc-grade" type="number" inputMode="numeric" value={newClassroom.grade} onChange={e => setNewClassroom({ ...newClassroom, grade: e.target.value })} className={SHEET_INPUT} placeholder="10" min="1" max="12" required />
                 </div>
                 <div>
                   <SheetLabel htmlFor="nc-section">Section</SheetLabel>
-                  <input id="nc-section" type="text" value={newClassroom.section} onChange={e => setNewClassroom({ ...newClassroom, section: e.target.value })} className={SHEET_INPUT} placeholder="A" maxLength={5} />
+                  <input id="nc-section" type="text" value={newClassroom.section} onChange={e => setNewClassroom({ ...newClassroom, section: e.target.value })} className={SHEET_INPUT} placeholder="A" maxLength={5} required />
                 </div>
                 <div className="col-span-2 sm:col-span-1">
                   <SheetLabel htmlFor="nc-year">Academic year</SheetLabel>
@@ -450,17 +497,15 @@ export default function ClassroomManagerPage() {
                   </select>
                 </div>
               </div>
-              {/* What a grade + section pulls in on its own, so a roster that
+              <div>
+                <SheetLabel htmlFor="nc-also" hint="optional">Also for other classes</SheetLabel>
+                <input id="nc-also" type="text" value={newClassroom.also} onChange={e => { setNewClassroom({ ...newClassroom, also: e.target.value }); setCreateError('') }} className={SHEET_INPUT} placeholder="2B, 2C, 2D" />
+              </div>
+              {/* What the classes pull in on their own, so a roster that
                   arrives pre-filled is never a surprise. */}
               <p className="flex items-start gap-2 text-[12px] leading-relaxed text-slate-600 bg-slate-50 rounded-xl px-3 py-2">
                 <Info size={13} className="flex-shrink-0 mt-0.5 text-slate-400" />
-                <span>
-                  {newClassroom.grade && newClassroom.section.trim() ? (
-                    <>Every homeroom for <strong>Grade {newClassroom.grade} {newClassroom.section.trim().toUpperCase()}</strong> joins: its students, its smart board and its class teacher.</>
-                  ) : (
-                    <>With a grade and section set, every matching homeroom joins: students, smart board and class teacher.</>
-                  )}
-                </span>
+                <span>{classesNote(newClassroom)}</span>
               </p>
               <div>
                 <SheetLabel>Subject</SheetLabel>
@@ -526,11 +571,11 @@ export default function ClassroomManagerPage() {
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
                 <div>
                   <SheetLabel htmlFor="ec-grade">Grade</SheetLabel>
-                  <input id="ec-grade" type="number" inputMode="numeric" value={editForm.grade} onChange={e => setEditForm({ ...editForm, grade: e.target.value })} className={SHEET_INPUT} placeholder="10" min="1" max="12" />
+                  <input id="ec-grade" type="number" inputMode="numeric" value={editForm.grade} onChange={e => setEditForm({ ...editForm, grade: e.target.value })} className={SHEET_INPUT} placeholder="10" min="1" max="12" required />
                 </div>
                 <div>
                   <SheetLabel htmlFor="ec-section">Section</SheetLabel>
-                  <input id="ec-section" type="text" value={editForm.section} onChange={e => setEditForm({ ...editForm, section: e.target.value })} className={SHEET_INPUT} placeholder="A" maxLength={5} />
+                  <input id="ec-section" type="text" value={editForm.section} onChange={e => setEditForm({ ...editForm, section: e.target.value })} className={SHEET_INPUT} placeholder="A" maxLength={5} required />
                 </div>
                 <div className="col-span-2 sm:col-span-1">
                   <SheetLabel htmlFor="ec-year">Academic year</SheetLabel>
@@ -539,6 +584,11 @@ export default function ClassroomManagerPage() {
                     {ACADEMIC_YEARS.map(ay => <option key={ay} value={ay}>{ay}</option>)}
                   </select>
                 </div>
+              </div>
+              <div>
+                <SheetLabel htmlFor="ec-also" hint="optional">Also for other classes</SheetLabel>
+                <input id="ec-also" type="text" value={editForm.also} onChange={e => { setEditForm({ ...editForm, also: e.target.value }); setEditError('') }} className={SHEET_INPUT} placeholder="2B, 2C, 2D" />
+                <p className="mt-1 text-[12px] text-slate-500">A class added here brings its students, smart board and class teacher in.</p>
               </div>
               <div>
                 <SheetLabel>Subject</SheetLabel>
