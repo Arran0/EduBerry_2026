@@ -53,6 +53,8 @@ export function SmoothHeight({ children, className = '' }: SmoothHeightProps) {
       setHeight(h)
     }
     measure()
+    // Absent in old browsers and in tests: the box then just sizes to fit.
+    if (typeof ResizeObserver === 'undefined') return
     const ro = new ResizeObserver(measure)
     ro.observe(el)
     return () => ro.disconnect()
