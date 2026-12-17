@@ -206,3 +206,51 @@ export async function fetchClassroomAssessmentTrend(
     ...r, class_avg: num(r.class_avg), student_pct: num(r.student_pct),
   }))
 }
+
+// ─── A student's own Analysis (add_student_classroom_analysis.sql) ─────────────
+// What a student sees of a classroom's Analysis: themself against the class as
+// a whole. Nobody else is named — staff have the functions above for that.
+
+/** One month of the student's EduPoints beside the class's. */
+export interface MyEduMonth {
+  month: string                 // first-of-month date, YYYY-MM-DD
+  class_avg: number
+  /** The month's highest score in the class, unnamed. */
+  top_points: number
+  my_points: number
+  /** 1 is top; students level on points share a rank. */
+  my_rank: number | null
+  class_size: number
+}
+
+export async function fetchMyClassroomEduMonths(classroomId: string): Promise<MyEduMonth[]> {
+  const { data, error } = await supabase.rpc('get_my_classroom_edu_months', { p_classroom_id: classroomId })
+  if (error) {
+    console.error('Failed to fetch your classroom EduPoints:', error.message)
+    return []
+  }
+  // NUMERIC arrives as a string from PostgREST.
+  return ((data ?? []) as MyEduMonth[]).map(r => ({ ...r, class_avg: Number(r.class_avg), my_points: r.my_points ?? 0 }))
+}
+
+/** One assessment: the class average and the student's own score, in %. */
+export interface MyAssessmentTrendRow {
+  assessment_id: string
+  title: string
+  date: string | null
+  class_avg: number | null
+  /** Null when absent or not marked yet. */
+  my_pct: number | null
+}
+
+export async function fetchMyClassroomAssessmentTrend(classroomId: string): Promise<MyAssessmentTrendRow[]> {
+  const { data, error } = await supabase.rpc('get_my_classroom_assessment_trend', { p_classroom_id: classroomId })
+  if (error) {
+    console.error('Failed to fetch your assessment scores:', error.message)
+    return []
+  }
+  const num = (v: unknown) => (v == null ? null : Number(v))
+  return ((data ?? []) as MyAssessmentTrendRow[]).map(r => ({
+    ...r, class_avg: num(r.class_avg), my_pct: num(r.my_pct),
+  }))
+}

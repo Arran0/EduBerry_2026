@@ -309,8 +309,9 @@ function ClassroomDetailPageContent() {
 
   const tabs: TabDef[] = [
     ...BASE_TABS,
-    // Staff-only performance analysis
-    ...(canEditClassroom ? [{ id: 'analysis' as Tab, label: 'Analysis', shortLabel: 'Analysis' }] : []),
+    // Performance analysis: the whole class for staff; for a student, themself
+    // against the class average (supabase-migrations/add_student_classroom_analysis.sql).
+    ...(canEditClassroom || isStudent ? [{ id: 'analysis' as Tab, label: 'Analysis', shortLabel: 'Analysis' }] : []),
   ]
 
   // Smart boards open classrooms inside their own shell (permanent board nav),
