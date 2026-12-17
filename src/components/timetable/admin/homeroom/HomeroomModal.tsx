@@ -21,7 +21,7 @@ import { fetchAllHomerooms, fetchHomeroomWithMembers, updateHomeroomClassTeacher
 import type { Homeroom, HomeroomMember } from '@/lib/homerooms'
 import { fetchAllClassrooms } from '@/lib/classrooms'
 import type { Classroom } from '@/lib/classrooms'
-import { fetchStaffProfiles } from '@/lib/admin'
+import { fetchTimetableStaff } from '@/lib/timetable/staff'
 import type { UserProfile } from '@/lib/supabase'
 import useDebounce from '@/hooks/useDebounce'
 import {
@@ -88,7 +88,7 @@ export default function HomeroomModal({ config }: { config: TimetableConfig | nu
     }
     setLoading(true)
     const [hr, profiles, subj, rms, cls] = await Promise.all([
-      fetchAllHomerooms(), fetchStaffProfiles(), fetchSubjects(), fetchRooms(), fetchAllClassrooms(),
+      fetchAllHomerooms(), fetchTimetableStaff(), fetchSubjects(), fetchRooms(), fetchAllClassrooms(),
     ])
     setHomerooms(hr)
     setOwn({ teachers: profiles, subjects: subj, rooms: rms })
@@ -271,8 +271,11 @@ function ClassTeacherPanel({
   const suggestions = useMemo(() => {
     const q = debounced.trim().toLowerCase()
     if (!q) return []
+    // A class teacher has a login (homerooms.class_teacher_id is a profile),
+    // so support staff are not offered here.
     return teachers.filter(
-      (t) => t.full_name?.toLowerCase().includes(q) || t.email?.toLowerCase().includes(q),
+      (t) => !(t as { is_support_staff?: boolean }).is_support_staff &&
+        (t.full_name?.toLowerCase().includes(q) || t.email?.toLowerCase().includes(q)),
     )
   }, [debounced, teachers])
 

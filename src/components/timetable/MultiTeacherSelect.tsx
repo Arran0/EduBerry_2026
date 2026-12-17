@@ -4,7 +4,7 @@ import React, { useMemo } from 'react'
 import { X, Star, AlertTriangle } from 'lucide-react'
 import { SmartSelect } from './ui'
 import type { SmartOption } from './ui'
-import type { UserProfile } from '@/lib/supabase'
+import { staffMeta, type TimetableStaff } from '@/lib/timetable/staff'
 import { useTimetableDraftOptional } from './draft/TimetableDraftContext'
 import { loadTone } from './draft/TeacherLoad'
 
@@ -22,7 +22,7 @@ export default function MultiTeacherSelect({
   emptyLabel = 'Unassigned',
   compact = false,
 }: {
-  teachers: UserProfile[]
+  teachers: TimetableStaff[]
   value: string[]
   onChange: (next: string[]) => void
   placeholder?: string
@@ -44,8 +44,8 @@ export default function MultiTeacherSelect({
             value: t.id,
             label: t.full_name,
             sublabel: w
-              ? `${w.assigned}/${w.capacity} periods${w.over > 0 ? ` · ${w.over} over` : ''}`
-              : t.email,
+              ? `${t.is_support_staff ? 'Support staff · ' : ''}${w.assigned}/${w.capacity} periods${w.over > 0 ? ` · ${w.over} over` : ''}`
+              : staffMeta(t),
             badge: w && w.over > 0 ? 'Over' : undefined,
           }
         }),

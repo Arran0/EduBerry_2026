@@ -1,5 +1,6 @@
 'use client'
 
+import { staffMeta } from '@/lib/timetable/staff'
 import React, { useState, useEffect, useMemo } from 'react'
 import {
   Sparkles, Loader2, Save, Send, Undo2, Trash2, AlertTriangle, CheckCircle2, Download,
@@ -60,6 +61,12 @@ export default function GenerateTab({ view, onViewChange, renderDeck, viewSwitch
     homeroomsLite, entries, setEntries, timetable, setTimetable, slotClash, overloaded,
     liveConflicts, allConflicts, overrideToday, moveEntry,
   } = draft
+
+  // Manual mode on the master grid: the tray of unplaced periods.
+  const manualMode = useMemo(() => ({
+    cards: draft.cards, place: draft.placeCard, problem: draft.cardProblem,
+    unplace: draft.unplaceEntry, groupName: draft.groupName,
+  }), [draft.cards, draft.placeCard, draft.cardProblem, draft.unplaceEntry, draft.groupName])
 
   const [selectedHomeroomId, setSelectedHomeroomId] = useState<string>('')
   const [selectedTeacherId, setSelectedTeacherId] = useState<string>('')
@@ -125,7 +132,7 @@ export default function GenerateTab({ view, onViewChange, renderDeck, viewSwitch
     [scheduledHomerooms],
   )
   const teacherOptions: SmartOption[] = useMemo(
-    () => scheduledTeachers.map((t) => ({ value: t.id, label: t.full_name, sublabel: t.email ?? undefined })),
+    () => scheduledTeachers.map((t) => ({ value: t.id, label: t.full_name, sublabel: staffMeta(t) })),
     [scheduledTeachers],
   )
 
@@ -441,6 +448,48 @@ export default function GenerateTab({ view, onViewChange, renderDeck, viewSwitch
     setPublishing(false)
   }
 
+  // One person's week as a sheet to print. Support staff have no app, so for
+  // them this, on this admin-only screen, is the only way to see their week.
+  const handleExportTeacher = async () => {
+    const { exportTimetableToExcel } = await import('@/lib/timetable/export')
+    const subjectById = new Map(subjects.map((s) => [s.id, s]))
+    const roomById = new Map(rooms.map((r) => [r.id, r]))
+    const hrName = new Map(scheduledHomerooms.map((h) => [h.id, h.name]))
+    const mine = entries.filter((e) => teacherIdsOf(e).includes(selectedTeacherId))
+    const week = weekFor(mine[0]?.homeroomId ?? scheduledHomerooms[0]?.id ?? '')
+    // A combined lesson is one period for the teacher, however many classes it gathers.
+    const seen = new Set<string>()
+    const exportEntries = mine
+      .filter((e) => {
+        const k = `${e.day}__${e.slotId}`
+        if (seen.has(k)) return false
+        seen.add(k)
+        return true
+      })
+      .map((e) => ({
+        id: '', timetable_id: '', homeroom_id: e.homeroomId, day: e.day, slot_id: e.slotId,
+        subject_id: e.subjectId, teacher_id: e.teacherId, teacher_ids: teacherIdsOf(e),
+        room_id: e.roomId, is_locked: e.isLocked, teacher_name: null, teacher_names: [],
+        group_id: null, split_key: null, combined_key: null, block_key: null,
+        created_at: '', updated_at: '',
+        subject: e.subjectId ? subjectById.get(e.subjectId) : undefined,
+        room: e.roomId ? roomById.get(e.roomId) : undefined,
+      })) as TimetableEntry[]
+    const person = teachers.find((t) => t.id === selectedTeacherId)
+    const name = person?.full_name ?? 'staff'
+    exportTimetableToExcel({
+      fileName: `${name.replace(/\s+/g, '-').toLowerCase()}-timetable.xlsx`,
+      sheetName: person?.is_support_staff ? `${name} (support staff)` : name,
+      days: week.days,
+      slots: week.slots,
+      entries: exportEntries,
+      secondary: (e) => {
+        const classes = mine.filter((m) => m.day === e.day && m.slotId === e.slot_id).map((m) => hrName.get(m.homeroomId) ?? 'Class')
+        return [...new Set(classes)].join(', ')
+      },
+    })
+  }
+
   // Export the selected class's current grid to Excel, materialising the
   // in-memory placements into joined entries the exporter understands.
   // The spreadsheet writer is loaded when an export is asked for, not with the page.
@@ -670,6 +719,11 @@ export default function GenerateTab({ view, onViewChange, renderDeck, viewSwitch
               <Download size={13} /> Export class
             </button>
           )}
+          {view === 'teacher' && selectedTeacherId && (
+            <button onClick={handleExportTeacher} className={`${BTN_SM} ${SM_QUIET}`}>
+              <Download size={13} /> Export week
+            </button>
+          )}
         </div>
       </div>
 
@@ -838,6 +892,7 @@ export default function GenerateTab({ view, onViewChange, renderDeck, viewSwitch
                     hasOverride={hasOverride}
                     onMove={moveEntry}
                     onOpenClass={openClass}
+                    manual={manualMode}
                   />
                 </div>
               ))}
