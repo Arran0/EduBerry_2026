@@ -1,5 +1,6 @@
 'use client'
 
+import { guardBackdrop } from '@/lib/modalGuard'
 import React, { useState, useEffect, useCallback } from 'react'
 import { createPortal } from 'react-dom'
 import dynamic from 'next/dynamic'
@@ -241,7 +242,7 @@ function CardFrame({ onClose, children }: { onClose: () => void; children: React
     <>
       <motion.div
         {...SCRIM_MOTION}
-        onClick={onClose}
+        onClick={guardBackdrop(onClose)}
         // No backdrop-filter here. A blurred backdrop fading in over a page
         // that itself uses backdrop-filter (the transport admin's glass
         // panels) makes Chrome drop to black frames — the card, or the whole

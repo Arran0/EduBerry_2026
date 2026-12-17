@@ -3,6 +3,7 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react'
 import { MIN_PASSWORD_LENGTH } from '@/lib/passwords'
 import { createPortal } from 'react-dom'
+import { guardBackdrop } from '@/lib/modalGuard'
 import { motion, AnimatePresence } from 'framer-motion'
 import ProtectedLayout from '@/components/ProtectedLayout'
 import Avatar from '@/components/Avatar'
@@ -971,7 +972,7 @@ export default function HomeroomsPage() {
             initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
             className="fixed inset-0 z-50 flex items-center justify-center p-4"
             style={{ backgroundColor: 'rgba(0,0,0,0.45)' }}
-            onClick={() => setEditModal(null)}
+            onClick={guardBackdrop(() => setEditModal(null))}
           >
             <motion.div
               initial={{ opacity: 0, scale: 0.97, y: 8 }} animate={{ opacity: 1, scale: 1, y: 0 }} exit={{ opacity: 0, scale: 0.97, y: 8 }}

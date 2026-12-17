@@ -1,5 +1,7 @@
 'use client'
 
+import { guardBackdrop } from '@/lib/modalGuard'
+import { useDiscardGuard } from '@/components/ui/DiscardPrompt'
 import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react'
 import { createPortal } from 'react-dom'
 import { motion, AnimatePresence } from 'framer-motion'
@@ -245,6 +247,8 @@ export default function GeofenceZoneModal({
     if (ok) { onSaved(); onClose() } else { setError('Failed to clear. Please try again.') }
   }
 
+  const guard = useDiscardGuard(onClose)
+
   if (typeof document === 'undefined') return null
 
   return createPortal(
@@ -252,7 +256,7 @@ export default function GeofenceZoneModal({
       <motion.div
         initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
         className="fixed inset-0 z-[200] flex items-end sm:items-center justify-center sm:p-4 bg-black/50 backdrop-blur-sm"
-        onClick={onClose}
+        onClick={guardBackdrop(onClose)}
       >
         <motion.div
           initial={{ y: '100%', opacity: 0 }}
@@ -261,7 +265,7 @@ export default function GeofenceZoneModal({
           transition={{ type: 'spring', damping: 40, stiffness: 320 }}
           className="bg-white rounded-t-3xl sm:rounded-3xl shadow-2xl w-full sm:max-w-xl flex flex-col overflow-hidden"
           style={{ maxHeight: '92dvh' }}
-          onClick={e => e.stopPropagation()}
+          onClick={e => e.stopPropagation()} {...guard.trackEdits}
         >
           {/* Drag handle — mobile only */}
           <div className="flex justify-center pt-3 pb-1 sm:hidden flex-shrink-0">
@@ -283,7 +287,8 @@ export default function GeofenceZoneModal({
               </div>
             </div>
             <button
-              onClick={onClose}
+              onClick={guard.requestClose}
+              aria-label="Close"
               className="p-2 text-slate-400 hover:text-slate-600 hover:bg-slate-100 rounded-xl transition-colors flex-shrink-0"
             >
               <X size={18} />
@@ -478,6 +483,7 @@ export default function GeofenceZoneModal({
             </button>
           </div>
         </motion.div>
+        {guard.prompt}
       </motion.div>
     </AnimatePresence>,
     document.body

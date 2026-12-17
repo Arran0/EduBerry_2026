@@ -1,5 +1,6 @@
 'use client'
 
+import { guardBackdrop } from '@/lib/modalGuard'
 import React, { useState, useRef } from 'react'
 import { createPortal } from 'react-dom'
 import { motion, AnimatePresence } from 'framer-motion'
@@ -379,7 +380,7 @@ export default function BulkImportModal({ existingEmails, onClose, onDone, mode 
 
   const modal = (
     <AnimatePresence>
-      <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center sm:p-4 bg-black/60 backdrop-blur-sm" onClick={onClose}>
+      <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center sm:p-4 bg-black/60 backdrop-blur-sm" onClick={guardBackdrop(onClose)}>
         <motion.div
           initial={{ y: 40, opacity: 0 }}
           animate={{ y: 0, opacity: 1 }}

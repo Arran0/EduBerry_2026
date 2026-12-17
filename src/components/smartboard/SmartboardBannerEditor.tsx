@@ -1,5 +1,6 @@
 'use client'
 
+import { guardBackdrop } from '@/lib/modalGuard'
 import React, { useState } from 'react'
 import { createPortal } from 'react-dom'
 import { motion } from 'framer-motion'
@@ -47,7 +48,7 @@ export default function SmartboardBannerEditor({
 
   return createPortal(
     <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-slate-900/50 backdrop-blur-sm p-0 sm:p-4"
-      onClick={e => { if (e.target === e.currentTarget) onClose() }}>
+      onClick={guardBackdrop(onClose, true)}>
       <motion.div
         initial={{ opacity: 0, y: 24 }} animate={{ opacity: 1, y: 0 }}
         className="bg-white w-full sm:max-w-md sm:rounded-2xl rounded-t-2xl shadow-2xl flex flex-col max-h-[92dvh]"

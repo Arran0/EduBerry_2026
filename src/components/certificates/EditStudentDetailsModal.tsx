@@ -1,5 +1,7 @@
 'use client'
 
+import { guardBackdrop } from '@/lib/modalGuard'
+import { useDiscardGuard } from '@/components/ui/DiscardPrompt'
 import React, { useEffect, useState } from 'react'
 import { motion } from 'framer-motion'
 import { IdCard, X, Save, Loader2 } from 'lucide-react'
@@ -153,10 +155,12 @@ export default function EditStudentDetailsModal({
     onClose()
   }
 
+  const guard = useDiscardGuard(onClose)
+
   return (
     <motion.div
       initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
-      onClick={onClose}
+      onClick={guardBackdrop(onClose)}
       className="fixed inset-0 z-50 flex items-end sm:items-center justify-center sm:p-4 bg-black/60 backdrop-blur-sm"
     >
       <motion.div
@@ -165,7 +169,7 @@ export default function EditStudentDetailsModal({
         exit={{ y: 40, opacity: 0 }}
         transition={{ type: 'spring', damping: 25, stiffness: 300 }}
         className="bg-white shadow-2xl w-full sm:max-w-2xl flex flex-col max-h-[92dvh] sm:max-h-[88vh] rounded-t-3xl sm:rounded-3xl overflow-hidden"
-        onClick={e => e.stopPropagation()}
+        onClick={e => e.stopPropagation()} {...guard.trackEdits}
       >
           <div className="bg-[#27272A] px-6 pt-3 pb-4 flex-shrink-0">
             <div className="w-10 h-1 bg-white/30 rounded-full mx-auto mb-3 sm:hidden" />
@@ -177,7 +181,7 @@ export default function EditStudentDetailsModal({
                   <p className="text-xs text-white/60">{studentName}</p>
                 </div>
               </div>
-              <button onClick={onClose} className="p-1.5 bg-white/10 hover:bg-white/20 rounded-lg transition-colors">
+              <button onClick={guard.requestClose} aria-label="Close" className="p-1.5 bg-white/10 hover:bg-white/20 rounded-lg transition-colors">
                 <X size={18} className="text-white" />
               </button>
             </div>
@@ -287,6 +291,7 @@ export default function EditStudentDetailsModal({
             </button>
           </div>
       </motion.div>
+      {guard.prompt}
     </motion.div>
   )
 }

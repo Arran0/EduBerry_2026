@@ -11,6 +11,7 @@
 // inserts them all in one shot via the exam mode's own scoring engine.
 // ============================================================
 
+import { guardBackdrop } from '@/lib/modalGuard'
 import React, { useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { motion, AnimatePresence } from 'framer-motion'
@@ -325,7 +326,7 @@ export default function ExcelQuestionImportModal({
         exit={{ opacity: 0 }}
         transition={{ duration: 0.18 }}
         className="fixed inset-0 z-[60] flex items-end sm:items-center sm:justify-center sm:p-4 bg-black/50 backdrop-blur-sm"
-        onClick={handleClose}
+        onClick={guardBackdrop(handleClose)}
       >
         <motion.div
           initial={{ y: '100%', opacity: 0.6 }}

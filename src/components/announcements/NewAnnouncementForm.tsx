@@ -1,5 +1,7 @@
 'use client'
 
+import { guardBackdrop } from '@/lib/modalGuard'
+import { useDiscardGuard } from '@/components/ui/DiscardPrompt'
 import React, { useState, useMemo, useEffect, useRef } from 'react'
 import { createPortal } from 'react-dom'
 import { motion, AnimatePresence } from 'framer-motion'
@@ -221,6 +223,7 @@ export default function NewAnnouncementForm({
     // starts its exit animation — prevents portaled dropdowns from lingering.
     requestAnimationFrame(() => onClose())
   }
+  const guard = useDiscardGuard(handleClose, { open: isOpen })
 
   // ── Homeroom search ───────────────────────────────────────────────────────
   useEffect(() => {
@@ -472,7 +475,7 @@ export default function NewAnnouncementForm({
           exit={{ opacity: 0 }}
           transition={{ duration: 0.18 }}
           className="fixed inset-0 z-50 flex items-end sm:items-center sm:justify-center sm:p-4 bg-black/50 backdrop-blur-sm"
-          onClick={handleClose}
+          onClick={guardBackdrop(handleClose)}
         >
           <motion.div
             initial={{ y: '100%' }}
@@ -481,6 +484,7 @@ export default function NewAnnouncementForm({
             transition={{ type: 'tween', duration: 0.42, ease: [0.32, 0.72, 0, 1] }}
             className="bg-white rounded-t-3xl sm:rounded-3xl shadow-2xl w-full sm:max-w-2xl flex flex-col max-h-[88svh] sm:max-h-[90vh] overflow-hidden"
             onClick={e => e.stopPropagation()}
+            {...guard.trackEdits}
           >
             {/* Gradient accent bar + header */}
             <div className="flex-shrink-0 border-b border-slate-100">
@@ -491,7 +495,8 @@ export default function NewAnnouncementForm({
                   New Announcement
                 </h2>
                 <button
-                  onClick={handleClose}
+                  onClick={guard.requestClose}
+                  aria-label="Close"
                   className="p-2 text-slate-400 hover:text-slate-600 hover:bg-slate-100 rounded-lg transition-colors"
                 >
                   <X size={18} />
@@ -1073,6 +1078,7 @@ export default function NewAnnouncementForm({
               </button>
             </form>
           </motion.div>
+          {guard.prompt}
         </motion.div>
       )}
     </AnimatePresence>

@@ -1,5 +1,6 @@
 'use client'
 
+import { guardBackdrop } from '@/lib/modalGuard'
 import React, { useState, useEffect, useCallback, useRef } from 'react'
 import { motion } from 'framer-motion'
 import { X, CreditCard, QrCode, AlertCircle, CheckCircle2, Loader2, ShieldCheck } from 'lucide-react'
@@ -148,7 +149,7 @@ export default function PayFeeModal({ fee, payable, onClose, onPaid }: PayFeeMod
     <motion.div
       initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
       className="fixed inset-0 z-50 flex items-end sm:items-center justify-center sm:p-4 bg-black/50 backdrop-blur-sm"
-      onClick={onClose}
+      onClick={guardBackdrop(onClose)}
     >
       <motion.div
         initial={{ y: 40, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ y: 40, opacity: 0 }}

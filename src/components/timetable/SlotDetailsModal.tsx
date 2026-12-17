@@ -1,6 +1,6 @@
 'use client'
 
-import React, { useMemo, useState } from 'react'
+import React, { useEffect, useMemo, useRef, useState } from 'react'
 import {
   Pin, PinOff, Layers, Users, DoorOpen, GraduationCap,
   Trash2, Pencil, Ban, CalendarClock, Check, Repeat, Undo2,
@@ -114,6 +114,12 @@ export default function SlotDetailsModal({
 
   type Panel = { mode: 'edit' | 'replace'; entry: PlacedEntry | null } | null
   const [panel, setPanel] = useState<Panel>(null)
+  // An open edit or replace form makes this a form (an outside click never
+  // closes it); a changed pick makes it ask before closing. The pickers are
+  // buttons, not fields, so the shell can't see either on its own.
+  const [panelDirty, setPanelDirty] = useState(false)
+  useEffect(() => { setPanelDirty(false) }, [panel])
+  const markDirty = () => setPanelDirty(true)
 
   const subjectOptions: SmartOption[] = useMemo(
     () => subjects.map((s) => ({
@@ -135,6 +141,8 @@ export default function SlotDetailsModal({
   return (
     <ModalShell
       onClose={onClose}
+      form={panel !== null ? true : undefined}
+      dirty={panel !== null && panelDirty ? true : undefined}
       size="lg"
       sharp
       glass
@@ -238,6 +246,7 @@ export default function SlotDetailsModal({
             roomOptions={roomOptions}
             teachers={teachers}
             onCancel={() => setPanel(null)}
+            onDirty={markDirty}
             onSubmit={(subjectId, teacherIds, roomId) =>
               onSave(panel.entry?.groupId ?? null, subjectId, teacherIds, roomId)}
           />
@@ -251,6 +260,7 @@ export default function SlotDetailsModal({
             roomOptions={roomOptions}
             teachers={teachers}
             onCancel={() => setPanel(null)}
+            onDirty={markDirty}
             onSubmit={(draft) => onSaveOverride(draft)}
           />
         )}
@@ -380,8 +390,15 @@ function Line({ icon: Icon, children }: { icon: React.ElementType; children: Rea
 
 // ── Edit the weekly lesson ───────────────────────────────────
 
+/** Calls onDirty once the form's values differ from what it opened with. */
+function useReportChange(values: unknown[], onDirty?: () => void) {
+  const now = JSON.stringify(values)
+  const initial = useRef(now)
+  useEffect(() => { if (now !== initial.current) onDirty?.() }, [now, onDirty])
+}
+
 function LessonForm({
-  entry, groupName, subjectOptions, roomOptions, teachers, onCancel, onSubmit,
+  entry, groupName, subjectOptions, roomOptions, teachers, onCancel, onDirty, onSubmit,
 }: {
   entry: PlacedEntry | null
   groupName?: (groupId: string) => string | undefined
@@ -389,11 +406,13 @@ function LessonForm({
   roomOptions: SmartOption[]
   teachers: UserProfile[]
   onCancel: () => void
+  onDirty?: () => void
   onSubmit: (subjectId: string, teacherIds: string[], roomId: string | null) => void
 }) {
   const [subjectId, setSubjectId] = useState(entry?.subjectId ?? '')
   const [teacherIds, setTeacherIds] = useState<string[]>(entry ? teacherIdsOf(entry) : [])
   const [roomId, setRoomId] = useState(entry?.roomId ?? '')
+  useReportChange([subjectId, teacherIds, roomId], onDirty)
 
   return (
     <form
@@ -421,7 +440,7 @@ function LessonForm({
 // ── Replace on a date ────────────────────────────────────────
 
 function ReplaceForm({
-  entry, day, subjectOptions, roomOptions, teachers, onCancel, onSubmit,
+  entry, day, subjectOptions, roomOptions, teachers, onCancel, onDirty, onSubmit,
 }: {
   entry: PlacedEntry | null
   day: Weekday
@@ -429,6 +448,7 @@ function ReplaceForm({
   roomOptions: SmartOption[]
   teachers: UserProfile[]
   onCancel: () => void
+  onDirty?: () => void
   onSubmit: (draft: OverrideDraft) => void
 }) {
   // The cell is a Tuesday period, so the date that needs replacing is almost
@@ -440,6 +460,7 @@ function ReplaceForm({
   const [teacherIds, setTeacherIds] = useState<string[]>(entry ? teacherIdsOf(entry) : [])
   const [roomId, setRoomId] = useState(entry?.roomId ?? '')
   const [note, setNote] = useState('')
+  useReportChange([date, span, kind, subjectId, teacherIds, roomId, note], onDirty)
 
   const wrongWeekday = useMemo(() => {
     const d = new Date(`${date}T12:00:00`)
