@@ -11,6 +11,7 @@ import Avatar from '@/components/Avatar'
 import StudentCalendarModal from '@/components/attendance/StudentCalendarModal'
 import StudentHolidayNotice from '@/components/attendance/StudentHolidayNotice'
 import RegisterMarkLine, { RegisterMarkText } from '@/components/attendance/RegisterMarkLine'
+import RegisterScan from '@/components/attendance/qr/RegisterScan'
 import { Homeroom, HomeroomClassTeacher, searchHomerooms } from '@/lib/homerooms'
 import {
   AttendanceStatus,
@@ -336,6 +337,14 @@ function InlineSheet({
   const toggleOverride = (sid: string) =>
     setRows(prev => prev.map(r => r.student.id === sid ? { ...r, overrideLeave: !r.overrideLeave } : r))
 
+  // A card scanned from the camera button is already saved: the row shows it
+  // as saved, and the "marked by" line catches up.
+  const onScanned = useCallback((sid: string, status: AttendanceStatus) => {
+    setRows(prev => prev.map(r => r.student.id === sid ? { ...r, status, changed: false } : r))
+    setSavedCount(n => n + 1)
+    onSaved?.()
+  }, [onSaved])
+
   const markAllPresent = () =>
     setRows(prev => prev.map(r => (!r.leaveLinked || r.overrideLeave) ? { ...r, status: 'present', changed: true } : r))
 
@@ -408,6 +417,13 @@ function InlineSheet({
 
         <div className="flex-1" />
         {hasChanges && <span className="text-[11px] text-amber-600 font-semibold flex-shrink-0">Unsaved</span>}
+        <RegisterScan
+          homeroomId={homeroom.id}
+          homeroomName={homeroom.name}
+          show={date === todayString()}
+          onMarked={onScanned}
+          buttonClassName="w-8 h-8 bg-white text-slate-700 ring-1 ring-slate-900/10 hover:bg-slate-50"
+        />
         <button
           onClick={markAllPresent}
           disabled={loading || rows.length === 0}

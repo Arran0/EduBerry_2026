@@ -1876,3 +1876,15 @@ body:has(.pro-chrome) .modal-portal.modal-portal .icon-chip {
 .leaflet-container {
   isolation: isolate;
 }
+
+/* The QR scanner's sweep inside its frame (components/attendance/qr/ScanSheet). */
+@keyframes qr-scanline {
+  0%   { top: 12%; opacity: 0; }
+  12%  { opacity: 1; }
+  88%  { opacity: 1; }
+  100% { top: 88%; opacity: 0; }
+}
+.qr-scanline { animation: qr-scanline 1.8s cubic-bezier(0.45, 0, 0.55, 1) infinite; }
+@media (prefers-reduced-motion: reduce) {
+  .qr-scanline { animation: none; display: none; }
+}

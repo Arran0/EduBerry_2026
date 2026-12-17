@@ -17,6 +17,10 @@
 //   Calendars        — holiday lists for every class or chosen groups; the
 //                      register shows the holiday on those days.
 //
+// QR — the school's QR attendance switch and the printable QR cards; the
+//   camera buttons sit on the class register and the staff report
+//   (attendance_qr_cards.sql).
+//
 // Reports — the late, absence and time tracking documents, for school staff
 //   and support staff (they were the Documents button on the staff
 //   attendance page, which offered no support staff).
@@ -34,7 +38,7 @@ import React, { useEffect, useMemo, useState } from 'react'
 import dynamic from 'next/dynamic'
 import {
   X, Ban, CalendarOff, Clock, Clock3, EyeOff, Loader2, Pencil, Plus, Repeat, Trash2, Users, CalendarClock, Briefcase,
-  GraduationCap, FileText, History, HardHat, AlarmClock, UserX, Timer, ChevronRight, Check, Minus,
+  GraduationCap, FileText, History, HardHat, AlarmClock, UserX, Timer, ChevronRight, Check, Minus, QrCode, Printer,
 } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import ProtectedLayout from '@/components/ProtectedLayout'
@@ -59,6 +63,8 @@ import {
   AttendanceAudience, AttendanceGroup, HolidayCalendar, fetchAttendanceGroups, fetchHolidayCalendars,
 } from '@/lib/attendanceCalendars'
 import { AdminPage, AX, EmptyLine, Panel, PageLoading, SaveButton, SearchField, Switch } from '@/components/admin/ui'
+import { fetchQrEnabled, saveQrEnabled } from '@/lib/attendanceQr'
+import { fetchBranding } from '@/lib/pageConfig'
 import AttendanceGroupsPanel from '@/components/attendance/AttendanceGroupsPanel'
 import HolidayCalendarsPanel from '@/components/attendance/HolidayCalendarsPanel'
 
@@ -66,6 +72,7 @@ const DayTimingModal = dynamic(() => import('@/components/attendance/DayTimingMo
 const HolidayModal = dynamic(() => import('@/components/attendance/HolidayModal'), { ssr: false })
 const NonWorkingDayModal = dynamic(() => import('@/components/attendance/NonWorkingDayModal'), { ssr: false })
 const ReportsModal = dynamic(() => import('@/components/attendance/reports/ReportsModal'), { ssr: false })
+const QrCardSheet = dynamic(() => import('@/components/attendance/qr/QrCardSheet'), { ssr: false })
 
 const WEEKDAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
 
@@ -127,8 +134,8 @@ export default function AttendanceRulesPage() {
 
 const HALF_STORAGE_KEY = 'attendance-rules-half'
 
-type Part = AttendanceAudience | 'reports'
-const isPart = (v: string | null): v is Part => v === 'staff' || v === 'student' || v === 'reports'
+type Part = AttendanceAudience | 'reports' | 'qr'
+const isPart = (v: string | null): v is Part => v === 'staff' || v === 'student' || v === 'reports' || v === 'qr'
 
 /** The Staff / Students / Reports switch. The choice is remembered per browser, and `?for=student` or `?for=reports` opens on that part. */
 function AttendanceHalves() {
@@ -152,11 +159,12 @@ function AttendanceHalves() {
     { key: 'staff', label: 'Staff attendance', short: 'Staff', icon: Briefcase },
     { key: 'student', label: 'Student attendance', short: 'Students', icon: GraduationCap },
     { key: 'reports', label: 'Reports', short: 'Reports', icon: FileText },
+    { key: 'qr', label: 'QR cards', short: 'QR', icon: QrCode },
   ]
 
   return (
     <div className="space-y-4 sm:space-y-5">
-      <div role="tablist" aria-label="Attendance settings for" className={`${AX.sheet} p-1 grid grid-cols-3 gap-1 sm:inline-grid sm:w-auto`}>
+      <div role="tablist" aria-label="Attendance settings for" className={`${AX.sheet} p-1 grid grid-cols-4 gap-1 sm:inline-grid sm:grid-cols-4 sm:w-auto`}>
         {tabs.map(t => {
           const on = half === t.key
           const Icon = t.icon
@@ -166,7 +174,7 @@ function AttendanceHalves() {
               role="tab"
               aria-selected={on}
               onClick={() => choose(t.key)}
-              className={`inline-flex items-center justify-center gap-2 h-10 px-5 rounded-lg text-[13.5px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#B8983C]/60 ${
+              className={`inline-flex items-center justify-center gap-1.5 sm:gap-2 h-10 px-2 sm:px-5 rounded-lg text-[13.5px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#B8983C]/60 ${
                 on ? 'bg-[#27272A] text-[#F5F5F5] border-b-2 border-[#B8983C]' : 'text-[#52525B] hover:bg-[#F5F5F5]'
               }`}
             >
@@ -177,7 +185,7 @@ function AttendanceHalves() {
           )
         })}
       </div>
-      {half === 'staff' ? <StaffAttendanceBody /> : half === 'student' ? <StudentAttendanceBody /> : <ReportsBody />}
+      {half === 'staff' ? <StaffAttendanceBody /> : half === 'student' ? <StudentAttendanceBody /> : half === 'qr' ? <QrBody /> : <ReportsBody />}
     </div>
   )
 }
@@ -780,6 +788,73 @@ function ReportsBody() {
       {open && clock.today && (
         <ReportsModal onClose={() => setOpen(null)} todayStr={clock.today} teams={teams} initialKind={open} />
       )}
+    </div>
+  )
+}
+
+/**
+ * QR attendance (attendance_qr_cards.sql, from EdZee 0093): the school's
+ * switch and the cards. The QR has no page of its own: a small camera button
+ * sits on the class register and the staff report, and this switch takes
+ * every one of them away.
+ */
+function QrBody() {
+  const [enabled, setEnabled] = useState<boolean | null>(null)
+  const [saving, setSaving] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const [schoolName, setSchoolName] = useState('')
+
+  useEffect(() => {
+    fetchQrEnabled().then(setEnabled)
+    fetchBranding().then(b => setSchoolName(b.schoolName))
+  }, [])
+
+  async function toggle() {
+    if (enabled === null) return
+    const next = !enabled
+    setSaving(true); setError(null)
+    const res = await saveQrEnabled(next)
+    setSaving(false)
+    if (!res.success) { setError(res.error ?? 'Could not save'); return }
+    setEnabled(next)
+  }
+
+  const places: { where: string; who: string; what: string }[] = [
+    { where: 'Class register', who: 'Teachers, coordinators, the principal, admins', what: 'Present, late, half day or absent, for that class, today' },
+    { where: 'Staff attendance report', who: 'Admins and the principal', what: 'Check in or out, or set the day; support staff too' },
+  ]
+
+  return (
+    <div className="space-y-4 sm:space-y-5">
+      <Panel
+        icon={QrCode}
+        title="QR attendance"
+        description="A small camera button on the class register and the staff attendance report. A card shows who it is before anything is marked, or marks at once when the person scanning turns on Mark at once."
+        action={enabled === null
+          ? <Loader2 size={16} className="animate-spin text-[#A1A1AA]" />
+          : <Switch on={enabled} onChange={toggle} disabled={saving} label="QR attendance" />}
+      >
+        <p className={`text-[13px] font-semibold ${enabled === false ? 'text-[#71717A]' : 'text-[#18181B]'}`}>
+          {enabled === null ? 'Loading…' : enabled ? 'On: the camera buttons show for whoever may scan.' : 'Off: every camera button is hidden and QR cards are refused.'}
+        </p>
+        {error && <p role="alert" className="mt-1 text-[12.5px] text-red-700">{error}</p>}
+        <ul className="mt-3 grid grid-cols-1 md:grid-cols-2 gap-2">
+          {places.map(p => (
+            <li key={p.where} className={`rounded-lg border border-[#E4E4E7] bg-[#FAFAFA] px-3 py-2.5 ${enabled === false ? 'opacity-55' : ''}`}>
+              <p className="text-[13px] font-semibold text-[#18181B]">{p.where}</p>
+              <p className="text-[12px] text-[#52525B] mt-0.5">{p.what}</p>
+              <p className="text-[11.5px] text-[#A1A1AA] mt-1">{p.who}</p>
+            </li>
+          ))}
+        </ul>
+        <p className={`${AX.hint} mt-3`}>
+          Admins, principals, coordinators and teachers may scan; smart boards and students never. A staff check-in by QR is the person&apos;s own punch, with the cutoffs and the five-minute gap, and no location needed. Each person&apos;s own QR is in their Profile.
+        </p>
+      </Panel>
+
+      <Panel icon={Printer} title="QR cards" description="Print cards for a class, the staff or the support staff. A lost card is replaced here, and the old one stops working at once.">
+        <QrCardSheet canReissue schoolName={schoolName} />
+      </Panel>
     </div>
   )
 }

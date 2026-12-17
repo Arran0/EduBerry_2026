@@ -35,6 +35,7 @@ import {
   recomputePendingAttendance,
 } from '@/lib/attendance'
 import { useSchoolClock } from '@/hooks/useSchoolClock'
+import StaffScan from '@/components/attendance/qr/StaffScan'
 import { fetchTeamsForDropdown, fetchTeamStaffById } from '@/lib/teams'
 import type { TeamRoster } from '@/lib/teams'
 import { fetchStaffIdsWithLeaveOnDate } from '@/lib/leave'
@@ -793,6 +794,13 @@ export default function AllStaffAttendanceReport({
     setSavingId(null)
   }, [date, viewerId, loadRecords, hasFixedRoster, onChanged])
 
+  // A card scanned from the camera button: the day reloads quietly, and the
+  // support staff list with it (the page's refresh key).
+  const onScanned = useCallback(() => {
+    void loadRecords({ silent: true })
+    onChanged?.()
+  }, [loadRecords, onChanged])
+
   const teamOptions: SmartOption[] = useMemo(
     () => teams.map(t => ({ value: t.id, label: t.name })),
     [teams]
@@ -853,15 +861,23 @@ export default function AllStaffAttendanceReport({
           </div>
         </div>
 
-        <DateToggler
-          value={date}
-          onChange={pickDate}
-          max={todayStr}
-          todayStr={todayStr}
-          className="inline-flex flex-shrink-0 h-8 sm:h-9 justify-self-end lg:order-last"
-          size="sm"
-          glass
-        />
+        <div className="flex items-center gap-2 justify-self-end lg:order-last">
+          {/* Staff and support staff QR cards, today, for an admin or the principal. */}
+          <StaffScan
+            show={(viewerRole === 'admin' || viewerRole === 'principal') && date === todayStr}
+            onMarked={onScanned}
+            buttonClassName="w-8 h-8 sm:w-9 sm:h-9 bg-white/80 text-slate-700 ring-1 ring-slate-900/10 hover:bg-white shadow-sm"
+          />
+          <DateToggler
+            value={date}
+            onChange={pickDate}
+            max={todayStr}
+            todayStr={todayStr}
+            className="inline-flex flex-shrink-0 h-8 sm:h-9"
+            size="sm"
+            glass
+          />
+        </div>
 
         {/* Staff ⇄ Support. Support staff never appear in the staff list or its
             counts, and vice versa — this switches the whole body, not a filter

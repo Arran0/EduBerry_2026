@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect, useRef } from 'react'
 import ProtectedLayout from '@/components/ProtectedLayout'
+import MyAttendanceQr from '@/components/attendance/qr/MyAttendanceQr'
 import { useAuth } from '@/contexts/AuthContext'
 import { getDisplayRole, getRoleBadgeColor, supabase } from '@/lib/supabase'
 import { roundMark } from '@/lib/reportCardGrading'
@@ -248,6 +249,10 @@ export default function ProfilePage() {
                   <p className="font-medium text-slate-700 text-sm">{getDisplayRole(profile)}</p>
                 </div>
               </div>
+              {/* The card a scanner reads (smart boards have none). */}
+              {profile.role !== 'smartboard' && (
+                <MyAttendanceQr userId={profile.id} name={profile.full_name || 'User'} role={profile.role} />
+              )}
               {profile.created_at && (
                 <div className="flex items-center gap-3 bg-slate-50 rounded-2xl px-5 py-4">
                   <Calendar size={18} className="text-amber-500 flex-shrink-0" />
