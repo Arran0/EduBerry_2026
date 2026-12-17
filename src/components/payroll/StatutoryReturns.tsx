@@ -3,6 +3,7 @@
 import React, { useState, useEffect, useMemo } from 'react'
 import { Download, AlertTriangle, Building2, FileText } from 'lucide-react'
 import { PUI, inr } from './ui'
+import { SmoothHeight } from '@/components/ui/Grow'
 import { fetchStatutoryConfig, DEFAULT_STATUTORY_CONFIG, type StatutoryConfig } from '@/lib/statutory'
 import {
   ecrTextContent, ecrCsvContent, downloadTextFile, downloadEpfWageSheet,
@@ -54,12 +55,16 @@ export default function StatutoryReturns({ run, lines }: { run: RunRow; lines: R
     [loading, lines, locations, config, identities],
   )
 
-  if (loading) return <div className={`${PUI.card} h-40 animate-pulse`} />
+  // Both returns put a SmoothHeight in the same place, so React keeps the one
+  // instance and the returns grow from their placeholder (design language,
+  // "grow").
+  if (loading) return <SmoothHeight><div className={`${PUI.card} h-40 animate-pulse`} /></SmoothHeight>
 
   const slug = statutoryPeriodSlug(run.period_month, run.period_year)
 
   return (
-    <div className="space-y-3">
+    <SmoothHeight>
+    <div className="space-y-3 animate-fade-in">
       <p className="text-[11px] text-[#A1A1AA] leading-relaxed">
         Every figure below is read from this run — the wage bases the engine used and the contributions it
         deducted — not recalculated. {returns.length > 1
@@ -81,6 +86,7 @@ export default function StatutoryReturns({ run, lines }: { run: RunRow; lines: R
         <EstablishmentCard key={r.location?.id ?? `unlocated-${i}`} ret={r} slug={slug} />
       ))}
     </div>
+    </SmoothHeight>
   )
 }
 

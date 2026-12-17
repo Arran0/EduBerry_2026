@@ -66,14 +66,24 @@ export default function HiddenMembersSettings() {
       </p>
       <SearchField value={query} onChange={setQuery} placeholder="Search staff, drivers or support staff" className="mb-2.5" />
       <div className="fx-card divide-y divide-[#EEEAE1] max-h-80 overflow-y-auto">
+        {/* Placeholder people at the real row size; the list fades in over them
+            (design language, "grow"). */}
         {loading ? (
-          <p className="text-[13px] text-slate-500 py-4 text-center">Loading…</p>
+          Array.from({ length: 6 }, (_, i) => (
+            <div key={i} className="flex items-center gap-3 px-3.5 py-2.5" aria-hidden>
+              <div className="flex-1 min-w-0 space-y-1.5 py-0.5">
+                <div className="skeleton h-3.5 w-36 max-w-full rounded" />
+                <div className="skeleton h-3 w-52 max-w-full rounded" />
+              </div>
+              <div className="skeleton h-[28px] w-[46px] rounded-full flex-shrink-0" />
+            </div>
+          ))
         ) : filtered.length === 0 ? (
-          <p className="text-[13px] text-slate-500 py-4 text-center">Nobody matches.</p>
+          <p className="text-[13px] text-slate-500 py-4 text-center animate-fade-in">Nobody matches.</p>
         ) : filtered.map(p => {
           const isHidden = hidden.has(p.id)
           return (
-            <div key={p.id} className="flex items-center gap-3 px-3.5 py-2.5">
+            <div key={p.id} className="flex items-center gap-3 px-3.5 py-2.5 animate-fade-in">
               <div className="flex-1 min-w-0">
                 <p className="text-[13.5px] font-medium text-slate-900 break-words">{p.full_name}</p>
                 <p className="text-[12px] text-slate-500 break-all">

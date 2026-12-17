@@ -309,6 +309,9 @@ export default function ReportsSection() {
         ))}
       </div>
 
+      {/* The report fades in over its skeleton rows; the popup is a fixed
+          height, so nothing below it moves (design language, "grow"). */}
+      <div key={loading ? 'loading' : tab} className={loading ? '' : 'animate-fade-in'}>
       {loading ? (
         <Sheet><SheetRowSkeleton /><SheetRowSkeleton /><SheetRowSkeleton /></Sheet>
       ) : tab === 'ontime' ? (
@@ -446,6 +449,7 @@ export default function ReportsSection() {
           </Sheet>
         </div>
       )}
+      </div>
 
       <p className="text-[11px] leading-snug text-[#94A0B1] flex items-start gap-1.5">
         <Gauge size={11} className="mt-0.5 flex-shrink-0" />

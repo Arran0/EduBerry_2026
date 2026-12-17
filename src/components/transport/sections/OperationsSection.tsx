@@ -25,6 +25,7 @@ import {
   Loader2, Phone, Radio, RefreshCw, ShieldAlert, Users, WifiOff, Wallet, X, Clock, Gauge,
 } from 'lucide-react'
 import Modal from '../BusModal'
+import { SmoothHeight } from '@/components/ui/Grow'
 import { supabase } from '@/lib/supabase'
 import { fmtINR, fmtINRExact } from '@/lib/formatMoney'
 import {
@@ -449,25 +450,31 @@ export default function OperationsSection({ onOpenPanel, onOpenFees, onSetSchool
               </span>
             </div>
 
-            <div className="px-1.5 sm:px-2 pb-1.5 sm:pb-2" onMouseLeave={() => setHoverRunId(null)}>
+            {/* The trips grow from their skeleton rows (design language, "grow"). */}
+            <SmoothHeight className="px-1.5 sm:px-2 pb-1.5 sm:pb-2">
+            <div onMouseLeave={() => setHoverRunId(null)}>
               {loading ? (
                 <div className="space-y-1.5 p-2">
                   {[0, 1, 2].map(i => <div key={i} className="h-14 rounded-xl bg-slate-100/80 animate-pulse" />)}
                 </div>
               ) : !inSession ? (
-                <EmptyNote
-                  icon={CalendarRange}
-                  title={`Today is outside ${session?.code ?? 'this session'}`}
-                  detail="Live trips run in the session today falls in. Switch the session on the banner back to the current one to watch them; this session's finished trips are in Replay and its figures in Reports."
-                />
+                <div className="animate-fade-in">
+                  <EmptyNote
+                    icon={CalendarRange}
+                    title={`Today is outside ${session?.code ?? 'this session'}`}
+                    detail="Live trips run in the session today falls in. Switch the session on the banner back to the current one to watch them; this session's finished trips are in Replay and its figures in Reports."
+                  />
+                </div>
               ) : runs.length === 0 ? (
-                <EmptyNote
-                  icon={Bus}
-                  title="No trips today"
-                  detail="Trips are created from the route schedules overnight, and again automatically when this screen finds none. If this stays empty, no route has a schedule for today — add one in Configuration."
-                />
+                <div className="animate-fade-in">
+                  <EmptyNote
+                    icon={Bus}
+                    title="No trips today"
+                    detail="Trips are created from the route schedules overnight, and again automatically when this screen finds none. If this stays empty, no route has a schedule for today — add one in Configuration."
+                  />
+                </div>
               ) : (
-                <ul className="space-y-1 max-h-[30rem] overflow-y-auto pr-0.5">
+                <ul className="space-y-1 max-h-[30rem] overflow-y-auto pr-0.5 animate-fade-in">
                   {sortedRuns.map(r => (
                     <TripRow
                       key={r.id}
@@ -482,6 +489,7 @@ export default function OperationsSection({ onOpenPanel, onOpenFees, onSetSchool
                 </ul>
               )}
             </div>
+            </SmoothHeight>
           </Content>
 
           {/* Needs attention */}
@@ -497,14 +505,23 @@ export default function OperationsSection({ onOpenPanel, onOpenFees, onSetSchool
                 ) : null}
               />
             </div>
-            {attention.length === 0 && alerts.length === 0 ? (
-              <EmptyNote
-                icon={Check}
-                title="Nothing needs attention"
-                detail="Silent buses, delays, deviations, children who didn't board and bus-vs-class clashes all surface here when they happen."
-              />
+            {/* Skeleton cards until the first read, not "nothing" that then
+                jumps to a list (design language, "grow"). */}
+            <SmoothHeight>
+            {loading ? (
+              <div className="space-y-2 px-3 pb-3">
+                {[0, 1].map(i => <div key={i} className="h-16 rounded-xl bg-slate-100/80 animate-pulse" />)}
+              </div>
+            ) : attention.length === 0 && alerts.length === 0 ? (
+              <div className="animate-fade-in">
+                <EmptyNote
+                  icon={Check}
+                  title="Nothing needs attention"
+                  detail="Silent buses, delays, deviations, children who didn't board and bus-vs-class clashes all surface here when they happen."
+                />
+              </div>
             ) : (
-              <div className="flex-1 max-h-[36rem] space-y-2 overflow-y-auto px-3 pb-3">
+              <div className="flex-1 max-h-[36rem] space-y-2 overflow-y-auto px-3 pb-3 animate-fade-in">
                 <AnimatePresence initial={false}>
                   {criticalAlerts.map(a => (
                     <AlertCard key={a.id} alert={a}
@@ -538,6 +555,7 @@ export default function OperationsSection({ onOpenPanel, onOpenFees, onSetSchool
                 )}
               </div>
             )}
+            </SmoothHeight>
           </Content>
         </div>
       </GlassPanel>

@@ -22,6 +22,8 @@ import { useFeePermissions } from '@/hooks/useFeePermissions'
 import { ADMIN, fmtDay, inr } from '@/components/fees/ui'
 import { CELL, Col, Empty, List, ListHead, Notice, Row } from '@/components/fees/shell'
 import { DocNo, FeeDeck, FilterMenu, ResetChip } from '@/components/fees/glass'
+import { DeckSkeleton, ListSkeleton } from '@/components/fees/skeletons'
+import { GrowIn } from '@/components/ui/Grow'
 import NoAccess from '@/components/fees/NoAccess'
 import BillSheet, { BillChips } from '@/components/fees/BillSheet'
 import { gradeLabel } from '@/lib/grades'
@@ -108,7 +110,7 @@ export default function BillsSection({ filters, onFiltersChange, onChanged, onRe
   const isDefault = sameFilters(filters, DEFAULT_BILL_FILTERS)
   const range = periodRange(filters.period, filters.custom)
 
-  if (perms.loading) return <div className="p-10 flex justify-center"><Loader2 className="animate-spin text-slate-400" /></div>
+  if (perms.loading) return <DeckSkeleton />
   if (!perms.canAny('fees.collect', 'fees.profile.view')) return <NoAccess what="see the bills" />
 
   const statusValue = [...filters.pay, ...filters.timing]
@@ -249,13 +251,15 @@ export default function BillsSection({ filters, onFiltersChange, onChanged, onRe
           {loading && data && <Loader2 size={13} className="animate-spin text-slate-400 self-center" />}
         </div>
 
-        {error && <Notice tone="error">{error}</Notice>}
+        <GrowIn show={!!error}><Notice tone="error">{error}</Notice></GrowIn>
 
         {/* ── The bills ────────────────────────────────────────────────── */}
+        {/* The rows' skeleton, then the rows fading in; the page's
+            SmoothHeight eases the deck between them (design language, "grow"). */}
         {loading && !data ? (
-          <div className="fx-card py-16 flex justify-center"><Loader2 className="animate-spin text-slate-400" /></div>
+          <ListSkeleton className="!mx-0 sm:!mx-0 max-sm:!border-x" />
         ) : !data || data.rows.length === 0 ? (
-          <div className="fx-card">
+          <div className="fx-card animate-fade-in">
             <Empty>
               {isDefault
                 ? 'Nothing has been paid against a bill today yet.'
@@ -274,7 +278,7 @@ export default function BillsSection({ filters, onFiltersChange, onChanged, onRe
             </div>
           </div>
         ) : (
-          <List className="!mx-0 sm:!mx-0 max-sm:!border-x">
+          <List className="!mx-0 sm:!mx-0 max-sm:!border-x animate-fade-in">
             <ListHead cols={BILL_COLS}>
               <Col>Student</Col>
               <Col>Bill</Col>

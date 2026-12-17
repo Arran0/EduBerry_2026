@@ -26,6 +26,7 @@ import { useFeePermissions } from '@/hooks/useFeePermissions'
 import { CHIP, FEE_ICON, fmtDate, fmtDay, inr } from '@/components/fees/ui'
 import { Btn, CELL, Col, Empty, FeeScreen, List, ListHead, Notice, Row, StatStrip, TAP, TitledPanel } from '@/components/fees/shell'
 import NoAccess from '@/components/fees/NoAccess'
+import { AccountSkeleton, FeeScreenSkeleton, SmoothBleed } from '@/components/fees/skeletons'
 import BillSheet, { BillChips } from '@/components/fees/BillSheet'
 import { CounterPayment, TakenPanel } from '@/components/fees/CounterPayment'
 import { DEFAULT_FEE_SETTINGS, fetchFeeSettings, type PaymentRuleSettings } from '@/lib/fees/settings'
@@ -172,7 +173,7 @@ function ProfileInner() {
   })
 
   if (perms.loading) {
-    return <div className="p-10 flex justify-center"><Loader2 className="animate-spin text-slate-400" /></div>
+    return <FeeScreenSkeleton><AccountSkeleton /></FeeScreenSkeleton>
   }
   if (!perms.can('fees.profile.view')) return <NoAccess what="see student fee profiles" />
 
@@ -202,17 +203,20 @@ function ProfileInner() {
         <YearToggle />
       </>}
     >
+      {/* The account's skeleton, then the account growing from it as it
+          fades in (design language, "grow"). */}
+      <SmoothBleed>
       {loading ? (
-        <div className="fx-card py-16 flex justify-center"><Loader2 className="animate-spin text-slate-400" /></div>
+        <AccountSkeleton />
       ) : !profile ? (
-        <div className="fx-card">
+        <div className="fx-card animate-fade-in">
           <Empty>
             {student?.full_name ?? 'This student'} has no fee account in {year?.code}. One is made the
             first time a fee is issued to them from Pricing.
           </Empty>
         </div>
       ) : (
-        <div className="space-y-3 sm:space-y-4">
+        <div className="space-y-3 sm:space-y-4 animate-fade-in">
           <StatStrip stats={[
             { label: 'Billed', value: inr(totals.billed, showAmounts) },
             { label: 'Concessions', value: inr(totals.concessions, showAmounts) },
@@ -354,6 +358,7 @@ function ProfileInner() {
           )}
         </div>
       )}
+      </SmoothBleed>
 
       {ledgerOpen && (
         <ModalShell

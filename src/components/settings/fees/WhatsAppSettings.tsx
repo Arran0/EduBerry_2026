@@ -19,6 +19,7 @@ import {
   AlertTriangle, Check, Circle, Copy, ExternalLink, Info, Loader2, MessageCircle,
 } from 'lucide-react'
 import { ADMIN, GOLD } from '@/components/fees/ui'
+import { GrowIn } from '@/components/ui/Grow'
 import {
   DEFAULT_FEE_SETTINGS, fetchFeeSettings, saveFeeSetting, type WhatsAppSettings as WaSettings,
 } from '@/lib/fees/settings'
@@ -90,10 +91,34 @@ export default function WhatsAppSettingsPanel() {
     } catch { /* clipboard blocked; the URL is on screen to copy by hand */ }
   }
 
+  // The note and the start of the setup list at their size; the page grows
+  // from them (design language, "grow").
   if (loading) {
     return (
-      <div className={`${ADMIN.card} p-8 flex items-center justify-center gap-2 text-sm text-slate-500`}>
-        <Loader2 size={16} className="animate-spin" /> Loading…
+      <div className="space-y-4" aria-busy="true">
+        <div className={`${ADMIN.card} p-4 flex items-start gap-3`}>
+          <div className="skeleton w-[18px] h-[18px] rounded flex-shrink-0" />
+          <div className="flex-1 space-y-2">
+            <div className="skeleton h-3.5 w-64 max-w-full rounded" />
+            <div className="skeleton h-3 w-full rounded" />
+            <div className="skeleton h-3 w-5/6 rounded" />
+          </div>
+        </div>
+        <div className={`${ADMIN.card} p-4`}>
+          <div className="skeleton h-3.5 w-16 rounded mb-2" />
+          <div className="skeleton h-3 w-72 max-w-full rounded mb-4" />
+          <div className="space-y-3">
+            {Array.from({ length: 6 }, (_, i) => (
+              <div key={i} className="flex items-start gap-3">
+                <div className="skeleton w-5 h-5 rounded-full flex-shrink-0" />
+                <div className="flex-1 space-y-1.5">
+                  <div className="skeleton h-3.5 w-48 rounded" />
+                  <div className="skeleton h-3 w-full rounded" />
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
       </div>
     )
   }
@@ -153,7 +178,7 @@ export default function WhatsAppSettingsPanel() {
   ]
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-4 animate-fade-in">
       <div className={`${ADMIN.card} p-4`}>
         <div className="flex items-start gap-3">
           <MessageCircle size={18} className="mt-0.5 flex-shrink-0" style={{ color: GOLD }} />
@@ -304,9 +329,9 @@ export default function WhatsAppSettingsPanel() {
           </div>
         )}
 
-        {error && (
+        <GrowIn show={!!error}>
           <div className="bg-rose-50 border border-rose-200 text-rose-700 text-sm px-4 py-3 rounded-lg">{error}</div>
-        )}
+        </GrowIn>
 
         <div className="flex items-center gap-3">
           <button onClick={() => void save()} disabled={saving} className={ADMIN.darkBtn}>

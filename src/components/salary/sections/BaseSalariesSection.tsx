@@ -4,9 +4,10 @@ import React, { useState, useEffect, useCallback, useMemo } from 'react'
 import { Bus, HardHat, Wallet } from 'lucide-react'
 import Avatar from '@/components/Avatar'
 import {
-  Sheet, SheetHead, SheetRow, SheetSkeleton, Note, Column, Deck, Notice, Fact, Switch, SX,
+  Sheet, SheetHead, SheetRow, SheetSkeleton, ToolbarSkeleton, Note, Column, Deck, Notice, Fact, Switch, SX,
 } from '@/components/salary/ui'
 import RosterToolbar, { RosterKindFilter } from '@/components/salary/RosterToolbar'
+import { GrowIn, SmoothHeight } from '@/components/ui/Grow'
 import SaveBar from '@/components/salary/SaveBar'
 import { useAutosave } from '@/components/salary/useAutosave'
 import { UserProfile, getDisplayRole } from '@/lib/supabase'
@@ -273,7 +274,11 @@ export default function BaseSalariesSection() {
           : `${warnings.onPayroll} of ${entries.length} on payroll · a new cycle starts from these`}
       </p>
 
+      {/* The toolbar and rows grow from their skeleton (design language, "grow"). */}
+      <SmoothHeight>
+      {loading && <ToolbarSkeleton />}
       {!loading && entries.length > 0 && (
+        <div className="animate-fade-in">
         <RosterToolbar
           search={search} onSearchChange={setSearch}
           kind={kindFilter} onKindChange={setKindFilter} kindCounts={kindCounts}
@@ -287,9 +292,10 @@ export default function BaseSalariesSection() {
           shown={visible.length} total={entries.length}
           right={<SaveBar dirtyCount={dirtyKeys.length} state={state} error={error} onSave={saveNow} />}
         />
+        </div>
       )}
 
-      {!loading && (warnings.pfBasicMissing > 0 || warnings.uanMissing > 0) && (
+      <GrowIn show={!loading && (warnings.pfBasicMissing > 0 || warnings.uanMissing > 0)}>
         <Notice tone="error" className="mb-2.5">
           {warnings.pfBasicMissing > 0 && (
             <p>{warnings.pfBasicMissing} with PF on have no PF Basic wage, so their PF comes to ₹0.</p>
@@ -298,13 +304,13 @@ export default function BaseSalariesSection() {
             <p>{warnings.uanMissing} PF members have no 12-digit UAN and will be left out of the EPF return.</p>
           )}
         </Notice>
-      )}
+      </GrowIn>
 
       <Sheet minWidth={940}>
         <SheetHead cols={COLS} columns={COLUMNS} className="hidden lg:flex" />
         {loading ? (
           <SheetSkeleton />
-        ) : entries.length === 0 ? (
+        ) : <div className="animate-fade-in">{entries.length === 0 ? (
           <Note>No staff, driver or support staff accounts yet.</Note>
         ) : visible.length === 0 ? (
           <Note>No one matches the search and filters.</Note>
@@ -316,8 +322,9 @@ export default function BaseSalariesSection() {
             dirty={dirtyKeys.includes(e.key)}
             onChange={patch => setDraft(e.key, patch)}
           />
-        ))}
+        ))}</div>}
       </Sheet>
+      </SmoothHeight>
     </Deck>
   )
 }

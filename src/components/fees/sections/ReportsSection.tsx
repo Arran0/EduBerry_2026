@@ -22,6 +22,8 @@ import ModalShell from '@/components/ui/ModalShell'
 import { ADMIN, FEE_ICON, fmtDate, inr } from '@/components/fees/ui'
 import { Empty, Notice } from '@/components/fees/shell'
 import { FeeDeck } from '@/components/fees/glass'
+import { ChartSkeleton, ClassTableSkeleton, ReportsSkeleton } from '@/components/fees/skeletons'
+import { GrowIn } from '@/components/ui/Grow'
 import NoAccess from '@/components/fees/NoAccess'
 import RefundQueue from '@/components/fees/reports/RefundQueue'
 import RteRegister from '@/components/fees/reports/RteRegister'
@@ -142,7 +144,7 @@ export default function ReportsSection() {
     billed: t.billed + c.billed, paid: t.paid + c.paid, owing: t.owing + c.owing,
   }), { students: 0, unpaid: 0, overdue: 0, billed: 0, paid: 0, owing: 0 })
 
-  if (perms.loading) return <div className="p-10 flex justify-center"><Loader2 className="animate-spin text-slate-400" /></div>
+  if (perms.loading) return <ReportsSkeleton />
   if (!perms.can('fees.reports.view')) return <NoAccess what="see the fee reports" />
 
   const pct = (a: number, b: number) => (b > 0 ? Math.round((a / b) * 100) : 0)
@@ -154,14 +156,16 @@ export default function ReportsSection() {
       {perms.amountsHidden && (
         <Notice>Amounts are hidden for your account, so the chart is empty. The counts are complete.</Notice>
       )}
-      {error && <Notice tone="error">{error}</Notice>}
+      <GrowIn show={!!error}><Notice tone="error">{error}</Notice></GrowIn>
 
       {/* ── Collection by month, by fee ───────────────────────────────── */}
+      {/* Each deck shows its skeleton, then fades its figures in; the page's
+          SmoothHeight eases between them (design language, "grow"). */}
       <FeeDeck title="Collection by month" icon={BarChart3}>
         {loading ? (
-          <div className="fx-card py-20 flex justify-center"><Loader2 className="animate-spin text-slate-400" /></div>
+          <ChartSkeleton />
         ) : (
-          <div className="grid gap-2.5 sm:gap-3 lg:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)] items-start">
+          <div className="grid gap-2.5 sm:gap-3 lg:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)] items-start animate-fade-in">
             <div className="fx-card p-3.5 sm:p-4 min-w-0">
               <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5 mb-3">
                 <p className="text-[13px] font-semibold text-slate-900 break-words">
@@ -250,11 +254,11 @@ export default function ReportsSection() {
         ) : undefined}
       >
         {loading ? (
-          <div className="fx-card py-12 flex justify-center"><Loader2 className="animate-spin text-slate-400" /></div>
+          <ClassTableSkeleton />
         ) : classes.length === 0 ? (
-          <div className="fx-card"><Empty>Nothing has been billed this session yet.</Empty></div>
+          <div className="fx-card animate-fade-in"><Empty>Nothing has been billed this session yet.</Empty></div>
         ) : (
-          <div className="fx-card overflow-x-auto">
+          <div className="fx-card overflow-x-auto animate-fade-in">
             <table className="w-full sm:min-w-[560px] text-[12.5px] border-collapse">
               <thead className="bg-[#F7F5F0] text-left">
                 <tr>

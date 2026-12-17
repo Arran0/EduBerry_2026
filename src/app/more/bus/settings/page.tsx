@@ -5,6 +5,7 @@ import Link from 'next/link'
 import { ArrowLeft, Info } from 'lucide-react'
 import ProtectedLayout from '@/components/ProtectedLayout'
 import BankCollectSettings from '@/components/settings/BankCollectSettings'
+import { SmoothHeight } from '@/components/ui/Grow'
 
 // Bus fee settings. Mounts the same collection form as the school Fee Settings — one form in the product rather than three that
 // drift apart — because a school links its bank account once and it receives
@@ -26,7 +27,10 @@ export default function BusFeeSettingsPage() {
           <span>This is the <strong>same site-wide bank arrangement</strong> used by school fees — link the account once and it receives both.</span>
         </div>
 
-        <BankCollectSettings ctx="bus" />
+        {/* Eases from the form's skeleton to the form (design language, "grow"). */}
+        <SmoothHeight>
+          <BankCollectSettings ctx="bus" />
+        </SmoothHeight>
       </div>
     </ProtectedLayout>
   )

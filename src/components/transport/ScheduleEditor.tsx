@@ -140,8 +140,10 @@ export default function ScheduleEditor({
   const untimed = timings.filter(t => t.at === null).length
   const label = 'text-[10px] font-bold uppercase tracking-wider text-slate-500'
 
+  // Fades in over the skeleton rows as the route panel eases to its height
+  // (design language, "grow").
   return (
-    <div className="space-y-4">
+    <div className="space-y-4 animate-fade-in">
       {/* Status — the one thing to know about a route's schedule. */}
       {!schedule ? (
         <div className="flex items-start gap-2.5 rounded-2xl border border-amber-200 bg-amber-50/80 px-3.5 py-3">

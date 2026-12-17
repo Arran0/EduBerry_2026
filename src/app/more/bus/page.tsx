@@ -1,6 +1,6 @@
 'use client'
 
-import React, { useState, useEffect, useCallback, Suspense } from 'react'
+import React, { useState, useEffect, useCallback, Suspense, lazy } from 'react'
 import dynamic from 'next/dynamic'
 import { useRouter, useSearchParams } from 'next/navigation'
 import {
@@ -15,17 +15,24 @@ import Modal from '@/components/transport/BusModal'
 import { GlassSegments } from '@/components/transport/glass'
 import YearToggle from '@/components/transport/YearToggle'
 import { AcademicYearProvider } from '@/contexts/AcademicYearContext'
-const OperationsSection = dynamic(() => import('@/components/transport/sections/OperationsSection'))
-const ConfigurationSection = dynamic(() => import('@/components/transport/sections/ConfigurationSection'))
-const SafetySection     = dynamic(() => import('@/components/transport/sections/SafetySection'))
-const WhatsAppPanel = dynamic(() =>
-  import('@/components/transport/sections/IntegrationsSection').then(m => m.WhatsAppPanel))
-const DevicesPanel = dynamic(() =>
-  import('@/components/transport/sections/IntegrationsSection').then(m => m.DevicesPanel))
-const ScanPanel = dynamic(() => import('@/components/transport/panels').then(m => m.ScanPanel))
-const SchoolLocationForm = dynamic(() => import('@/components/transport/TransportSettings').then(m => m.SchoolLocationForm))
-const MapProviderForm = dynamic(() => import('@/components/transport/TransportSettings').then(m => m.MapProviderForm))
-const ReplayPanel = dynamic(() => import('@/components/transport/panels').then(m => m.ReplayPanel))
+import { SmoothHeight } from '@/components/ui/Grow'
+import {
+  ConfigurationSkeleton, OperationsSkeleton, PopupFormSkeleton, PopupPanelSkeleton,
+} from '@/components/transport/sections/SectionSkeletons'
+// Lazy, so the page owns each placeholder: a skeleton of the real section that
+// the section grows from (design language, "grow"). next/dynamic with no
+// `loading` showed nothing, then the whole section at once.
+const OperationsSection = lazy(() => import('@/components/transport/sections/OperationsSection'))
+const ConfigurationSection = lazy(() => import('@/components/transport/sections/ConfigurationSection'))
+const SafetySection     = lazy(() => import('@/components/transport/sections/SafetySection'))
+const WhatsAppPanel = lazy(() =>
+  import('@/components/transport/sections/IntegrationsSection').then(m => ({ default: m.WhatsAppPanel })))
+const DevicesPanel = lazy(() =>
+  import('@/components/transport/sections/IntegrationsSection').then(m => ({ default: m.DevicesPanel })))
+const ScanPanel = lazy(() => import('@/components/transport/panels').then(m => ({ default: m.ScanPanel })))
+const SchoolLocationForm = lazy(() => import('@/components/transport/TransportSettings').then(m => ({ default: m.SchoolLocationForm })))
+const MapProviderForm = lazy(() => import('@/components/transport/TransportSettings').then(m => ({ default: m.MapProviderForm })))
+const ReplayPanel = lazy(() => import('@/components/transport/panels').then(m => ({ default: m.ReplayPanel })))
 import { useAuth } from '@/contexts/AuthContext'
 import { isAdminRole } from '@/lib/supabase'
 import { BUS_BANNER_DEFAULT } from '@/lib/pageConfig'
@@ -228,17 +235,23 @@ function AdminBusHub() {
             />
           </div>
 
-          {section === 'live' && (
-            <OperationsSection
-              onOpenPanel={openPanel}
-              onOpenFees={() => router.push('/more/fees?section=collection')}
-              onSetSchool={() => openPanel('school')}
-              settingsVersion={settingsVersion}
-            />
-          )}
-          {section === 'config' && (
-            <ConfigurationSection onOpenPanel={openPanel} routeId={routeId} onRouteChange={selectRoute} settingsVersion={settingsVersion} />
-          )}
+          <SmoothHeight>
+            {section === 'live' && (
+              <Suspense fallback={<OperationsSkeleton />}>
+                <OperationsSection
+                  onOpenPanel={openPanel}
+                  onOpenFees={() => router.push('/more/fees?section=collection')}
+                  onSetSchool={() => openPanel('school')}
+                  settingsVersion={settingsVersion}
+                />
+              </Suspense>
+            )}
+            {section === 'config' && (
+              <Suspense fallback={<ConfigurationSkeleton />}>
+                <ConfigurationSection onOpenPanel={openPanel} routeId={routeId} onRouteChange={selectRoute} settingsVersion={settingsVersion} />
+              </Suspense>
+            )}
+          </SmoothHeight>
         </div>
       </div>
 
@@ -253,13 +266,28 @@ function AdminBusHub() {
         size={panelMeta?.compact ? 'sm' : 'xl'}
         fullHeight={!panelMeta?.compact}
       >
-        {panel === 'whatsapp' && <WhatsAppPanel />}
-        {panel === 'gps' && <DevicesPanel />}
-        {panel === 'scan' && <ScanPanel />}
-        {panel === 'replay' && <ReplayPanel />}
-        {panel === 'incidents' && <SafetySection />}
-        {panel === 'school' && <SchoolLocationForm onSaved={closePanel} />}
-        {panel === 'map' && <MapProviderForm />}
+        {/* The working panels fill a fixed-height popup, so only the small
+            forms ease their height; every panel fades in over its skeleton. */}
+        {panelMeta?.compact ? (
+          <SmoothHeight>
+            <Suspense fallback={<PopupFormSkeleton />}>
+              <div className="animate-fade-in">
+                {panel === 'school' && <SchoolLocationForm onSaved={closePanel} />}
+                {panel === 'map' && <MapProviderForm />}
+              </div>
+            </Suspense>
+          </SmoothHeight>
+        ) : panel && (
+          <Suspense fallback={<PopupPanelSkeleton />}>
+            <div className="animate-fade-in">
+              {panel === 'whatsapp' && <WhatsAppPanel />}
+              {panel === 'gps' && <DevicesPanel />}
+              {panel === 'scan' && <ScanPanel />}
+              {panel === 'replay' && <ReplayPanel />}
+              {panel === 'incidents' && <SafetySection />}
+            </div>
+          </Suspense>
+        )}
       </Modal>
     </div>
   )
@@ -300,11 +328,16 @@ function PassengerBusView({ onBack }: { onBack: () => void }) {
             <div className="relative z-10 empty:hidden lg:max-w-xl">
               <BusFeeReminder studentId={profile.id} />
             </div>
-            <ChildTransportView
-              studentId={profile.id}
-              studentName={profile.full_name}
-              avatarUrl={profile.avatar_url}
-            />
+            {/* Eases from its skeleton to the real view. Height only: the
+                view is bus-glass (backdrop-filter), and fading that is what
+                makes Chrome flash black frames. */}
+            <SmoothHeight>
+              <ChildTransportView
+                studentId={profile.id}
+                studentName={profile.full_name}
+                avatarUrl={profile.avatar_url}
+              />
+            </SmoothHeight>
           </div>
         ) : (
           <div className="h-64 rounded-[28px] bg-white/60 animate-pulse" />

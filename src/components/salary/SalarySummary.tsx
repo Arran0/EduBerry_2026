@@ -4,6 +4,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { RefreshCw } from 'lucide-react'
 import { formatINR } from '@/components/bus/FeeCollectionSummary'
 import { Chip, Deck, MonthStepper, Notice, StatTile } from '@/components/salary/ui'
+import { GrowIn } from '@/components/ui/Grow'
 import { useSchoolClock } from '@/hooks/useSchoolClock'
 import { formatPeriod } from '@/lib/salary'
 import { recomputePendingAttendance } from '@/lib/attendance'
@@ -209,7 +210,8 @@ export default function SalarySummary({ onSelect, refreshKey = 0 }: Props) {
         right={status}
       />
 
-      {error && (
+      {/* Grows into place rather than appearing (design language, "grow"). */}
+      <GrowIn show={!!error}>
         <Notice tone="error" className="mb-2.5">
           <span className="flex flex-wrap items-start gap-x-3 gap-y-1">
             <span className="flex-1 basis-[220px]">
@@ -220,7 +222,7 @@ export default function SalarySummary({ onSelect, refreshKey = 0 }: Props) {
             </button>
           </span>
         </Notice>
-      )}
+      </GrowIn>
 
       <div className={`grid grid-cols-2 lg:grid-cols-4 gap-2 ${error ? 'opacity-40' : ''}`}>
         {tiles.map(t => (

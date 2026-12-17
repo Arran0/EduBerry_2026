@@ -24,8 +24,9 @@ import CycleStatsStrip, { CycleTotals } from '@/components/salary/CycleStatsStri
 import CycleToolbar, { CycleFilters, DEFAULT_CYCLE_FILTERS } from '@/components/salary/CycleToolbar'
 import { CYCLE_STATUS_LABEL } from '@/components/salary/adminUi'
 import {
-  Btn, Chip, ConfirmModal, Deck, Fact, IconChip, LABEL, Loading, Note, Notice, Num, Panel, SHELL, SX,
+  Btn, Chip, ConfirmModal, Deck, Fact, IconChip, LABEL, Note, Notice, Num, Panel, SHELL, SheetSkeleton, SX, ToolbarSkeleton,
 } from '@/components/salary/ui'
+import { GrowIn, SmoothHeight } from '@/components/ui/Grow'
 import { formatINR } from '@/components/bus/FeeCollectionSummary'
 import { getDisplayRole, UserProfile } from '@/lib/supabase'
 import { useAuth } from '@/contexts/AuthContext'
@@ -654,7 +655,7 @@ export default function SalaryCycleDetailPage() {
   //
   // The sentinel is tracked as state rather than through a ref, because the
   // node appears a render *later* than the count that describes it: the
-  // records land while the sheet is still behind its loading spinner, so a
+  // records land while the sheet is still behind its loading skeleton, so a
   // ref-based effect would run once against a null ref and then never again,
   // its dependency having already settled. Keying off the element itself means
   // the observer is attached the moment there is something to observe.
@@ -934,12 +935,16 @@ export default function SalaryCycleDetailPage() {
             <ArrowLeft size={14} /> Salary
           </Link>
 
+          {/* The cycle grows from its skeleton (design language, "grow"). On a
+              reload the skeleton keeps the rows already on screen, so an edit
+              does not fold the sheet away and back. */}
+          <SmoothHeight>
           {loading ? (
-            <Loading />
+            <CycleSkeleton rows={mountedRecords.length || 8} />
           ) : !cycle ? (
-            <Panel><Note>This cycle does not exist any more.</Note></Panel>
+            <Panel className="animate-fade-in"><Note>This cycle does not exist any more.</Note></Panel>
           ) : (
-            <>
+            <div className="animate-fade-in">
               {/* Title and the cycle's three controls. The controls drop to their
                   own line on a narrow phone instead of crushing the month. */}
               <div className="flex flex-wrap items-center gap-x-3 gap-y-2.5 mb-4">
@@ -1001,7 +1006,7 @@ export default function SalaryCycleDetailPage() {
                     exportDisabled={visibleRecords.length === 0}
                   />
 
-                  {(closed || disburseMsg) && (
+                  <GrowIn show={closed || !!disburseMsg}>
                     <Panel className="mb-2.5 px-3.5 py-2.5">
                       {closed && (
                         <div className="flex flex-wrap items-center gap-1.5">
@@ -1017,15 +1022,15 @@ export default function SalaryCycleDetailPage() {
                           )}
                         </div>
                       )}
-                      {disburseMsg && (
+                      <GrowIn show={!!disburseMsg}>
                         <p className={`text-[12.5px] text-slate-600 leading-relaxed break-words ${closed ? 'mt-2 pt-2 border-t border-[#EEEAE1]' : ''}`}>
                           {disburseMsg}
                         </p>
-                      )}
+                      </GrowIn>
                     </Panel>
-                  )}
+                  </GrowIn>
 
-                  {!closed && unverified.length > 0 && (
+                  <GrowIn show={!closed && unverified.length > 0}>
                     <Notice tone="warn" className="mb-2.5">
                       <span className="flex flex-wrap items-start gap-x-3 gap-y-1">
                         <span className="flex items-start gap-1.5 flex-1 basis-[240px]">
@@ -1038,7 +1043,7 @@ export default function SalaryCycleDetailPage() {
                         <button onClick={verifyAll} className="font-semibold underline underline-offset-2">Tick all</button>
                       </span>
                     </Notice>
-                  )}
+                  </GrowIn>
 
                   {!closed && (
                     <p className="px-1 mb-2.5 text-[12px] text-slate-500 leading-snug">
@@ -1388,8 +1393,9 @@ export default function SalaryCycleDetailPage() {
                   </div>
                 </Deck>
               )}
-            </>
+            </div>
           )}
+          </SmoothHeight>
         </div>
       </div>
 
@@ -1578,6 +1584,44 @@ function CellBox({ children }: { children: React.ReactNode }) {
   return (
     <div className="h-8 flex items-center justify-end rounded-[8px] bg-white border border-[#E2DDD2] px-2 min-w-0 [&>span]:w-full">
       {children}
+    </div>
+  )
+}
+
+/** The cycle while it loads, laid out as the real one is: the title and its
+ *  controls, the figures strip, the toolbar and the sheet with its rows. */
+function CycleSkeleton({ rows }: { rows: number }) {
+  return (
+    <div aria-busy="true">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2.5 mb-4">
+        <div className="flex items-center gap-3 min-w-0 flex-1 basis-[220px]">
+          <div className="skeleton w-10 h-10 flex-shrink-0" />
+          <div className="min-w-0 space-y-2">
+            <div className="skeleton h-6 sm:h-7 w-44 max-w-full rounded" />
+            <div className="skeleton h-5 w-16 rounded-full" />
+          </div>
+        </div>
+        <div className="flex items-center gap-1.5">
+          <div className="skeleton h-8 w-[136px] rounded-full" />
+          <div className="skeleton h-8 w-[82px] rounded-full" />
+          <div className="skeleton h-8 w-[112px] rounded-full" />
+        </div>
+      </div>
+      <Deck>
+        <div className="fx-card fx-bleed mb-2.5 grid grid-cols-2 min-[420px]:grid-cols-3 lg:grid-cols-6 gap-px bg-[#EEEAE1]">
+          {Array.from({ length: 6 }, (_, i) => (
+            <div key={i} className="px-3 py-2.5 bg-white space-y-1.5">
+              <div className="skeleton h-4 w-20 max-w-full rounded" />
+              <div className="skeleton h-3 w-14 rounded" />
+            </div>
+          ))}
+        </div>
+        <ToolbarSkeleton />
+        <div className="fx-card fx-bleed min-w-0">
+          <div className="hidden sm:block h-[31px] bg-[#F7F5F0] border-b border-[#EEEAE1]" />
+          <SheetSkeleton rows={rows} />
+        </div>
+      </Deck>
     </div>
   )
 }

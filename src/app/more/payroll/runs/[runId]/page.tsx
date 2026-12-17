@@ -14,6 +14,7 @@ import DayGrid from '@/components/payroll/DayGrid'
 import WhyPanel, { Explain } from '@/components/payroll/WhyPanel'
 import StatutoryReturns from '@/components/payroll/StatutoryReturns'
 import { PUI, STATUS_CHIP, inr } from '@/components/payroll/ui'
+import { GrowIn } from '@/components/ui/Grow'
 import {
   fetchRun, fetchRunLines, fetchExceptions, fetchRunEvents, fetchVariance,
   calculateRun, transitionRun, resolveException, acknowledgeVariance,
@@ -116,9 +117,7 @@ function RunDetail() {
 
   const move = (to: RunStatus) => act(to, () => transitionRun(runId, to))
 
-  if (loading) {
-    return <div className="min-h-screen bg-[#FAFAFA] p-6"><div className={`${PUI.card} h-40 animate-pulse max-w-5xl mx-auto`} /></div>
-  }
+  if (loading) return <RunSkeleton />
   if (!run) {
     return <div className="min-h-screen bg-[#FAFAFA] p-6 text-center text-sm text-[#71717A]">Run not found.</div>
   }
@@ -127,7 +126,7 @@ function RunDetail() {
 
   return (
     <div className="min-h-screen bg-[#FAFAFA]">
-      <div className="max-w-5xl mx-auto px-4 sm:px-6 py-6">
+      <div className="max-w-5xl mx-auto px-4 sm:px-6 py-6 animate-fade-in">
         <Link href="/more/payroll" className="inline-flex items-center gap-1.5 text-sm text-[#71717A] hover:text-[#27272A] mb-4">
           <ArrowLeft size={16} /> Payroll
         </Link>
@@ -168,9 +167,9 @@ function RunDetail() {
           </div>
         </div>
 
-        {message && (
+        <GrowIn show={!!message}>
           <div className={`${PUI.card} p-3 mb-4 text-xs text-[#52525B]`}>{message}</div>
-        )}
+        </GrowIn>
 
         {locked && (
           <div className="flex items-start gap-2.5 p-3 rounded-xl bg-[#27272A] mb-4">
@@ -407,6 +406,32 @@ function ComponentList({ title, rows, name, negative, muted }: {
           <span className={`tabular-nums font-bold ${muted ? 'text-[#71717A]' : negative ? 'text-rose-600' : 'text-[#27272A]'}`}>
             {negative ? '−' : ''}{inr(total)}
           </span>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+/** The run screen while it loads, laid out as the real one is (the way back,
+ *  the header and its buttons, the workflow rail, the tabs, the search and a
+ *  few register lines), so the real screen fades in over it with no jump. */
+function RunSkeleton() {
+  return (
+    <div className="min-h-screen bg-[#FAFAFA]" aria-busy="true">
+      <div className="max-w-5xl mx-auto px-4 sm:px-6 py-6 animate-pulse">
+        <div className="h-5 w-20 rounded bg-[#F4F4F5] mb-4" />
+        <div className="flex flex-wrap items-start justify-between gap-3 mb-4">
+          <div className="space-y-2">
+            <div className="h-8 w-48 rounded bg-[#F4F4F5]" />
+            <div className="h-4 w-56 rounded bg-[#F4F4F5]" />
+          </div>
+          <div className="h-8 w-28 rounded-lg bg-[#F4F4F5]" />
+        </div>
+        <div className={`${PUI.card} h-[74px] mb-4`} />
+        <div className="h-[33px] mb-4 border-b border-[#E4E4E7]" />
+        <div className="h-9 rounded-lg bg-[#F4F4F5] mb-3" />
+        <div className="space-y-1.5">
+          {[0, 1, 2, 3].map(i => <div key={i} className={`${PUI.card} h-[54px]`} />)}
         </div>
       </div>
     </div>

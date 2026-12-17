@@ -5,7 +5,7 @@ import {
   MessageCircle, Radio, Plus, Trash2, KeyRound, Copy, Check, Loader2, ExternalLink,
   CreditCard, Download, Globe, RefreshCw, Search, Ban,
 } from 'lucide-react'
-import { ADMIN, SegTabs, SHEET, Sheet, EmptyRow } from '../glassAdmin'
+import { ADMIN, SegTabs, SHEET, Sheet, SheetRowSkeleton, EmptyRow } from '../glassAdmin'
 import { supabase } from '@/lib/supabase'
 import {
   createSource, deleteSource, fetchSources, rotateSourceSecret, sourceHealth,
@@ -295,16 +295,21 @@ export function DevicesPanel() {
           </>
         }
       >
+        {/* Skeleton rows, then the devices fade in over them (design
+            language, "grow"). */}
         {loading ? (
-          <div className="px-4 py-8 text-center text-xs text-[#94A0B1]">Loading…</div>
+          <><SheetRowSkeleton /><SheetRowSkeleton /></>
         ) : sources.length === 0 ? (
-          <EmptyRow
-            icon={<Radio size={22} />}
-            title="No GPS devices registered"
-            detail="Without one, buses are tracked by the driver's phone alone — which works, but dies when the phone does."
-          />
+          <div className="animate-fade-in">
+            <EmptyRow
+              icon={<Radio size={22} />}
+              title="No GPS devices registered"
+              detail="Without one, buses are tracked by the driver's phone alone — which works, but dies when the phone does."
+            />
+          </div>
         ) : (
-          sources.map(s => {
+          <div className="animate-fade-in">
+          {sources.map(s => {
             const health = sourceHealth(s)
             const vehicle = vehicles.find(v => v.id === s.vehicle_id)
             return (
@@ -370,7 +375,8 @@ export function DevicesPanel() {
                 </div>
               </div>
             )
-          })
+          })}
+          </div>
         )}
       </Sheet>
     </div>
@@ -587,14 +593,16 @@ export function CardsPanel() {
         <span className={`${SHEET.headCell} w-28 text-right`}>Actions</span>
       </>}>
         {loading ? (
-          <div className="px-4 py-8 text-center text-xs text-[#94A0B1]">Loading cards…</div>
+          <><SheetRowSkeleton /><SheetRowSkeleton /><SheetRowSkeleton /></>
         ) : filtered.length === 0 ? (
-          <EmptyRow
-            icon={<CreditCard size={22} />}
-            title="No cards issued"
-            detail="Issue a QR or register a fob above. Boarding by tap keeps working either way."
-          />
-        ) : filtered.map(c => (
+          <div className="animate-fade-in">
+            <EmptyRow
+              icon={<CreditCard size={22} />}
+              title="No cards issued"
+              detail="Issue a QR or register a fob above. Boarding by tap keeps working either way."
+            />
+          </div>
+        ) : <div className="animate-fade-in">{filtered.map(c => (
           <div key={c.id} className={SHEET.row}>
             <div className={`${SHEET.bar} ${c.active ? 'bg-emerald-400' : 'bg-[#E2E7EE]'}`} />
             <div className="flex items-center gap-3 flex-1 min-w-0 px-3 py-2.5">
@@ -633,7 +641,7 @@ export function CardsPanel() {
               </div>
             </div>
           </div>
-        ))}
+        ))}</div>}
       </Sheet>
     </div>
   )

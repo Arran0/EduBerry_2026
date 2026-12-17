@@ -5,6 +5,7 @@ import { AnimatePresence } from 'framer-motion'
 import Link from 'next/link'
 import { Plus, ChevronRight, Users, Bus, Trash2, CalendarRange } from 'lucide-react'
 import NewCycleForm from '@/components/salary/NewCycleForm'
+import { SmoothHeight } from '@/components/ui/Grow'
 import { List, ListHead, Col, CELL } from '@/components/fees/shell'
 import {
   SheetSkeleton, SearchField, Note, Btn, Chip, ConfirmModal, Deck, SX,
@@ -101,7 +102,7 @@ export default function PayCyclesSection() {
         actions={
           <>
             {!loading && cycles.length > 0 && (
-              <SearchField value={search} onChange={setSearch} placeholder="Search months" className="sm:w-56 sm:flex-none" />
+              <SearchField value={search} onChange={setSearch} placeholder="Search months" className="sm:w-56 sm:flex-none animate-fade-in" />
             )}
             <Btn tone="dark" onClick={() => setShowNew(true)}><Plus size={14} /> New cycle</Btn>
           </>
@@ -111,6 +112,8 @@ export default function PayCyclesSection() {
           {loading ? 'One cycle a month covers staff, drivers and support staff.' : `${cycles.length} run · ${openCount} still unlocked`}
         </p>
 
+        {/* The rows grow from their skeleton (design language, "grow"). */}
+        <SmoothHeight>
         <List>
           <ListHead cols={COLS}>
             <Col>Month</Col>
@@ -122,7 +125,7 @@ export default function PayCyclesSection() {
           </ListHead>
           {loading ? (
             <SheetSkeleton rows={4} />
-          ) : cycles.length === 0 ? (
+          ) : <div className="animate-fade-in">{cycles.length === 0 ? (
             <div className="px-4 py-9 text-center">
               <p className="text-[13px] text-slate-500 max-w-sm mx-auto mb-3 leading-relaxed">
                 No pay cycles yet. Set base salaries first, then run a month.
@@ -177,8 +180,9 @@ export default function PayCyclesSection() {
                 </span>
               </Link>
             )
-          })}
+          })}</div>}
         </List>
+        </SmoothHeight>
       </Deck>
 
       <AnimatePresence>

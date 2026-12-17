@@ -13,7 +13,7 @@
 // The tab lives in the URL so a link or a bookmark lands on the right one.
 // ─────────────────────────────────────────────────────────────────────────────
 
-import React, { Suspense, useCallback, useState } from 'react'
+import React, { Suspense, lazy, useCallback, useState } from 'react'
 import dynamic from 'next/dynamic'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { Banknote, CalendarRange, Landmark, Settings, Wallet } from 'lucide-react'
@@ -21,14 +21,17 @@ import ProtectedLayout from '@/components/ProtectedLayout'
 import PageBanner from '@/components/PageBanner'
 import ModalShell from '@/components/ui/ModalShell'
 import { GlassSegments } from '@/components/transport/glass'
-import { Loading, SALARY_ICON, SHELL } from '@/components/salary/ui'
+import { DeckSkeleton, FigureDeckSkeleton, Loading, SALARY_ICON, SHELL } from '@/components/salary/ui'
+import { SmoothHeight } from '@/components/ui/Grow'
 import { useAuth } from '@/contexts/AuthContext'
 import { SALARY_BANNER_DEFAULT } from '@/lib/pageConfig'
 
-const PayCyclesSection    = dynamic(() => import('@/components/salary/sections/PayCyclesSection'), { loading: () => <Loading /> })
-const BaseSalariesSection = dynamic(() => import('@/components/salary/sections/BaseSalariesSection'), { loading: () => <Loading /> })
-const BankAccountsSection = dynamic(() => import('@/components/salary/sections/BankAccountsSection'), { loading: () => <Loading /> })
-const SalarySummary       = dynamic(() => import('@/components/salary/SalarySummary'))
+// Lazy, so the page owns each placeholder: a skeleton of the real deck (its
+// title, toolbar and rows) that the real one grows from (design language, "grow").
+const PayCyclesSection    = lazy(() => import('@/components/salary/sections/PayCyclesSection'))
+const BaseSalariesSection = lazy(() => import('@/components/salary/sections/BaseSalariesSection'))
+const BankAccountsSection = lazy(() => import('@/components/salary/sections/BankAccountsSection'))
+const SalarySummary       = lazy(() => import('@/components/salary/SalarySummary'))
 const StaffSalaryView     = dynamic(() => import('@/components/salary/StaffSalaryView'), { loading: () => <Loading /> })
 const PayrollSettingsPanel = dynamic(() => import('@/components/settings/PayrollSettingsPanel'), { loading: () => <Loading /> })
 
@@ -121,12 +124,41 @@ function AdminSalaryHub() {
 
           {section === 'cycles' && (
             <div className="space-y-4 sm:space-y-5">
-              <SalarySummary onSelect={go} />
-              <PayCyclesSection />
+              <SmoothHeight>
+                <Suspense fallback={<FigureDeckSkeleton labels={['Payroll cost', 'Net pay', 'Deductions', 'Disbursed']} />}>
+                  <SalarySummary onSelect={go} />
+                </Suspense>
+              </SmoothHeight>
+              <SmoothHeight>
+                <Suspense fallback={
+                  <DeckSkeleton title="Pay cycles" icon={CalendarRange} action head="sm" rows={4}
+                                hint="One cycle a month covers staff, drivers and support staff." />
+                }>
+                  <PayCyclesSection />
+                </Suspense>
+              </SmoothHeight>
             </div>
           )}
-          {section === 'base' && <BaseSalariesSection />}
-          {section === 'bank' && <BankAccountsSection />}
+          {section === 'base' && (
+            <SmoothHeight>
+              <Suspense fallback={
+                <DeckSkeleton title="Base salaries" icon={Wallet} toolbar head="lg"
+                              hint="What each person is paid a month. A new cycle starts from these." />
+              }>
+                <BaseSalariesSection />
+              </Suspense>
+            </SmoothHeight>
+          )}
+          {section === 'bank' && (
+            <SmoothHeight>
+              <Suspense fallback={
+                <DeckSkeleton title="Bank accounts" icon={Landmark} toolbar head="lg"
+                              hint="Where each salary is paid. Only admins can change these." />
+              }>
+                <BankAccountsSection />
+              </Suspense>
+            </SmoothHeight>
+          )}
         </div>
       </div>
 

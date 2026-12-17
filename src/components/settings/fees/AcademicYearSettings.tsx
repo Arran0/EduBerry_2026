@@ -16,7 +16,10 @@
 import React, { useCallback, useEffect, useState } from 'react'
 import { ArrowRight, Check, Loader2, Plus } from 'lucide-react'
 import { ADMIN, CHIP, fmtDate, inr } from '@/components/fees/ui'
-import { FormGroup, Loading, Notice } from '@/components/fees/shell'
+import { FormGroup, Notice } from '@/components/fees/shell'
+import { GrowIn } from '@/components/ui/Grow'
+import { useMaybeAcademicYear } from '@/contexts/AcademicYearContext'
+import FormSkeleton from './FormSkeleton'
 import { useFeePermissions } from '@/hooks/useFeePermissions'
 import { carryForward } from '@/lib/fees/reports'
 import {
@@ -27,6 +30,8 @@ import {
 
 export default function AcademicYearSettings({ onChanged }: { onChanged?: () => void }) {
   const perms = useFeePermissions()
+  // The sessions the banner already knows, so the skeleton has their number.
+  const knownYears = useMaybeAcademicYear()?.years.length ?? 0
   const [years, setYears] = useState<AcademicYearRow[]>([])
   const [loading, setLoading] = useState(true)
   const [busy, setBusy] = useState<string | null>(null)
@@ -90,14 +95,15 @@ export default function AcademicYearSettings({ onChanged }: { onChanged?: () => 
     }
   }
 
-  if (loading) return <Loading />
+  // A row per session at its size; the list grows from them (design language, "grow").
+  if (loading) return <FormSkeleton groups={[Math.max(1, knownYears)]} tall save={false} />
 
   const suggestion = defaultYearDates(normalizeYearCode(newCode) ?? '')
   const ordered = [...years].sort((a, b) => a.starts_on.localeCompare(b.starts_on))
 
   return (
-    <div className="space-y-3">
-      {error && <Notice tone="error">{error}</Notice>}
+    <div className="space-y-3 animate-fade-in">
+      <GrowIn show={!!error}><Notice tone="error">{error}</Notice></GrowIn>
 
       <FormGroup
         title="Sessions"
@@ -270,8 +276,8 @@ function CarryForward({ years }: { years: AcademicYearRow[] }) {
             )}
           </div>
         )}
-        {done && <Notice tone="good">{done}</Notice>}
-        {error && <Notice tone="error">{error}</Notice>}
+        <GrowIn show={!!done}><Notice tone="good">{done}</Notice></GrowIn>
+        <GrowIn show={!!error}><Notice tone="error">{error}</Notice></GrowIn>
       </div>
     </FormGroup>
   )

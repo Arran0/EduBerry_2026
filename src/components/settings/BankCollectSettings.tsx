@@ -1,7 +1,7 @@
 'use client'
 
 import React, { useState, useEffect, useCallback } from 'react'
-import { Loader2, QrCode, ShieldCheck, CreditCard, Landmark } from 'lucide-react'
+import { QrCode, ShieldCheck, CreditCard, Landmark } from 'lucide-react'
 import {
   BankCollectConfig, BANK_COLLECT_DEFAULTS, COLLECT_MODES, CollectMode,
   fetchBankCollectConfig, saveBankCollectConfig, parseFieldMap, ONBOARDING_CHECKLIST,
@@ -15,9 +15,10 @@ import {
   fetchUpiConfig, saveUpiConfig, fetchRazorpayConfig, saveRazorpayConfig,
 } from '@/lib/fees'
 import BankConnectionFields from './BankConnectionFields'
+import { GrowIn } from '@/components/ui/Grow'
 import {
   Field, TextInput, SelectInput, SettingsCard, ToggleRow, SaveButton,
-  InfoNote, WebhookUrlField, Advanced, PwInput, SectionLabel,
+  InfoNote, WebhookUrlField, Advanced, PwInput, SectionLabel, SettingsSkeleton,
 } from './primitives'
 
 // Fee collection settings. Money arrives in the school's own bank account:
@@ -129,18 +130,13 @@ export default function BankCollectSettings({ ctx }: Props) {
     if (res.success) { flash('rzp'); await load() } else setError(res.error ?? 'Could not save')
   }
 
-  if (!loaded) {
-    return (
-      <div className="py-12 text-center text-[#71717A] text-sm">
-        <Loader2 size={16} className="animate-spin inline mr-2 text-[#A1A1AA]" /> Loading…
-      </div>
-    )
-  }
+  // The note and the first two cards at their size; the form grows from them.
+  if (!loaded) return <SettingsSkeleton cards={2} />
 
   const set = <K extends keyof BankCollectConfig>(key: K, value: BankCollectConfig[K]) => setCfg({ ...cfg, [key]: value })
 
   return (
-    <div className="space-y-3">
+    <div className="space-y-3 animate-fade-in">
       <InfoNote tone="info">
         Shared site-wide with {isBus ? 'school fees' : 'bus fees'} — these are your school&apos;s own bank details,
         not server defaults. Fees land directly in your account.
@@ -300,9 +296,10 @@ export default function BankCollectSettings({ ctx }: Props) {
         <SaveButton saving={savingKey === 'rzp'} saved={savedKey === 'rzp'} label="Save card settings" onClick={saveRzp} />
       </SettingsCard>
 
-      {error && (
+      {/* Grows into place rather than appearing (design language, "grow"). */}
+      <GrowIn show={!!error}>
         <div className="p-3 bg-white border border-[#E4E4E7] text-xs text-[#71717A]">{error}</div>
-      )}
+      </GrowIn>
     </div>
   )
 }

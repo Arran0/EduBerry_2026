@@ -4,9 +4,10 @@ import React, { useState, useEffect, useCallback, useMemo } from 'react'
 import { Bus, HardHat, Landmark } from 'lucide-react'
 import Avatar from '@/components/Avatar'
 import {
-  Sheet, SheetHead, SheetRow, SheetSkeleton, Note, Column, Deck, Notice, Fact, SX,
+  Sheet, SheetHead, SheetRow, SheetSkeleton, ToolbarSkeleton, Note, Column, Deck, Notice, Fact, SX,
 } from '@/components/salary/ui'
 import RosterToolbar, { RosterKindFilter } from '@/components/salary/RosterToolbar'
+import { GrowIn, SmoothHeight } from '@/components/ui/Grow'
 import SaveBar from '@/components/salary/SaveBar'
 import { useAutosave } from '@/components/salary/useAutosave'
 import { UserProfile, getDisplayRole } from '@/lib/supabase'
@@ -225,7 +226,11 @@ export default function BankAccountsSection() {
           : `${onFile} of ${entries.length} on file · only admins can change these`}
       </p>
 
+      {/* The toolbar and rows grow from their skeleton (design language, "grow"). */}
+      <SmoothHeight>
+      {loading && <ToolbarSkeleton />}
       {!loading && entries.length > 0 && (
+        <div className="animate-fade-in">
         <RosterToolbar
           search={search} onSearchChange={setSearch}
           kind={kindFilter} onKindChange={setKindFilter} kindCounts={kindCounts}
@@ -237,19 +242,20 @@ export default function BankAccountsSection() {
           shown={visible.length} total={entries.length}
           right={<SaveBar dirtyCount={savableKeys.length} state={state} error={error} onSave={saveNow} />}
         />
+        </div>
       )}
 
-      {incomplete > 0 && (
+      <GrowIn show={incomplete > 0}>
         <Notice tone="warn" className="mb-2.5">
           {incomplete} {incomplete === 1 ? 'row needs' : 'rows need'} a holder, account number and IFSC before {incomplete === 1 ? 'it saves' : 'they save'}.
         </Notice>
-      )}
+      </GrowIn>
 
       <Sheet minWidth={780}>
         <SheetHead cols={COLS} columns={COLUMNS} className="hidden lg:flex" />
         {loading ? (
           <SheetSkeleton />
-        ) : entries.length === 0 ? (
+        ) : <div className="animate-fade-in">{entries.length === 0 ? (
           <Note>No staff, driver or support staff accounts yet.</Note>
         ) : visible.length === 0 ? (
           <Note>No one matches the search and filters.</Note>
@@ -261,8 +267,9 @@ export default function BankAccountsSection() {
             dirty={dirtyKeys.includes(e.key)}
             onChange={patch => setDraft(e.key, patch)}
           />
-        ))}
+        ))}</div>}
       </Sheet>
+      </SmoothHeight>
     </Deck>
   )
 }

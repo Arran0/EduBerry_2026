@@ -15,7 +15,8 @@ import {
   StatementSpec, buildPayslip, buildSalaryLedger, buildSalaryCertificate, buildAnnualStatement,
 } from '@/components/salary/statements/generate'
 import { formatINR } from '@/components/bus/FeeCollectionSummary'
-import { Chip, IconChip, Loading, Panel, PanelHead, SX } from '@/components/salary/ui'
+import { Chip, IconChip, Panel, PanelHead, SX } from '@/components/salary/ui'
+import { SmoothHeight } from '@/components/ui/Grow'
 
 const StatementPreviewModal = dynamic(() => import('@/components/salary/statements/StatementPreviewModal'))
 
@@ -91,10 +92,12 @@ export default function SalaryDownloadsPage() {
             </h1>
           </div>
 
+          {/* The documents grow from their skeleton (design language, "grow"). */}
+          <SmoothHeight>
           {loading ? (
-            <Loading />
+            <DownloadsSkeleton />
           ) : (
-            <div className="space-y-4">
+            <div className="space-y-4 animate-fade-in">
               <div className="fx-deck fx-bleed p-2.5 sm:p-3">
                 <div className="grid grid-cols-3 gap-2">
                   <button
@@ -159,6 +162,7 @@ export default function SalaryDownloadsPage() {
               </Panel>
             </div>
           )}
+          </SmoothHeight>
         </div>
 
         <AnimatePresence>
@@ -168,5 +172,33 @@ export default function SalaryDownloadsPage() {
         </AnimatePresence>
       </div>
     </ProtectedLayout>
+  )
+}
+
+/** The page while it loads: the three document tiles, the year row and the
+ *  payslip list at their real sizes, so the real page grows from it. */
+function DownloadsSkeleton() {
+  return (
+    <div className="space-y-4" aria-busy="true">
+      <div className="fx-deck fx-bleed p-2.5 sm:p-3">
+        <div className="grid grid-cols-3 gap-2">
+          {Array.from({ length: 3 }, (_, i) => <div key={i} className="fx-tile h-[92px]" />)}
+        </div>
+        <div className="flex justify-end mt-2.5 px-1">
+          <div className="skeleton h-8 w-60 max-w-full rounded-[10px]" />
+        </div>
+      </div>
+      <Panel bleed>
+        <PanelHead title="Payslips" />
+        {Array.from({ length: 4 }, (_, i) => (
+          <div key={i} className="flex items-center gap-3 px-3.5 py-2.5 border-b border-[#F0ECE3] last:border-b-0">
+            <div className="flex-1"><div className="skeleton h-3.5 w-28 rounded" /></div>
+            <div className="skeleton h-5 w-14 rounded-full" />
+            <div className="skeleton h-3.5 w-16 rounded" />
+            <div className="skeleton h-[15px] w-[15px] rounded" />
+          </div>
+        ))}
+      </Panel>
+    </div>
   )
 }

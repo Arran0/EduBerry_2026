@@ -22,6 +22,7 @@ import { useAcademicYear } from '@/contexts/AcademicYearContext'
 import { useFeePermissions } from '@/hooks/useFeePermissions'
 import { ADMIN, inr } from '@/components/fees/ui'
 import { Loading, Notice, Segmented } from '@/components/fees/shell'
+import { CollectionSkeleton, SectionSkeleton } from '@/components/fees/skeletons'
 import { StatTile } from '@/components/fees/glass'
 import FeeToolModal from '@/components/fees/FeeToolModal'
 import { fetchYearSummary, type YearSummaryRow } from '@/lib/fees/reports'
@@ -30,10 +31,12 @@ import {
 } from '@/lib/fees/bills'
 import type { FeePermissionKey } from '@/lib/fees/permissions'
 
-// ssr:false because every one of these reads Supabase on mount.
-const BillsSection     = dynamic(() => import('@/components/fees/sections/BillsSection'), { ssr: false, loading: () => <Loading /> })
-const StudentsSection  = dynamic(() => import('@/components/fees/sections/StudentsSection'), { ssr: false, loading: () => <Loading /> })
-const ReportsSection   = dynamic(() => import('@/components/fees/sections/ReportsSection'), { ssr: false, loading: () => <Loading /> })
+// ssr:false because every one of these reads Supabase on mount. A section
+// waits on its own skeleton, which the page's SmoothHeight grows it from
+// (design language, "grow"); Reminders is a popup and keeps the spinner.
+const BillsSection     = dynamic(() => import('@/components/fees/sections/BillsSection'), { ssr: false, loading: () => <SectionSkeleton section="bills" /> })
+const StudentsSection  = dynamic(() => import('@/components/fees/sections/StudentsSection'), { ssr: false, loading: () => <SectionSkeleton section="students" /> })
+const ReportsSection   = dynamic(() => import('@/components/fees/sections/ReportsSection'), { ssr: false, loading: () => <SectionSkeleton section="reports" /> })
 const RemindersSection = dynamic(() => import('@/components/fees/sections/RemindersSection'), { ssr: false, loading: () => <Loading /> })
 
 export type CenterSection = 'bills' | 'students' | 'reports'
@@ -113,7 +116,7 @@ export default function CollectionCenter({
     onSectionChange('bills')
   }
 
-  if (perms.loading) return <Loading />
+  if (perms.loading) return <CollectionSkeleton section={section} />
 
   const live = (preset: BillFilters) => active === 'bills' && sameFilters(filters, preset)
   const efficiency = summary?.efficiency
@@ -192,7 +195,7 @@ export default function CollectionCenter({
 
       {/* ── The section ─────────────────────────────────────────────────── */}
       {!active ? (
-        <Notice>You do not have permission to open anything here.</Notice>
+        <div className="animate-fade-in"><Notice>You do not have permission to open anything here.</Notice></div>
       ) : active === 'bills' ? (
         <BillsSection filters={filters} onFiltersChange={setFilters}
                       onChanged={() => void loadSummary()}

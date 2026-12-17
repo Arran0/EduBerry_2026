@@ -7,6 +7,7 @@ import { SettingsGlass } from '@/components/settings/primitives'
 import HiddenMembersSettings from '@/components/salary/HiddenMembersSettings'
 import CycleCalibrationCompact from '@/components/salary/CycleCalibrationCompact'
 import { ADMIN } from '@/components/salary/adminUi'
+import { GrowIn } from '@/components/ui/Grow'
 import {
   PayrollCalibration, DEFAULT_PAYROLL_CALIBRATION,
   fetchPayrollCalibration, savePayrollCalibration,
@@ -81,10 +82,11 @@ export default function PayrollSettingsPanel() {
         {loading ? (
           <div className={`${ADMIN.card} h-64 animate-pulse`} />
         ) : (
-          <>
+          // Fades in over its placeholder (design language, "grow").
+          <div className="animate-fade-in">
             <CycleCalibrationCompact calibration={calibration} onChange={setCalibration} />
 
-            {error && <p className="text-[12.5px] text-[#A93232] mt-3">{error}</p>}
+            <GrowIn show={!!error}><p className="text-[12.5px] text-[#A93232] mt-3">{error}</p></GrowIn>
 
             <div className="flex flex-wrap items-center gap-x-3 gap-y-2 mt-3">
               <button onClick={saveCalibration} disabled={saving} className={ADMIN.darkBtn}>
@@ -94,7 +96,7 @@ export default function PayrollSettingsPanel() {
                 Cycles that already have their own rules keep them.
               </p>
             </div>
-          </>
+          </div>
         )}
       </section>
     </div>

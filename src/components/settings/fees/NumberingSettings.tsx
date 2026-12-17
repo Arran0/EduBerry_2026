@@ -10,7 +10,9 @@
 import React, { useEffect, useState } from 'react'
 import { Check, Loader2 } from 'lucide-react'
 import { ADMIN } from '@/components/fees/ui'
-import { FormGroup, FormRow, Loading, Notice } from '@/components/fees/shell'
+import { FormGroup, FormRow, Notice } from '@/components/fees/shell'
+import { GrowIn } from '@/components/ui/Grow'
+import FormSkeleton from './FormSkeleton'
 import {
   DEFAULT_FEE_SETTINGS, fetchFeeSettings, formatSeriesNumber, saveFeeSetting,
   type NumberingSettings as Numbering, type SeriesSettings,
@@ -51,10 +53,12 @@ export default function NumberingSettingsPanel({
     }
   }
 
-  if (loading) return <Loading />
+  // The prefix group and the two series at their size; the form grows from
+  // them (design language, "grow").
+  if (loading) return <FormSkeleton groups={[2, 4, 4]} />
 
   return (
-    <div className="space-y-3">
+    <div className="space-y-3 animate-fade-in">
       <FormGroup title="Every number starts with">
         <FormRow label="School code">
           <input value={value.school_code} maxLength={8}
@@ -88,7 +92,7 @@ export default function NumberingSettingsPanel({
         previewLater={formatSeriesNumber(value.invoice, value.school_code, value.separator, yearCode, 1247)}
       />
 
-      {error && <Notice tone="error">{error}</Notice>}
+      <GrowIn show={!!error}><Notice tone="error">{error}</Notice></GrowIn>
 
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
         <button onClick={() => void save()} disabled={saving} className={`${ADMIN.darkBtn} h-9`}>

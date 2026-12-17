@@ -114,18 +114,31 @@ export default function HistorySection() {
 
       <div className="grid grid-cols-1 lg:grid-cols-[17rem_1fr] xl:grid-cols-[19rem_1fr] gap-4 lg:gap-5 items-start">
         <div className={`${ADMIN.card} overflow-hidden max-h-[45dvh] lg:max-h-[calc(100vh-6rem)] lg:sticky lg:top-4 overflow-y-auto`}>
+          {/* Skeleton rows the size of a trip row; the trips fade in over
+              them (design language, "grow"). */}
           {loading ? (
-            <div className="px-4 py-10 text-center text-xs text-[#94A0B1]">
-              <Loader2 size={16} className="animate-spin mx-auto mb-2" /> Loading trips…
+            <div aria-busy="true">
+              {[0, 1, 2, 3, 4].map(i => (
+                <div key={i} className="flex items-center gap-2.5 px-3 py-2.5 border-b border-[#F1F4F8] last:border-b-0">
+                  <span className="w-1 h-9 rounded-full skeleton flex-shrink-0" />
+                  <span className="flex-1 space-y-1.5">
+                    <span className="block skeleton h-3.5 w-32 rounded" />
+                    <span className="block skeleton h-2.5 w-24 rounded" />
+                  </span>
+                  <span className="skeleton h-3 w-14 rounded flex-shrink-0" />
+                </div>
+              ))}
             </div>
           ) : byDate.length === 0 ? (
-            <EmptyRow
-              icon={<History size={22} />}
-              title="No finished trips"
-              detail="Trips appear here once they end. Nothing in this window has completed yet."
-            />
+            <div className="animate-fade-in">
+              <EmptyRow
+                icon={<History size={22} />}
+                title="No finished trips"
+                detail="Trips appear here once they end. Nothing in this window has completed yet."
+              />
+            </div>
           ) : byDate.map(([date, dayRuns]) => (
-            <div key={date}>
+            <div key={date} className="animate-fade-in">
               <p className="sticky top-0 z-10 bg-[#F7F9FB] border-y border-[#F1F4F8] px-3 py-1.5 text-[10px] font-bold uppercase tracking-widest text-[#5B6676] flex items-center gap-1.5">
                 <CalendarDays size={11} className="text-[#94A0B1]" />
                 {new Date(`${date}T00:00:00`).toLocaleDateString([], { weekday: 'short', day: 'numeric', month: 'short' })}
@@ -194,7 +207,7 @@ export default function HistorySection() {
               <p className="text-sm font-semibold text-[#475264]">Could not load that trip</p>
             </div>
           ) : (
-            <div className="space-y-3">
+            <div className="space-y-3 animate-fade-in">
               <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
                 <h3 className="text-base font-bold text-[#13306B]">
                   {selected.route?.name ?? 'Route'}

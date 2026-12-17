@@ -1,7 +1,7 @@
 'use client'
 
 import React, { useState, useEffect, useCallback } from 'react'
-import { Banknote, FileSpreadsheet, Landmark, Loader2 } from 'lucide-react'
+import { Banknote, FileSpreadsheet, Landmark } from 'lucide-react'
 import {
   PayoutConfig, PayoutProviderId, PAYOUT_PROVIDERS, PAYOUT_CONFIG_DEFAULTS,
   TRANSFER_MODES, TransferMode, PAYOUT_FILE_TOKENS,
@@ -13,9 +13,10 @@ import {
   fetchPaymentSecrets, savePaymentSecrets,
 } from '@/lib/paymentSecrets'
 import BankConnectionFields from './BankConnectionFields'
+import { GrowIn } from '@/components/ui/Grow'
 import {
   Field, TextInput, NumberInput, SelectInput, SettingsCard, ToggleRow,
-  SaveButton, InfoNote, WebhookUrlField, Advanced, SectionLabel, useSettingsSkin,
+  SaveButton, InfoNote, WebhookUrlField, Advanced, SectionLabel, SettingsSkeleton, useSettingsSkin,
 } from './primitives'
 
 // Salary payout settings — the school's own bank moves the money, with no
@@ -87,18 +88,14 @@ export default function BankPayoutSettings({ ctx }: Props) {
     if (unknown.length) setError(`Saved. Columns emitted as literal text: ${unknown.join(', ')}`)
   }
 
-  if (!loaded) {
-    return (
-      <div className={k.loading}>
-        <Loader2 size={16} className="animate-spin inline mr-2 text-[#A1A1AA]" /> Loading…
-      </div>
-    )
-  }
+  // The note and the disbursement card at their real size; the form fades in
+  // over it (design language, "grow").
+  if (!loaded) return <SettingsSkeleton cards={1} fields={1} />
 
   const set = <K extends keyof PayoutConfig>(key: K, value: PayoutConfig[K]) => setCfg({ ...cfg, [key]: value })
 
   return (
-    <div className={k.stack}>
+    <div className={`${k.stack} animate-fade-in`}>
       <InfoNote tone="info">
         Staff salary and driver payroll share this connection. Money goes straight from the school&apos;s own
         bank, with no payment company in between.
@@ -298,9 +295,9 @@ export default function BankPayoutSettings({ ctx }: Props) {
         </SettingsCard>
       )}
 
-      {error && (
+      <GrowIn show={!!error}>
         <div className={k.error}>{error}</div>
-      )}
+      </GrowIn>
 
       <SaveButton saving={saving} saved={saved} label="Save payout settings" onClick={save} />
     </div>
