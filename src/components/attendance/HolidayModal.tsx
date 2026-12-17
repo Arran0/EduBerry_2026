@@ -3,6 +3,7 @@
 import { guardBackdrop } from '@/lib/modalGuard'
 import { useDiscardGuard } from '@/components/ui/DiscardPrompt'
 import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react'
+import { GrowIn } from '@/components/ui/Grow'
 import { createPortal } from 'react-dom'
 import { motion, AnimatePresence } from 'framer-motion'
 import { X, Umbrella, Calendar, Repeat, Users, Plus, Trash2, AlertTriangle, Loader2, Check } from 'lucide-react'
@@ -552,7 +553,7 @@ export default function HolidayModal({
               )}
             </div>
 
-            {error && <p className="text-xs text-[#27272A] bg-white border border-[#E4E4E7] border-l-4 border-l-[#B8983C] px-3 py-2">{error}</p>}
+            <GrowIn show={!!error}><p className="text-xs text-[#27272A] bg-white border border-[#E4E4E7] border-l-4 border-l-[#B8983C] px-3 py-2">{error}</p></GrowIn>
 
             <div className="h-1" />
           </div>

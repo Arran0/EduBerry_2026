@@ -61,7 +61,8 @@ export function OutsideTile({ year, month, index }: { year: number; month: numbe
     ? new Date(year, month - 1, 0).getDate() - offset + index + 1
     : index - offset - total + 1
   return (
-    <div className={`${TILE} flex items-center justify-center bg-slate-50/60`} aria-hidden>
+    // Drawn only once the month has loaded, so it fades in with the real tiles.
+    <div className={`${TILE} animate-fade-in flex items-center justify-center bg-slate-50/60`} aria-hidden>
       <span className="text-[12px] font-semibold tabular-nums text-slate-300/80">{day}</span>
     </div>
   )

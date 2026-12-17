@@ -3,6 +3,7 @@
 import React, { useState, useEffect, useCallback } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import ModalShell from '@/components/ui/ModalShell'
+import { SmoothHeight } from '@/components/ui/Grow'
 import { MonitorPlay, BookOpen, Users, Pencil } from 'lucide-react'
 import SmartboardLayout from '@/components/SmartboardLayout'
 import ClassroomButton from '@/components/classrooms/ClassroomButton'
@@ -54,6 +55,9 @@ export default function SmartboardDashboardPage() {
   return (
     <SmartboardLayout>
       <div className="px-4 py-5">
+      {/* The board eases from its skeleton's height to its own while it
+          fades in (design language, "grow"). */}
+      <SmoothHeight>
       {loading ? (
         <div className="space-y-5">
           {/* Banner skeleton */}
@@ -202,6 +206,7 @@ export default function SmartboardDashboardPage() {
           </section>
         </motion.div>
       )}
+      </SmoothHeight>
       </div>
 
       <AnimatePresence>

@@ -5,6 +5,7 @@ import React, { useCallback, useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { motion, AnimatePresence } from 'framer-motion'
 import { X, CalendarDays } from 'lucide-react'
+import { SmoothHeight } from '@/components/ui/Grow'
 import LeaveApplicationCard from './LeaveApplicationCard'
 import { fetchLeaveApplicationById, type LeaveApplicationWithDetails } from '@/lib/leave'
 import { SHEET_MOTION } from '@/lib/sheetMotion'
@@ -114,27 +115,48 @@ export default function LeaveApplicationDetailModal({
             </div>
 
             <div className="lg-sheet-card relative z-[3] mx-2 mb-2 overflow-y-auto overscroll-contain flex-1 px-4 py-4">
+              {/* The card's shape in grey, then the application fades in as the
+                  sheet eases to its height (design language, "grow"). */}
+              <SmoothHeight>
               {loading && !application ? (
-                <div className="text-center py-12">
-                  <div className="spinner mx-auto mb-3" />
-                  <p className="text-sm text-slate-500">Loading…</p>
+                <div className="space-y-3" aria-busy="true" aria-label="Loading application">
+                  <div className="flex items-center gap-3">
+                    <div className="skeleton w-10 h-10 rounded-full flex-shrink-0" />
+                    <div className="flex-1 space-y-2">
+                      <div className="skeleton h-3.5 w-40 rounded" />
+                      <div className="skeleton h-3 w-28 rounded" />
+                    </div>
+                    <div className="skeleton h-5 w-16 rounded-full flex-shrink-0" />
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <div className="skeleton h-5 w-12 rounded" />
+                    <div className="skeleton h-4 w-36 rounded" />
+                  </div>
+                  <div className="space-y-1.5">
+                    <div className="skeleton h-3 w-full rounded" />
+                    <div className="skeleton h-3 w-4/5 rounded" />
+                  </div>
+                  <div className="skeleton h-10 w-full rounded-xl" />
                 </div>
               ) : application ? (
-                <LeaveApplicationCard
-                  application={application}
-                  currentUserId={currentUserId}
-                  currentUserRole={currentUserRole}
-                  isApprover={viewerCanDecide(application, currentUserId, currentUserRole)}
-                  canDelete={canDelete}
-                  onStatusChange={handleStatusChange}
-                />
+                <div className="animate-fade-in">
+                  <LeaveApplicationCard
+                    application={application}
+                    currentUserId={currentUserId}
+                    currentUserRole={currentUserRole}
+                    isApprover={viewerCanDecide(application, currentUserId, currentUserRole)}
+                    canDelete={canDelete}
+                    onStatusChange={handleStatusChange}
+                  />
+                </div>
               ) : (
-                <div className="text-center py-12">
+                <div className="text-center py-12 animate-fade-in">
                   <p className="text-sm text-slate-500">
                     This application is no longer available.
                   </p>
                 </div>
               )}
+              </SmoothHeight>
             </div>
           </motion.div>
         </motion.div>

@@ -34,7 +34,7 @@
 // exempt people from.
 // ─────────────────────────────────────────────────────────────────────────────
 
-import React, { useEffect, useMemo, useState } from 'react'
+import React, { Suspense, lazy, useEffect, useMemo, useState } from 'react'
 import dynamic from 'next/dynamic'
 import {
   X, Ban, CalendarOff, Clock, Clock3, EyeOff, Loader2, Pencil, Plus, Repeat, Trash2, Users, CalendarClock, Briefcase,
@@ -62,7 +62,8 @@ import { UserProfile } from '@/lib/supabase'
 import {
   AttendanceAudience, AttendanceGroup, HolidayCalendar, fetchAttendanceGroups, fetchHolidayCalendars,
 } from '@/lib/attendanceCalendars'
-import { AdminPage, AX, EmptyLine, Panel, PageLoading, SaveButton, SearchField, Switch } from '@/components/admin/ui'
+import { AdminPage, AX, EmptyLine, Panel, PanelSkeleton, SaveButton, SearchField, Switch } from '@/components/admin/ui'
+import { SmoothHeight, GrowIn } from '@/components/ui/Grow'
 import { fetchQrEnabled, saveQrEnabled } from '@/lib/attendanceQr'
 import { fetchBranding } from '@/lib/pageConfig'
 import AttendanceGroupsPanel from '@/components/attendance/AttendanceGroupsPanel'
@@ -72,7 +73,9 @@ const DayTimingModal = dynamic(() => import('@/components/attendance/DayTimingMo
 const HolidayModal = dynamic(() => import('@/components/attendance/HolidayModal'), { ssr: false })
 const NonWorkingDayModal = dynamic(() => import('@/components/attendance/NonWorkingDayModal'), { ssr: false })
 const ReportsModal = dynamic(() => import('@/components/attendance/reports/ReportsModal'), { ssr: false })
-const QrCardSheet = dynamic(() => import('@/components/attendance/qr/QrCardSheet'), { ssr: false })
+// Lazy, so the page owns its placeholder (the picker row in grey) rather than
+// showing nothing until the code arrives (design language, "grow").
+const QrCardSheet = lazy(() => import('@/components/attendance/qr/QrCardSheet'))
 
 const WEEKDAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
 
@@ -185,7 +188,51 @@ function AttendanceHalves() {
           )
         })}
       </div>
-      {half === 'staff' ? <StaffAttendanceBody /> : half === 'student' ? <StudentAttendanceBody /> : half === 'qr' ? <QrBody /> : <ReportsBody />}
+      {/* Each part grows from its skeleton, and switching parts eases between
+          their heights (design language, "grow"). Printed QR cards take
+          their own height on paper. */}
+      <SmoothHeight className="print:!h-auto">
+        {half === 'staff' ? <StaffAttendanceBody /> : half === 'student' ? <StudentAttendanceBody /> : half === 'qr' ? <QrBody /> : <ReportsBody />}
+      </SmoothHeight>
+    </div>
+  )
+}
+
+/** The Students part in grey: its two panels side by side. */
+function StudentRulesSkeleton() {
+  return (
+    <div className="space-y-4 sm:space-y-5">
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-5">
+        <PanelSkeleton rows={3} />
+        <PanelSkeleton rows={3} />
+      </div>
+      <div className="h-[18px]" />
+    </div>
+  )
+}
+
+/** The Staff part in grey, row by row as it is laid out: the timing and its
+ *  three kinds of exception, the history beside support staff, groups beside
+ *  calendars, then who is tracked. */
+function StaffRulesSkeleton() {
+  return (
+    <div className="space-y-4 sm:space-y-5">
+      <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4 sm:gap-5">
+        <PanelSkeleton rows={4} rowClass="h-[38px]" />
+        <PanelSkeleton rows={2} />
+        <PanelSkeleton rows={2} />
+        <PanelSkeleton rows={2} />
+      </div>
+      <div className="h-[18px]" />
+      <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] gap-4 sm:gap-5">
+        <PanelSkeleton rows={4} rowClass="h-10" />
+        <PanelSkeleton rows={5} rowClass="h-5" />
+      </div>
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-5">
+        <PanelSkeleton rows={3} />
+        <PanelSkeleton rows={3} />
+      </div>
+      <PanelSkeleton rows={4} />
     </div>
   )
 }
@@ -211,10 +258,10 @@ function StudentAttendanceBody() {
 
   useEffect(() => { fetchAllHomerooms().then(setHomerooms) }, [])
 
-  if (!loaded || !homerooms || !profile) return <PageLoading>Loading student attendance settings…</PageLoading>
+  if (!loaded || !homerooms || !profile) return <StudentRulesSkeleton />
 
   return (
-    <div className="space-y-4 sm:space-y-5">
+    <div className="space-y-4 sm:space-y-5 animate-fade-in">
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-5 items-stretch">
         <AttendanceGroupsPanel audience="student" groups={groups} homerooms={homerooms} viewerId={profile.id} onChanged={reload} />
         <HolidayCalendarsPanel audience="student" calendars={calendars} groups={groups} viewerId={profile.id} onChanged={reload} />
@@ -330,7 +377,7 @@ function StaffAttendanceBody() {
   }, [staff, hideQuery])
   const hiddenCount = staff.filter(s => s.attendance_hidden).length
 
-  if (!loaded || !staffGroups.loaded || !clock.today) return <PageLoading>Loading attendance rules…</PageLoading>
+  if (!loaded || !staffGroups.loaded || !clock.today) return <StaffRulesSkeleton />
 
   const today = clock.today
   const tomorrow = defaultRuleStart(today)
@@ -343,7 +390,7 @@ function StaffAttendanceBody() {
   const close = () => setEditing(null)
 
   return (
-    <div className="space-y-4 sm:space-y-5">
+    <div className="space-y-4 sm:space-y-5 animate-fade-in">
       {/* One row across the full width: the timing every day is scored
           against, then the three kinds of exception to it, all one height. */}
       <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4 sm:gap-5 items-stretch">
@@ -399,7 +446,7 @@ function StaffAttendanceBody() {
             {schoolNext && <> From {formatDay(schoolNext.effective_from)}: late after {hhmm(schoolNext.late_cutoff)}, half day before {hhmm(schoolNext.checkout_cutoff)}.</>}
             {' '}Days before the start keep the cutoffs they were scored with.
           </p>
-          {timingError && <p role="alert" className="mt-2 text-[12px] text-[#B91C1C]">{timingError}</p>}
+          <GrowIn show={!!timingError}><p role="alert" className="mt-2 text-[12px] text-[#B91C1C]">{timingError}</p></GrowIn>
           <SaveButton saving={saving} saved={saved} label="Save timing" onClick={handleSaveTiming} className="mt-4 w-full" />
         </Panel>
 
@@ -830,14 +877,16 @@ function QrBody() {
         icon={QrCode}
         title="QR attendance"
         description="A small camera button on the class register and the staff attendance report. A card shows who it is before anything is marked, or marks at once when the person scanning turns on Mark at once."
+        // A switch-sized placeholder while the setting loads, so the switch
+        // takes its place without moving the heading.
         action={enabled === null
-          ? <Loader2 size={16} className="animate-spin text-[#A1A1AA]" />
+          ? <span aria-label="Loading" className="block h-6 w-11 rounded-full bg-[#E4E4E7] animate-pulse" />
           : <Switch on={enabled} onChange={toggle} disabled={saving} label="QR attendance" />}
       >
         <p className={`text-[13px] font-semibold ${enabled === false ? 'text-[#71717A]' : 'text-[#18181B]'}`}>
           {enabled === null ? 'Loading…' : enabled ? 'On: the camera buttons show for whoever may scan.' : 'Off: every camera button is hidden and QR cards are refused.'}
         </p>
-        {error && <p role="alert" className="mt-1 text-[12.5px] text-red-700">{error}</p>}
+        <GrowIn show={!!error}><p role="alert" className="mt-1 text-[12.5px] text-red-700">{error}</p></GrowIn>
         <ul className="mt-3 grid grid-cols-1 md:grid-cols-2 gap-2">
           {places.map(p => (
             <li key={p.where} className={`rounded-lg border border-[#E4E4E7] bg-[#FAFAFA] px-3 py-2.5 ${enabled === false ? 'opacity-55' : ''}`}>
@@ -853,8 +902,23 @@ function QrBody() {
       </Panel>
 
       <Panel icon={Printer} title="QR cards" description="Print cards for a class, the staff or the support staff. A lost card is replaced here, and the old one stops working at once.">
-        <QrCardSheet canReissue schoolName={schoolName} />
+        <SmoothHeight className="print:!h-auto">
+          <Suspense fallback={<QrCardSheetSkeleton />}>
+            <div className="animate-fade-in"><QrCardSheet canReissue schoolName={schoolName} /></div>
+          </Suspense>
+        </SmoothHeight>
       </Panel>
+    </div>
+  )
+}
+
+/** The card sheet's picker row and its line of help, in grey, while its code loads. */
+function QrCardSheetSkeleton() {
+  return (
+    <div className="flex flex-wrap items-center gap-2" aria-busy="true">
+      <div className="h-10 w-56 rounded-lg bg-[#F0F0F1] animate-pulse" />
+      <div className="h-10 w-28 rounded-full bg-[#E4E4E7] animate-pulse" />
+      <div className="basis-full h-[18px] flex items-center"><div className="h-3 w-3/4 rounded bg-[#F0F0F1] animate-pulse" /></div>
     </div>
   )
 }

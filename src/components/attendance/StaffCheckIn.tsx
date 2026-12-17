@@ -970,7 +970,7 @@ export default function StaffCheckIn({
   // Liquid Glass, as on the home deck: the clock sits straight on the glass —
   // it is the one big thing on the page — and the punches ride on a solid card.
   return (
-    <section className="lg-deck lg-panel border border-[#27272A]/[0.12]" onPointerMove={onGlassPointerMove}>
+    <section className="lg-deck lg-panel border border-[#27272A]/[0.12] animate-fade-in" onPointerMove={onGlassPointerMove}>
       {/* ── Clock + status readout, on the glass ── */}
       <div className="relative z-[3] overflow-hidden rounded-t-[30px]">
         <div className="absolute -bottom-12 right-4 opacity-[0.05] pointer-events-none select-none">
@@ -1009,7 +1009,9 @@ export default function StaffCheckIn({
             </div>
           </div>
         ) : (
-          <div className="flex flex-col gap-4">
+          // Fades in as the page's SmoothHeight eases the card from the
+          // skeleton's height to this (design language, "grow").
+          <div className="flex flex-col gap-4 animate-fade-in">
             <p className="text-[12.5px] font-semibold text-slate-500">Today&apos;s check-in and check-out</p>
 
             {/* Timeline (left) + action (right) fill the full width on desktop. */}

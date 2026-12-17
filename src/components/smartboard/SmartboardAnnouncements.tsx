@@ -3,6 +3,7 @@
 import React, { useState, useEffect, useCallback } from 'react'
 import Link from 'next/link'
 import { Bell, ChevronRight, Megaphone } from 'lucide-react'
+import { SmoothHeight } from '@/components/ui/Grow'
 import { AnnouncementWithDetails, fetchHomeroomAnnouncements } from '@/lib/announcements'
 
 interface SmartboardAnnouncementsProps {
@@ -69,23 +70,28 @@ export default function SmartboardAnnouncements({ grade, section, className = ''
 
       {/* Glass card — matches home page announcement list */}
       <div
-        className="rounded-2xl overflow-hidden divide-y divide-white/20 shadow-md border border-white/50 flex-1"
+        className="rounded-2xl overflow-hidden shadow-md border border-white/50 flex-1"
         style={{
           background: 'linear-gradient(160deg, rgba(255,255,255,0.38) 0%, rgba(255,255,255,0.14) 100%)',
           backdropFilter: 'blur(28px)',
           WebkitBackdropFilter: 'blur(28px)',
         }}
       >
+        {/* Rows in grey, then the list fades in as the card eases to its
+            height (design language, "grow"). */}
+        <SmoothHeight>
         {loading ? (
-          [0, 1, 2].map(i => (
-            <div key={i} className="flex items-center gap-2.5 px-3.5 py-2.5">
-              <div className="w-1 h-5 rounded-full bg-slate-200 animate-pulse flex-shrink-0" />
-              <div className="flex-1 h-3.5 bg-slate-100 rounded animate-pulse" />
-              <div className="h-4 w-12 bg-slate-100 rounded-full animate-pulse" />
-            </div>
-          ))
+          <div className="divide-y divide-white/20">
+            {[0, 1, 2].map(i => (
+              <div key={i} className="flex items-center gap-2.5 px-3.5 py-2.5">
+                <div className="w-1 h-5 rounded-full bg-slate-200 animate-pulse flex-shrink-0" />
+                <div className="flex-1 h-3.5 bg-slate-100 rounded animate-pulse" />
+                <div className="h-4 w-12 bg-slate-100 rounded-full animate-pulse" />
+              </div>
+            ))}
+          </div>
         ) : items.length === 0 ? (
-          <div className="py-6 text-center">
+          <div className="py-6 text-center animate-fade-in">
             <div className="w-10 h-10 rounded-xl bg-white/40 flex items-center justify-center mx-auto mb-2">
               <Megaphone size={18} className="text-slate-300" />
             </div>
@@ -93,7 +99,8 @@ export default function SmartboardAnnouncements({ grade, section, className = ''
             <p className="text-[10px] text-slate-300 mt-0.5">Check back later for updates</p>
           </div>
         ) : (
-          items.map((a, i) => (
+          <div className="divide-y divide-white/20 animate-fade-in">
+          {items.map((a, i) => (
             <Link key={a.id} href="/announcements">
               <div className="flex items-center gap-2.5 px-3.5 py-2.5 hover:bg-white/40 transition-colors group cursor-pointer">
                 <div className={`w-1 self-stretch rounded-full flex-shrink-0 ${DOT_COLORS[i % DOT_COLORS.length]}`} />
@@ -108,8 +115,10 @@ export default function SmartboardAnnouncements({ grade, section, className = ''
                 <ChevronRight size={13} className="flex-shrink-0 text-slate-300 group-hover:text-slate-500 transition-colors" />
               </div>
             </Link>
-          ))
+          ))}
+          </div>
         )}
+        </SmoothHeight>
       </div>
     </section>
   )

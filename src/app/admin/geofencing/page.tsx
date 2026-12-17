@@ -29,7 +29,8 @@ import {
 import { DEFAULT_TRUSTED_ACCURACY_M } from '@/lib/geofence'
 import { fetchTeamsForDropdown } from '@/lib/teams'
 import { UserProfile } from '@/lib/supabase'
-import { AdminPage, AX, EmptyLine, Panel, PageLoading, SaveButton, SearchField, Switch } from '@/components/admin/ui'
+import { AdminPage, AX, EmptyLine, Panel, PanelSkeleton, SaveButton, SearchField, Switch } from '@/components/admin/ui'
+import { SmoothHeight } from '@/components/ui/Grow'
 
 const GeofenceZoneModal = dynamic(() => import('@/components/attendance/GeofenceZoneModal'), { ssr: false })
 const FenceMap = dynamic(() => import('@/components/attendance/FenceMap'), {
@@ -49,9 +50,31 @@ export default function GeofencingPage() {
         subtitle="Where staff have to be to check themselves in"
         maxWidth="max-w-[1800px]"
       >
-        <GeofencingBody />
+        {/* Grows from its skeleton to the real page (design language, "grow"). */}
+        <SmoothHeight>
+          <GeofencingBody />
+        </SmoothHeight>
       </AdminPage>
     </ProtectedLayout>
+  )
+}
+
+/** The page in grey, in its real grid: the school fence beside the map, then
+ *  groups beside exemptions. */
+function GeofencingSkeleton() {
+  return (
+    <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 sm:gap-5" aria-busy="true">
+      <PanelSkeleton rows={5} rowClass="h-[52px]" />
+      <div className={`${AX.sheet} lg:col-span-2 flex flex-col min-h-[380px]`}>
+        <div className="flex items-center justify-between gap-3 px-4 sm:px-5 py-3 border-b border-[#E4E4E7]">
+          <div className="h-3.5 w-10 rounded bg-[#E4E4E7] animate-pulse" />
+          <div className="h-3 w-48 rounded bg-[#F0F0F1] animate-pulse" />
+        </div>
+        <div className="flex-1 bg-[#F5F5F5] animate-pulse" />
+      </div>
+      <PanelSkeleton rows={2} />
+      <div className="lg:col-span-2"><PanelSkeleton rows={4} /></div>
+    </div>
   )
 }
 
@@ -132,14 +155,14 @@ function GeofencingBody() {
   }, [staff, query])
   const exemptCount = staff.filter(s => s.geofence_exempt).length
 
-  if (!loaded) return <PageLoading>Loading geofence…</PageLoading>
+  if (!loaded) return <GeofencingSkeleton />
 
   const hasCentre = draft.lat != null && draft.lng != null
 
   return (
     // Two rows of the full width: the fence's settings beside the map of it,
     // then the groups beside the people exempt from any fence.
-    <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 sm:gap-5 items-stretch">
+    <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 sm:gap-5 items-stretch animate-fade-in">
       {/* School fence — the default everyone is checked against. */}
       <div className="lg:col-span-1">
         <Panel
@@ -216,13 +239,13 @@ function GeofencingBody() {
           {!zonesLoaded ? (
             <EmptyLine icon={MapPin} loading>Loading groups…</EmptyLine>
           ) : zones.length === 0 ? (
-            <div className="flex-1 min-h-[8rem] flex flex-col items-center justify-center gap-3 px-4 py-6 rounded-lg border border-dashed border-[#D4D4D8] bg-[#FDFCF9] text-center">
+            <div className="flex-1 min-h-[8rem] flex flex-col items-center justify-center gap-3 px-4 py-6 rounded-lg border border-dashed border-[#D4D4D8] bg-[#FDFCF9] text-center animate-fade-in">
               <span className="w-10 h-10 rounded-lg bg-[#27272A] inline-flex items-center justify-center"><MapPin size={17} className="text-[#B8983C]" /></span>
               <p className="text-[13px] text-[#52525B] max-w-xs">No groups yet. Everyone is checked against the school fence.</p>
               <button onClick={() => setShowZoneModal(true)} className={AX.ghost}><Plus size={13} /> Add a group</button>
             </div>
           ) : (
-            <ul className="space-y-1.5">
+            <ul className="space-y-1.5 animate-fade-in">
               {zones.map(z => (
                 <li key={z.id} className={AX.row}>
                   <MapPin size={14} className="text-[#B8983C] flex-shrink-0" />
@@ -264,7 +287,7 @@ function GeofencingBody() {
             ) : filteredStaff.length === 0 ? (
               <div className="md:col-span-2"><EmptyLine icon={Users}>No staff match your search.</EmptyLine></div>
             ) : filteredStaff.map(s => (
-              <div key={s.id} className={AX.row}>
+              <div key={s.id} className={`${AX.row} animate-fade-in`}>
                 <div className="flex-1 min-w-0">
                   <p className="text-[13.5px] font-medium text-[#18181B] truncate">{s.full_name}</p>
                   <p className="text-[11.5px] text-[#71717A] truncate"><span className="capitalize">{s.role}</span> · {s.email}</p>

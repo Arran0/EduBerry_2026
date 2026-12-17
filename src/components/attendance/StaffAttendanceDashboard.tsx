@@ -8,6 +8,7 @@ import {
 } from 'lucide-react'
 import { motion, AnimatePresence } from 'framer-motion'
 import Avatar from '@/components/Avatar'
+import { SmoothHeight, GrowIn } from '@/components/ui/Grow'
 import StudentCalendarModal from '@/components/attendance/StudentCalendarModal'
 import StudentHolidayNotice from '@/components/attendance/StudentHolidayNotice'
 import RegisterMarkLine, { RegisterMarkText } from '@/components/attendance/RegisterMarkLine'
@@ -176,9 +177,10 @@ function StudentCalendarDialog({
                 <div className="h-11 rounded-xl bg-slate-100 animate-pulse" />
               </div>
             ) : leaveApps.length === 0 ? (
-              <p className="text-xs text-slate-400 py-3">No applications this month.</p>
+              // A fixed-height box: the month's answer fades in over the skeleton.
+              <p className="text-xs text-slate-400 py-3 animate-fade-in">No applications this month.</p>
             ) : (
-              <div className="space-y-1.5">
+              <div className="space-y-1.5 animate-fade-in">
                 {leaveApps.map(app => {
                   const myApproval = app.approvals.find(a => a.approver_id === viewerId && a.status === 'pending')
                   return (
@@ -263,11 +265,11 @@ function StudentCalendarDialog({
                     rows={2}
                     className="w-full border border-slate-200 rounded-xl px-3 py-2 text-xs text-slate-700 bg-slate-50 focus:outline-none focus:ring-2 focus:ring-violet-500/30 focus:border-violet-400 resize-none"
                   />
-                  {decisionWarning && (
+                  <GrowIn show={!!decisionWarning}>
                     <p className="rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-2 text-[11px] font-medium text-amber-800">
                       {decisionWarning}
                     </p>
-                  )}
+                  </GrowIn>
                   <div className="flex gap-2">
                     <button
                       onClick={() => handleDecide(selectedApp, 'approved')}
@@ -448,6 +450,8 @@ function InlineSheet({
       {/* Roster — rows are sized so ~15 students fit before it starts to
           scroll, since marking a class means working down the whole list. */}
       <div className="max-h-[620px] overflow-y-auto scroll-chain">
+        {/* Eases from the skeleton's height to the class's (design language, "grow"). */}
+        <SmoothHeight>
         {loading ? (
           // The roster's own shape in grey, so the sheet opens at its size.
           <div className="divide-y divide-slate-100" aria-busy="true" aria-label="Loading roster">
@@ -461,12 +465,12 @@ function InlineSheet({
             ))}
           </div>
         ) : rows.length === 0 ? (
-          <div className="py-12 text-center">
+          <div className="py-12 text-center animate-fade-in">
             <Users size={30} className="text-slate-200 mx-auto mb-2" />
             <p className="text-sm text-slate-400">No students in this homeroom</p>
           </div>
         ) : (
-          <div className="divide-y divide-slate-100">
+          <div className="divide-y divide-slate-100 animate-fade-in">
             {rows.map((row, idx) => {
               const isLocked = row.leaveLinked && !row.overrideLeave
               const showRemarks = expandedRemarks.has(row.student.id)
@@ -558,6 +562,7 @@ function InlineSheet({
             })}
           </div>
         )}
+        </SmoothHeight>
       </div>
 
       {/* Footer: how much of the class is marked, and the save */}

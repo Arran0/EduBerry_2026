@@ -509,7 +509,8 @@ export default function SupportStaffAttendanceReport({
         {loading ? (
           <ReportListSkeleton />
         ) : roster.length === 0 ? (
-          <div className="bg-[#FAF9F6] border border-[#27272A]/[0.05] rounded-2xl px-4 py-10 text-center">
+          // A fixed-height box: what loads fades in over the skeleton.
+          <div className="bg-[#FAF9F6] border border-[#27272A]/[0.05] rounded-2xl px-4 py-10 text-center animate-fade-in">
             <div className="mx-auto mb-3 w-12 h-12 rounded-2xl bg-white shadow-[0_1px_2px_rgba(15,23,42,0.06)] flex items-center justify-center">
               <HardHat size={22} className="text-slate-300" />
             </div>
@@ -525,7 +526,7 @@ export default function SupportStaffAttendanceReport({
             </Link>
           </div>
         ) : (
-          <div className="space-y-3.5">
+          <div className="space-y-3.5 animate-fade-in">
             {isFuture && (
               <p className="text-[12px] text-slate-500 bg-[#FAF9F6] border border-[#27272A]/[0.05] px-3.5 py-2.5 rounded-2xl">
                 This day is in the future — attendance can still be recorded, but it usually means the date picker is ahead.

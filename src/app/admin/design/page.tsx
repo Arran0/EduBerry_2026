@@ -35,7 +35,8 @@ import {
   Building2, Brush, ChevronLeft, Sparkles, Droplet, MapPin, Stamp, ListChecks, MousePointerClick, PanelLeft, Images,
 } from 'lucide-react'
 import { SchoolProfile, SCHOOL_PROFILE_DEFAULTS, fetchSchoolProfile, saveSchoolProfile } from '@/lib/schoolProfile'
-import { AX, Field, Panel, PageLoading } from '@/components/admin/ui'
+import { AX, Field, Panel, PageLoading, PanelSkeleton } from '@/components/admin/ui'
+import { SmoothHeight } from '@/components/ui/Grow'
 
 type Tab = 'branding' | 'school-profile' | 'page-themes' | 'login' | 'banners'
 
@@ -315,9 +316,17 @@ function DesignInner() {
   // ── Tab renderers ─────────────────────────────────────────────────────────
 
   function renderSchoolProfile() {
-    if (!schoolLoaded) return <PageLoading>Loading school profile…</PageLoading>
+    // Its three panels in grey first, in the same grid, so the real ones fade
+    // in where they stood (design language, "grow").
+    if (!schoolLoaded) return (
+      <div className="grid grid-cols-1 xl:grid-cols-2 gap-4 sm:gap-5" aria-busy="true">
+        <PanelSkeleton rows={2} rowClass="h-[63px]" />
+        <PanelSkeleton rows={1} rowClass="h-28" />
+        <PanelSkeleton rows={2} rowClass="h-[63px]" className="xl:col-span-2" />
+      </div>
+    )
     return (
-      <div className="grid grid-cols-1 xl:grid-cols-2 gap-4 sm:gap-5 items-stretch">
+      <div className="grid grid-cols-1 xl:grid-cols-2 gap-4 sm:gap-5 items-stretch animate-fade-in">
         <Panel icon={Building2} title="Institutional details" className="h-full"
           description="Printed on the letterhead and footer of every certificate. The school name, tagline and logo come from Branding.">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -777,7 +786,8 @@ function DesignInner() {
 
         <div className="flex-1 min-w-0 bg-[#F5F5F5] p-3 sm:p-5">
           {tab === 'branding'       && renderBranding()}
-          {tab === 'school-profile' && renderSchoolProfile()}
+          {/* Loaded on first open: grows from its skeleton (design language, "grow"). */}
+          {tab === 'school-profile' && <SmoothHeight>{renderSchoolProfile()}</SmoothHeight>}
           {tab === 'page-themes'    && renderPageThemes()}
           {tab === 'login'          && renderLogin()}
           {tab === 'banners'        && renderBanners()}

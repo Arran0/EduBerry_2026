@@ -9,6 +9,7 @@ import {
   ExternalLink, User, AlertTriangle,
 } from 'lucide-react'
 import SmartTypeahead from '@/components/SmartTypeahead'
+import { SmoothHeight, GrowIn } from '@/components/ui/Grow'
 import type { LucideIcon } from 'lucide-react'
 import {
   CERT_TYPES, CERT_TYPE_BY_KEY, CertType, CertificateTemplate,
@@ -251,8 +252,10 @@ export default function CertificateBuilderPage() {
                   })}
                 </div>
 
-                {recent.length > 0 && (
-                  <div>
+                {/* Arrives after the types, so it grows into place; the gap
+                    above it grows with it (design language, "grow"). */}
+                <GrowIn show={recent.length > 0} className="!mt-0">
+                  <div className="pt-5">
                     <p className={labelCls}>Recently Issued</p>
                     <div className=" overflow-hidden border border-black/[.06] divide-y divide-black/[.05]">
                       {recent.slice(0, 5).map(r => (
@@ -272,7 +275,7 @@ export default function CertificateBuilderPage() {
                       ))}
                     </div>
                   </div>
-                )}
+                </GrowIn>
               </div>
             ) : (
               <div className="space-y-4 max-w-xl">
@@ -285,27 +288,33 @@ export default function CertificateBuilderPage() {
                   <span className="text-sm font-bold text-[#18181B]">{meta?.label}</span>
                 </div>
 
-                {error && (
-                  <div className="bg-rose-50 border border-rose-200 text-rose-700 px-4 py-3 text-sm rounded-lg">{error}</div>
-                )}
+                {/* Grows into place, its gap with it (design language, "grow"). */}
+                <GrowIn show={!!error} className="!mt-0">
+                  <div className="pt-4">
+                    <div className="bg-rose-50 border border-rose-200 text-rose-700 px-4 py-3 text-sm rounded-lg">{error}</div>
+                  </div>
+                </GrowIn>
 
-                {/* No-Due gate */}
+                {/* No-Due gate — the answer fades in where "Checking dues…"
+                    stood and the box eases to its height. */}
                 {selectedType === 'no_due' && (
-                  feesLoading ? (
+                  <SmoothHeight>
+                  {feesLoading ? (
                     <div className="flex items-center gap-2 text-sm text-[#71717A] px-4 py-3 bg-[#F5F5F5] border border-black/[.05]">
                       <Loader2 size={14} className="animate-spin" /> Checking dues…
                     </div>
                   ) : noDueBlocked ? (
-                    <div className="flex items-start gap-2.5 bg-amber-50 border border-amber-200 text-amber-800 px-4 py-3 text-sm">
+                    <div className="flex items-start gap-2.5 bg-amber-50 border border-amber-200 text-amber-800 px-4 py-3 text-sm animate-fade-in">
                       <AlertTriangle size={16} className="flex-shrink-0 mt-0.5" />
                       <span>Outstanding dues for {year}. A No-Due certificate can only be issued once all fees are cleared.</span>
                     </div>
                   ) : (
-                    <div className="flex items-start gap-2.5 bg-emerald-50 border border-emerald-200 text-emerald-800 px-4 py-3 text-sm">
+                    <div className="flex items-start gap-2.5 bg-emerald-50 border border-emerald-200 text-emerald-800 px-4 py-3 text-sm animate-fade-in">
                       <CheckCircle2 size={16} className="flex-shrink-0 mt-0.5" />
                       <span>All dues cleared for {year} — the No-Due certificate is available.</span>
                     </div>
-                  )
+                  )}
+                  </SmoothHeight>
                 )}
 
                 <div>

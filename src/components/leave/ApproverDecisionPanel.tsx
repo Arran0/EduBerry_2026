@@ -3,6 +3,7 @@
 import React, { useRef, useState } from 'react'
 import { CheckCircle, XCircle, MessageSquare, Paperclip, ImageIcon, File, X } from 'lucide-react'
 import { LeaveApproval, processLeaveApproval, isImageFile } from '@/lib/leave'
+import { GrowIn } from '@/components/ui/Grow'
 
 /** Optional decision attachment — a signed note, a sanction letter, a photo. */
 export function FilePickerButton({
@@ -144,7 +145,7 @@ export default function ApproverDecisionPanel({
         </button>
       )}
 
-      {error && <p className="text-[11px] text-red-600">{error}</p>}
+      <GrowIn show={!!error}><p className="text-[11px] text-red-600">{error}</p></GrowIn>
 
       <div className="flex gap-2">
         <button

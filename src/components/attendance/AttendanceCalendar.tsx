@@ -178,7 +178,10 @@ export default function AttendanceCalendar({ studentId, homeroomId, year, month,
               aria-label={clickable ? label : undefined}
               onClick={() => !weekend && handleDayClick(day)}
               onKeyDown={clickable ? e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); handleDayClick(day) } } : undefined}
-              className={`${TILE} flex flex-col items-center justify-center gap-0.5 relative select-none transition-[transform,filter] ${
+              // The calendar is a fixed size, so the month's tiles fade in
+              // over the grey ones rather than the card growing (design
+              // language, "grow").
+              className={`${TILE} animate-fade-in flex flex-col items-center justify-center gap-0.5 relative select-none transition-[transform,filter] ${
                 clickable ? 'cursor-pointer hover:brightness-[0.97] active:scale-[0.96] focus:outline-none focus-visible:ring-2 focus-visible:ring-violet-400' : 'cursor-default'
               }`}
               style={style

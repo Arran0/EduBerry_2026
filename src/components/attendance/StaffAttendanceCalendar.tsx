@@ -393,7 +393,9 @@ export default function StaffAttendanceCalendar({
                 setAnchor(dateStr)
                 setFocus(dateStr)
               }}
-              className={`${TILE} relative flex flex-col items-center justify-center gap-0.5 select-none transition-[transform,filter] ${
+              // A fixed-size calendar: the month fades in over the grey tiles
+              // (design language, "grow").
+              className={`${TILE} animate-fade-in relative flex flex-col items-center justify-center gap-0.5 select-none transition-[transform,filter] ${
                 clickable ? 'cursor-pointer hover:brightness-[0.97] active:scale-[0.96]' : 'cursor-default'
               } focus:outline-none focus-visible:ring-2 focus-visible:ring-violet-400`}
               style={inRange

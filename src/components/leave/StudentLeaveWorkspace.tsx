@@ -11,7 +11,9 @@ import {
   Send, Inbox, X, Search,
   Paperclip, ImageIcon, File, AlertTriangle, CalendarDays, Layers,
 } from 'lucide-react'
+import { SmoothHeight, GrowIn } from '@/components/ui/Grow'
 import LeaveAppList from './LeaveAppList'
+import LeaveAppListSkeleton from './LeaveAppListSkeleton'
 import { LateNoticeWarning } from './LateNotice'
 import LeaveApplicationDetailModal from './LeaveApplicationDetailModal'
 import LeaveStatsCard from './LeaveStatsCard'
@@ -56,7 +58,8 @@ function EmptyState({
   action?: React.ReactNode
 }) {
   return (
-    <div className="bg-white border-y sm:border sm:rounded-2xl border-slate-200 p-10 text-center">
+    // It arrives when a folder has loaded, so it fades in (design language, "grow").
+    <div className="bg-white border-y sm:border sm:rounded-2xl border-slate-200 p-10 text-center animate-fade-in">
       <Icon size={36} className="text-slate-200 mx-auto mb-3" />
       <p className="text-slate-500 text-sm">{text}</p>
       {action && <div className="mt-4">{action}</div>}
@@ -545,11 +548,11 @@ const StudentLeaveWorkspace = forwardRef<StudentLeaveWorkspaceHandle, StudentLea
                 </div>
               </div>
 
-              {formError && (
+              <GrowIn show={!!formError}>
                 <div className="flex items-center gap-2 text-xs text-red-600 bg-red-50 px-3 py-2 rounded-lg">
                   <AlertTriangle size={13} /> {formError}
                 </div>
-              )}
+              </GrowIn>
 
               <div className="flex gap-2 justify-end">
                 <button type="button" onClick={() => { setShowForm(false); resetForm() }} className="px-4 py-2 text-sm text-slate-600 hover:text-slate-800">
@@ -632,11 +635,11 @@ const StudentLeaveWorkspace = forwardRef<StudentLeaveWorkspaceHandle, StudentLea
           transition={{ duration: 0.18 }}
           className={listBleed}
         >
+          {/* The list's own rows in grey first; the folder then eases to its
+              real height as the list fades in (design language, "grow"). */}
+          <SmoothHeight>
           {loading ? (
-            <div className="text-center py-12">
-              <div className="spinner mx-auto mb-3" />
-              <p className="text-sm text-slate-500">Loading…</p>
-            </div>
+            <LeaveAppListSkeleton />
           ) : activeList.items.length === 0 ? (
             <EmptyState
               icon={EmptyIcon}
@@ -665,6 +668,7 @@ const StudentLeaveWorkspace = forwardRef<StudentLeaveWorkspaceHandle, StudentLea
               onLoadMore={() => loadMore(activeTab)}
             />
           )}
+          </SmoothHeight>
         </motion.div>
       </AnimatePresence>
 
