@@ -1,11 +1,12 @@
 'use client'
 
 import React, { useState, useEffect, useCallback, useMemo } from 'react'
+import Link from 'next/link'
 import { AnimatePresence } from 'framer-motion'
 import {
   ChevronRight, Circle, CircleDot, CheckCircle2,
   AlertTriangle, Clock, ChevronDown, BookOpen, Folder,
-  FileText, ExternalLink, Link2, CalendarDays, Star, Loader2, Send, ShieldCheck,
+  FileText, ExternalLink, Link2, CalendarDays, Star, Loader2, Send, ShieldCheck, PlayCircle,
 } from 'lucide-react'
 import {
   ClassroomWithDetails, ClassroomFile, ClassroomFolder,
@@ -23,6 +24,7 @@ import WorkWeekCalendar, {
   CalendarViewMode, WorkWeekCalendarSkeleton, BLEED_CARD_INSET,
   addDays, formatDate, getWeekStart, parseDate, themeFromGradient,
 } from '@/components/calendar/WorkWeekCalendar'
+import { CalendarExam, fetchStudentCalendarExams } from '@/lib/exam'
 import { safeHref } from '@/lib/safeUrl'
 import ModalShell from '@/components/ui/ModalShell'
 
@@ -34,10 +36,29 @@ interface WorkItem extends ClassroomFile {
   classroomTitle: string
 }
 
-/** One dated row on the calendar — classroom work, or homeroom homework. */
+/** One dated row on the calendar — classroom work, homeroom homework, or an
+ *  online exam or quiz the student is set. */
 type CalendarEntry =
   | { kind: 'cw'; item: WorkItem }
   | { kind: 'hw'; task: StudentHomeroomTask }
+  | { kind: 'ex'; exam: CalendarExam }
+
+const entryId = (e: CalendarEntry) => e.kind === 'cw' ? e.item.id : e.kind === 'hw' ? e.task.id : e.exam.id
+const entryTitle = (e: CalendarEntry) => e.kind === 'cw' ? e.item.title : e.kind === 'hw' ? e.task.title : e.exam.title
+
+/** An exam's start time and length, for its row: "10:00 am · 45 min". */
+function examTiming(exam: CalendarExam): string | null {
+  if (!exam.startAt) return exam.durationMinutes ? `${exam.durationMinutes} min` : null
+  const time = new Date(exam.startAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })
+  return exam.durationMinutes ? `${time} · ${exam.durationMinutes} min` : time
+}
+
+/** Where an exam stands for the student, in two words. */
+function examStateLabel(exam: CalendarExam): string {
+  if (exam.done) return 'Handed in'
+  if (exam.missed) return 'Missed'
+  return exam.phase === 'scheduled' ? 'Not open yet' : 'Take now'
+}
 
 const NO_ENTRIES: CalendarEntry[] = []
 
@@ -330,6 +351,9 @@ export default function SchoolWorkManager({
   const [detailHomework, setDetailHomework] = useState<StudentHomeroomTask | null>(null)
   const [hwExpandedSubmit, setHwExpandedSubmit] = useState<string | null>(null)
   const [hwDraftSubmission, setHwDraftSubmission] = useState('')
+  // Online exams and quizzes in the student's audience. They load alongside
+  // the rest and join the calendar when they land.
+  const [exams, setExams] = useState<CalendarExam[]>([])
 
   // ── Data loading ────────────────────────────────────────────────────────────
 
@@ -370,6 +394,12 @@ export default function SchoolWorkManager({
   }, [userId])
 
   useEffect(() => { loadHomework() }, [loadHomework])
+
+  useEffect(() => {
+    let cancelled = false
+    fetchStudentCalendarExams(userId).then(list => { if (!cancelled) setExams(list) })
+    return () => { cancelled = true }
+  }, [userId])
 
   // ── Actions ─────────────────────────────────────────────────────────────────
 
@@ -427,8 +457,10 @@ export default function SchoolWorkManager({
     }
     for (const item of workItems) if (item.due_date) push(item.due_date, { kind: 'cw', item })
     for (const task of homeworkItems) if (task.due_date) push(task.due_date, { kind: 'hw', task })
+    // An exam sits on the day it is due, in the student's own time zone.
+    for (const exam of exams) if (exam.dueAt) push(formatDate(new Date(exam.dueAt)), { kind: 'ex', exam })
     return map
-  }, [workItems, homeworkItems])
+  }, [workItems, homeworkItems, exams])
 
   const entriesForDay = useCallback(
     (day: Date) => entriesByDay.get(formatDate(day)) ?? NO_ENTRIES,
@@ -480,8 +512,12 @@ export default function SchoolWorkManager({
       if (hwIsCompleted(task.my_status, task.require_check)) continue
       entries.push({ kind: 'hw', task })
     }
+    for (const exam of exams) {
+      if (exam.dueAt || exam.done || exam.missed) continue
+      entries.push({ kind: 'ex', exam })
+    }
     return entries
-  }, [workItems, homeworkItems, progressMap])
+  }, [workItems, homeworkItems, exams, progressMap])
 
   // ── Item renderers ───────────────────────────────────────────────────────────
   // Shared by the phone agenda and the desktop per-day columns, so both stay in
@@ -649,9 +685,72 @@ export default function SchoolWorkManager({
     )
   }
 
+  /** An online exam: a tap goes straight into the attempt (or to the exam's
+   *  page once handed in). It has no status toggle — it is done only when the
+   *  student finishes it. */
+  const renderExItem = (exam: CalendarExam, compact: boolean) => {
+    const icon = exam.done
+      ? VSTATUS_ICON.done
+      : <PlayCircle size={compact ? 12 : 16} className={exam.missed ? 'text-slate-400' : 'text-rose-500'} />
+    const timing = examTiming(exam)
+
+    if (compact) {
+      return (
+        <Link
+          href={exam.href}
+          className={`block w-full text-left text-[10px] p-1.5 rounded-lg border transition-all hover:shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400/60 ${
+ exam.done ? VSTATUS_BORDER.done : exam.missed ? 'border-slate-200 bg-slate-50' : 'border-rose-200 bg-rose-50'
+ }`}
+        >
+          <div className="flex items-start gap-1">
+            <span className="flex-shrink-0 mt-0.5">{icon}</span>
+            <div className="min-w-0 flex-1">
+              <p className={`font-semibold leading-tight ${exam.done ? 'line-through text-slate-500' : 'text-slate-800'}`}>
+                {exam.title}
+              </p>
+              <div className="flex items-center gap-1 mt-1 flex-wrap">
+                <span className="inline-block px-1 py-0.5 rounded text-[8px] font-bold bg-rose-100 text-rose-700">EXAM</span>
+                <span className="text-[9px] font-semibold text-slate-600">{examStateLabel(exam)}</span>
+              </div>
+            </div>
+          </div>
+        </Link>
+      )
+    }
+
+    return (
+      <Link
+        href={exam.href}
+        className="flex items-start gap-3 px-3 sm:px-4 py-3 hover:bg-slate-50 active:bg-slate-100 transition-colors"
+      >
+        <span className="self-stretch w-1 rounded-full bg-rose-400 flex-shrink-0" />
+        <span className="flex-shrink-0 mt-0.5">{icon}</span>
+        <div className="flex-1 min-w-0">
+          <p className={`text-sm font-semibold leading-snug ${exam.done ? 'line-through text-slate-500' : 'text-slate-800'}`}>
+            {exam.title}
+          </p>
+          <div className="flex items-center gap-1.5 mt-1.5 flex-wrap">
+            <span className="inline-block px-1.5 py-0.5 rounded text-[9px] font-bold bg-rose-100 text-rose-700">ONLINE EXAM</span>
+            {timing && (
+              <span className="inline-flex items-center gap-0.5 text-[10px] font-semibold text-slate-600">
+                <Clock size={10} /> {timing}
+              </span>
+            )}
+            <span className={`text-[10px] font-bold ${exam.done ? 'text-emerald-700' : exam.missed ? 'text-slate-500' : 'text-rose-700'}`}>
+              {examStateLabel(exam)}
+            </span>
+            {exam.subject && <span className="min-w-0 text-[10px] text-slate-600 break-words max-w-[10rem]">{exam.subject}</span>}
+          </div>
+        </div>
+        <ChevronRight size={15} className="text-slate-400 flex-shrink-0 mt-1" />
+      </Link>
+    )
+  }
+
   /** One compact row for the Overdue / No-Due-Date panels: status toggle,
    *  title with its source line, and whatever the panel puts on the right. */
   const renderListRow = (entry: CalendarEntry, trailing?: React.ReactNode) => {
+    if (entry.kind === 'ex') return renderExItem(entry.exam, false)
     const isCw   = entry.kind === 'cw'
     const vs     = isCw
       ? fileVS(progressMap[entry.item.id] || 'not_done')
@@ -714,7 +813,7 @@ export default function SchoolWorkManager({
     )
   }
 
-  if (workItems.length === 0 && homeworkItems.length === 0) {
+  if (workItems.length === 0 && homeworkItems.length === 0 && exams.length === 0) {
     return (
       <div className={`${BLEED_CARD_INSET} px-6 py-10 text-center`}>
         <div
@@ -749,11 +848,13 @@ export default function SchoolWorkManager({
         viewMode={viewMode}
         onViewModeChange={setViewMode}
         itemsForDay={entriesForDay}
-        itemKey={entry => entry.kind === 'hw' ? entry.task.id : entry.item.id}
+        itemKey={entryId}
         renderItem={(entry, compact) => entry.kind === 'hw'
           ? renderHwItem(entry.task, compact)
-          : renderCwItem(entry.item, compact)}
-        itemLabel={entry => entry.kind === 'hw' ? entry.task.title : entry.item.title}
+          : entry.kind === 'ex'
+            ? renderExItem(entry.exam, compact)
+            : renderCwItem(entry.item, compact)}
+        itemLabel={entryTitle}
         emptyDayLabel="Nothing due on this day."
         theme={calendarTheme}
         rootClassName={BLEED_CARD_INSET}
@@ -798,7 +899,7 @@ export default function SchoolWorkManager({
         countTitle={`${undated.length} item${undated.length === 1 ? '' : 's'} with no due date`}
         entries={undated}
         page={LIST_LIMIT}
-        rowKey={entry => entry.kind === 'cw' ? entry.item.id : entry.task.id}
+        rowKey={entryId}
         renderRow={entry => renderListRow(entry)}
       />
 

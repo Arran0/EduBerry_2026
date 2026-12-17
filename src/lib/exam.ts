@@ -937,6 +937,54 @@ export async function fetchExamsForStudent(
   }
 }
 
+// ── School work calendar ─────────────────────────────────────
+
+/** An online exam or quiz as the student's school work calendar shows it. */
+export interface CalendarExam {
+  id: string
+  title: string
+  subject: string | null
+  /** The moment it is due — the attempt deadline, else when it opens — which
+   *  puts it on its day. Null for an exam with no dates at all, listed under
+   *  "No due date" instead. */
+  dueAt: string | null
+  startAt: string | null
+  durationMinutes: number | null
+  phase: ExamPhase
+  /** Handed in. An exam is done only when the student finishes it; unlike
+   *  homework, there is no ticking it off by hand. */
+  done: boolean
+  /** The deadline passed (or results came out) with nothing handed in. */
+  missed: boolean
+  /** Where a tap goes: straight into the attempt while it can be taken, the
+   *  exam's own page once it is handed in or over. */
+  href: string
+}
+
+export function calendarExamOf(e: ExamStudentSummary): CalendarExam {
+  const deadline = attemptDeadline(e)
+  const done = !!e.submission?.submitted_at && !e.submission.is_absent
+  const over = e.phase === 'grading' || e.phase === 'published'
+  return {
+    id: e.id,
+    title: e.title,
+    subject: e.subject,
+    dueAt: deadline != null ? new Date(deadline).toISOString() : e.start_at,
+    startAt: e.start_at,
+    durationMinutes: e.duration_minutes,
+    phase: e.phase,
+    done,
+    missed: !done && over,
+    href: done || over ? `/more/exam/${e.id}` : `/more/exam/${e.id}/take`,
+  }
+}
+
+/** Every exam in the student's audience, for the school work calendars. */
+export async function fetchStudentCalendarExams(userId: string): Promise<CalendarExam[]> {
+  const { active, closed } = await fetchExamsForStudent(userId)
+  return [...active, ...closed].map(calendarExamOf)
+}
+
 // ── Student attempt ──────────────────────────────────────────
 
 /** Student-safe questions (no correct_answer) for taking the exam. */
