@@ -452,6 +452,80 @@ export function SheetSkeleton({ rows = 6 }: { rows?: number }) {
   )
 }
 
+/** The roster toolbar's row while its sheet loads: search, Filter, Sort, the
+ *  count and Save, at their real heights. */
+export function ToolbarSkeleton() {
+  return (
+    <div className="flex flex-wrap items-center gap-2 mb-2.5" aria-hidden>
+      <div className="skeleton h-9 rounded-[10px] basis-full sm:basis-64 min-w-[150px]" />
+      <div className="skeleton h-9 w-[84px] rounded-full" />
+      <div className="skeleton h-9 w-[92px] rounded-full" />
+      <div className="skeleton h-3 w-16 rounded" />
+      <div className="skeleton h-8 w-[74px] rounded-full ml-auto" />
+    </div>
+  )
+}
+
+/**
+ * A section's deck while its code loads: the real title, icon and hint, the
+ * toolbar's row when it has one, and a sheet of placeholder rows under the
+ * column heading, so the real deck grows from it with no jump (design
+ * language, "grow").
+ */
+export function DeckSkeleton({ title, icon, hint, action, toolbar, head, rows = 6 }: {
+  title: string
+  icon: LucideIcon
+  hint: string
+  /** A capsule in the header, where the real deck has a button. */
+  action?: boolean
+  toolbar?: boolean
+  /** Where the column heading shows: from `sm` (a list) or `lg` (a sheet). */
+  head?: 'sm' | 'lg'
+  rows?: number
+}) {
+  return (
+    <Deck
+      title={title}
+      icon={icon}
+      actions={action ? <div className="skeleton h-8 w-[118px] rounded-full" /> : undefined}
+    >
+      <div aria-busy="true">
+        <p className="px-1 pb-2 text-[12px] text-slate-500 leading-snug">{hint}</p>
+        {toolbar && <ToolbarSkeleton />}
+        <div className="fx-card fx-bleed min-w-0 overflow-hidden">
+          {head && (
+            <div className={`${head === 'sm' ? 'hidden sm:block' : 'hidden lg:block'} h-[31px] bg-[#F7F5F0] border-b border-[#EEEAE1]`} />
+          )}
+          <SheetSkeleton rows={rows} />
+        </div>
+      </div>
+    </Deck>
+  )
+}
+
+/**
+ * A month's four figures while their code loads: the month stepper's capsule
+ * and the tiles under their real captions, the first one dark, so the real
+ * deck grows from it with no jump.
+ */
+export function FigureDeckSkeleton({ labels }: { labels: string[] }) {
+  return (
+    <Deck>
+      <div aria-busy="true">
+        <div className="flex flex-wrap items-center gap-2 px-1 pb-2.5">
+          <div className="skeleton h-10 w-[13.5rem] max-w-full rounded-full" />
+          <div className="skeleton h-5 w-16 rounded-full ml-auto" />
+        </div>
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-2">
+          {labels.map((label, i) => (
+            <StatTile key={label} label={label} value="" sub={' '} shade={Math.min(i, 3) as 0 | 1 | 2 | 3} loading />
+          ))}
+        </div>
+      </div>
+    </Deck>
+  )
+}
+
 /** Centred message inside a sheet or panel — empty states and no-match notices. */
 export function Note({ children, className = '' }: { children: React.ReactNode; className?: string }) {
   return (

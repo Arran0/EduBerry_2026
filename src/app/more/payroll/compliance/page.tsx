@@ -6,6 +6,7 @@ import { ArrowLeft, Scale, Plus, Check, Clock } from 'lucide-react'
 import ProtectedLayout from '@/components/ProtectedLayout'
 import { useAuth } from '@/contexts/AuthContext'
 import { PUI } from '@/components/payroll/ui'
+import { GrowIn, SmoothHeight } from '@/components/ui/Grow'
 import { fetchRuleSets, publishRuleSet, createRuleSetDraft } from '@/lib/payroll/admin'
 import type { RuleSetRow } from '@/lib/payroll/rows'
 
@@ -78,12 +79,14 @@ function Compliance() {
           new rate can never move a figure on a payslip that has already gone out.
         </p>
 
-        {message && <div className={`${PUI.card} p-3 mb-3 text-xs text-rose-600`}>{message}</div>}
+        <GrowIn show={!!message}><div className={`${PUI.card} p-3 mb-3 text-xs text-rose-600`}>{message}</div></GrowIn>
 
+        {/* The content grows from its skeleton (design language, "grow"). */}
+        <SmoothHeight>
         {loading ? (
           <div className={`${PUI.card} h-40 animate-pulse`} />
         ) : (
-          <div className="space-y-4">
+          <div className="space-y-4 animate-fade-in">
             {DOMAIN_ORDER.map(domain => {
               const versions = rows.filter(r => r.domain === domain)
                 .sort((a, b) => b.effective_from.localeCompare(a.effective_from))
@@ -138,6 +141,7 @@ function Compliance() {
             })}
           </div>
         )}
+        </SmoothHeight>
 
         <div className={`${PUI.card} p-4 mt-4`}>
           <div className="flex items-start gap-2.5">

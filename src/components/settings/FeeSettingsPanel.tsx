@@ -16,6 +16,7 @@ import {
   Banknote, CalendarRange, ChevronRight, Hash, MessageCircle, ShieldCheck, SlidersHorizontal,
 } from 'lucide-react'
 import ModalShell from '@/components/ui/ModalShell'
+import { SmoothHeight } from '@/components/ui/Grow'
 import BankCollectSettings from '@/components/settings/BankCollectSettings'
 import PermissionMatrix from '@/components/settings/fees/PermissionMatrix'
 import PolicySettings from '@/components/settings/fees/PolicySettings'
@@ -84,14 +85,18 @@ export default function FeeSettingsPanel({ initialTab }: { initialTab?: PanelKey
           icon={<active.icon size={16} />}
           iconClassName={FEE_ICON}
         >
-          {open === 'permissions' && <PermissionMatrix />}
-          {open === 'policies'    && <PolicySettings academicYearId={year?.id ?? null} />}
-          {open === 'numbering'   && (
-            <NumberingSettingsPanel academicYearId={year?.id ?? null} yearCode={year?.code ?? '2026-27'} />
-          )}
-          {open === 'years'       && <AcademicYearSettings onChanged={() => void refresh()} />}
-          {open === 'collection'  && <BankCollectSettings ctx="fees" />}
-          {open === 'whatsapp'    && <WhatsAppSettingsPanel />}
+          {/* Each screen shows its skeleton first; the popup eases from it to
+              the loaded form (design language, "grow"). */}
+          <SmoothHeight>
+            {open === 'permissions' && <PermissionMatrix />}
+            {open === 'policies'    && <PolicySettings academicYearId={year?.id ?? null} />}
+            {open === 'numbering'   && (
+              <NumberingSettingsPanel academicYearId={year?.id ?? null} yearCode={year?.code ?? '2026-27'} />
+            )}
+            {open === 'years'       && <AcademicYearSettings onChanged={() => void refresh()} />}
+            {open === 'collection'  && <BankCollectSettings ctx="fees" />}
+            {open === 'whatsapp'    && <WhatsAppSettingsPanel />}
+          </SmoothHeight>
         </ModalShell>
       )}
     </div>

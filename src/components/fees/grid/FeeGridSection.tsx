@@ -18,7 +18,9 @@ import { AlertOctagon, BadgePercent, Copy, Laptop, Lock, Plus, Receipt, Timer, U
 import { useAcademicYear } from '@/contexts/AcademicYearContext'
 import { useFeePermissions } from '@/hooks/useFeePermissions'
 import { ADMIN, CHIP } from '@/components/fees/ui'
-import { Loading, Notice, SectionBar, TitledPanel } from '@/components/fees/shell'
+import { Notice, SectionBar, TitledPanel } from '@/components/fees/shell'
+import { FeeGridSkeleton } from '@/components/fees/skeletons'
+import { GrowIn } from '@/components/ui/Grow'
 import {
   cloneGrid, defaultMonthDue, fetchFeeRoutes, fetchGrid, fetchStudents, issueProgress, monthLabel, rateKey,
   saveMonthDues, sessionMonths, setRates, type Progress,
@@ -198,10 +200,12 @@ export default function FeeGridSection({ onLateFees, onConcessions }: {
 
   const refresh = () => { void load(true) }
 
-  if (perms.loading || (loading && !data.terms.length && !loadError)) return <Loading />
+  // The tab's skeleton, which the page's SmoothHeight grows the real tab
+  // from as it fades in (design language, "grow").
+  if (perms.loading || (loading && !data.terms.length && !loadError)) return <FeeGridSkeleton />
 
   if (!year) {
-    return <Notice>No academic sessions exist yet. Add one in Fee Settings → Sessions.</Notice>
+    return <div className="animate-fade-in"><Notice>No academic sessions exist yet. Add one in Fee Settings → Sessions.</Notice></div>
   }
 
   // The open charge, re-read after every refresh so the sheet never shows a
@@ -214,7 +218,7 @@ export default function FeeGridSection({ onLateFees, onConcessions }: {
     (a.frequency === b.frequency ? 0 : a.frequency === 'term' ? -1 : 1) || a.sort - b.sort || a.name.localeCompare(b.name))
 
   return (
-    <div className="pb-8">
+    <div className="pb-8 animate-fade-in">
       <div className="sm:hidden fx-card p-5 flex flex-col items-center text-center gap-2">
         <span className="w-10 h-10 rounded-full bg-[#F4F1E7] flex items-center justify-center text-slate-600"><Laptop size={18} /></span>
         <p className="text-[14px] font-semibold text-slate-900">Pricing is desktop only</p>
@@ -223,7 +227,7 @@ export default function FeeGridSection({ onLateFees, onConcessions }: {
         </p>
       </div>
       <div className="max-sm:hidden">
-      {loadError && <Notice tone="error">{loadError}</Notice>}
+      <GrowIn show={!!loadError}><Notice tone="error">{loadError}</Notice></GrowIn>
       {!canEdit && (
         <Notice tone="warn">
           You can see the fee grid but not change it — that needs the “Edit the price list” permission.

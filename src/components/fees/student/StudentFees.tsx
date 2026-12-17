@@ -35,8 +35,10 @@ import { fetchOpenOnlineOrders, type OnlineOrderRow } from '@/lib/fees/online'
 import { downloadStatement } from '@/components/fees/statements/generate'
 import { buildInvoice, buildReceipt } from '@/components/fees/statements/invoiceGenerate'
 import { ADMIN, CHIP, INVOICE_CHIP, INVOICE_LABEL, fmtDate, fmtDay, inr } from '@/components/fees/ui'
-import { CELL, CELL_LEAD, Col, Empty, List, ListHead, Loading, Notice, Row, SHELL, Segmented, TAP, TitledPanel } from '@/components/fees/shell'
+import { CELL, CELL_LEAD, Col, Empty, List, ListHead, Notice, Row, SHELL, Segmented, TAP, TitledPanel } from '@/components/fees/shell'
 import { DocNo, FeeDeck } from '@/components/fees/glass'
+import { HeroSkeleton, ListSkeleton, SmoothBleed } from '@/components/fees/skeletons'
+import { GrowIn, SmoothHeight } from '@/components/ui/Grow'
 import StudentBillSheet from './StudentBillSheet'
 import PaySheet from './PaySheet'
 import {
@@ -218,12 +220,13 @@ export default function StudentFees() {
       />
 
       <div className={`${SHELL} px-4 sm:px-6 lg:px-8 pb-14`}>
-        <div className="relative z-10 -mt-6 sm:-mt-7">
+        {/* The slab's skeleton, then the slab growing from it as it fades
+            in (design language, "grow"). */}
+        <SmoothHeight className="relative z-10 -mt-6 sm:-mt-7">
           {loading ? (
-            <div className="fx-tile-dark h-[188px] flex items-center justify-center">
-              <Loader2 className="animate-spin text-white/50" />
-            </div>
+            <HeroSkeleton />
           ) : (
+            <div className="animate-fade-in">
             <Hero
               due={totals.due}
               overdue={overdue}
@@ -240,13 +243,14 @@ export default function StudentFees() {
               onPay={() => startPay(pickedBills)}
               onChoose={() => { setTab('due'); document.getElementById('fee-list')?.scrollIntoView({ behavior: 'smooth', block: 'start' }) }}
             />
+            </div>
           )}
-        </div>
+        </SmoothHeight>
 
-        {error && <div className="mt-4"><Notice tone="error">{error}</Notice></div>}
+        <GrowIn show={!!error}><div className="pt-4"><Notice tone="error">{error}</Notice></div></GrowIn>
 
-        {pending.length > 0 && (
-          <div className="mt-4">
+        <GrowIn show={pending.length > 0}>
+          <div className="pt-4">
             {pending.map(o => (
               <Notice key={o.id} tone="warn">
                 {o.status === 'review'
@@ -255,7 +259,7 @@ export default function StudentFees() {
               </Notice>
             ))}
           </div>
-        )}
+        </GrowIn>
 
         <div className="mt-4 sm:mt-5 grid gap-4 lg:grid-cols-[minmax(0,1fr)_340px] items-start">
           <div id="fee-list" className="min-w-0 scroll-mt-4">
@@ -274,7 +278,11 @@ export default function StudentFees() {
                 />
               }
             >
-              {loading ? <Loading /> : tab === 'due' ? (
+              {/* The list's skeleton, then the list fading in as the deck
+                  grows to it (design language, "grow"). */}
+              <SmoothBleed gutter="deck">
+              {loading ? <ListSkeleton rows={3} /> : tab === 'due' ? (
+                <div className="animate-fade-in">
                 <DueList
                   open={open}
                   picked={picked}
@@ -287,8 +295,9 @@ export default function StudentFees() {
                   online={online}
                   onPay={() => startPay(pickedBills)}
                 />
+                </div>
               ) : tab === 'bills' ? (
-                <List>
+                <List className="animate-fade-in">
                   <ListHead cols={BILL_COLS}>
                     <Col>Bill</Col><Col>Status</Col><Col right>Total</Col><Col right>Left</Col>
                   </ListHead>
@@ -313,7 +322,7 @@ export default function StudentFees() {
                   ))}
                 </List>
               ) : (
-                <List>
+                <List className="animate-fade-in">
                   <ListHead cols={RECEIPT_COLS}>
                     <Col>Receipt</Col><Col>Paid by</Col><Col right>Amount</Col><span />
                   </ListHead>
@@ -348,11 +357,15 @@ export default function StudentFees() {
                   })}
                 </List>
               )}
+              </SmoothBleed>
             </FeeDeck>
           </div>
 
           <aside className="space-y-4 min-w-0">
             <TitledPanel title="This session">
+              {/* Concessions and late fees join the figures once they load;
+                  the panel eases to them rather than jumping. */}
+              <SmoothHeight>
               <div className="px-3.5 py-3 space-y-2">
                 <Line label="Total fees" value={inr(totals.gross)} />
                 {totals.savings > 0 && (
@@ -364,14 +377,15 @@ export default function StudentFees() {
                   <Line label="Left to pay" value={inr(totals.due)} strong />
                 </div>
               </div>
+              </SmoothHeight>
             </TitledPanel>
 
-            {totals.savings > 0 && (
+            <GrowIn show={totals.savings > 0}>
               <Notice tone="good">
                 The school has taken {inr(totals.savings)} off your fees this session through discounts, scholarships or waivers.
                 Each one is listed on the bill it applies to.
               </Notice>
-            )}
+            </GrowIn>
 
             <TitledPanel title="Paying online">
               <ul className="px-3.5 py-3 space-y-2.5 text-[12.5px] text-slate-600 leading-relaxed">

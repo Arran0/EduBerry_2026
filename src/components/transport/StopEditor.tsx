@@ -166,7 +166,7 @@ export default function StopEditor({ route }: { route: TransportRoute }) {
         {loading ? (
           <div className="space-y-1.5">{[0, 1, 2, 3].map(i => <div key={i} className="h-10 rounded-xl bg-slate-100/80 animate-pulse" />)}</div>
         ) : stops.length === 0 ? (
-          <div className="border border-dashed border-slate-300 rounded-2xl px-4 py-8 text-center">
+          <div className="border border-dashed border-slate-300 rounded-2xl px-4 py-8 text-center animate-fade-in">
             <MapPin size={20} className="mx-auto text-slate-400 mb-2" />
             <p className="text-sm font-semibold text-slate-700">No stops yet</p>
             <p className="text-[11px] text-slate-500 mt-0.5">
@@ -174,7 +174,7 @@ export default function StopEditor({ route }: { route: TransportRoute }) {
             </p>
           </div>
         ) : (
-          <div className="space-y-1.5 max-h-[28rem] overflow-y-auto pr-0.5">
+          <div className="space-y-1.5 max-h-[28rem] overflow-y-auto pr-0.5 animate-fade-in">
             {stops.map((s, i) => (
               <div
                 key={s.id}

@@ -199,15 +199,17 @@ export default function AssignmentEditor({ route, onChanged }: { route: Transpor
       {loading ? (
         <div className="space-y-1">{[0, 1, 2, 3].map(i => <div key={i} className="h-9 rounded-lg bg-slate-100/80 animate-pulse" />)}</div>
       ) : assignments.length === 0 ? (
-        <EmptyNote
-          icon={Users}
-          title="Nobody rides this route yet"
-          detail={`Search above to add students, then give each one a ${stopWord}.`}
-        />
+        <div className="animate-fade-in">
+          <EmptyNote
+            icon={Users}
+            title="Nobody rides this route yet"
+            detail={`Search above to add students, then give each one a ${stopWord}.`}
+          />
+        </div>
       ) : (
         // One line per rider, two columns from lg: a full bus of forty fits
         // on a desktop screen and about fifteen on a phone.
-        <ul className="grid grid-cols-1 lg:grid-cols-2 lg:gap-x-4 rounded-xl border border-slate-200/70 bg-white/70 px-2 sm:px-2.5">
+        <ul className="animate-fade-in grid grid-cols-1 lg:grid-cols-2 lg:gap-x-4 rounded-xl border border-slate-200/70 bg-white/70 px-2 sm:px-2.5">
           {shown.map(a => (
             <li key={a.id} className="flex items-center gap-2 h-10 border-b border-slate-200/60 last:border-b-0 lg:[&:nth-last-child(2):nth-child(odd)]:border-b-0">
               <span className="hidden sm:block flex-shrink-0">

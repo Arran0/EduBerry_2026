@@ -12,6 +12,7 @@ import {
 import ProtectedLayout from '@/components/ProtectedLayout'
 import Avatar from '@/components/Avatar'
 import ModalShell from '@/components/ui/ModalShell'
+import { GrowIn, SmoothHeight } from '@/components/ui/Grow'
 import DriverSalaryRecordItemsEditor, { PreviewItem } from '@/components/bus/DriverSalaryRecordItemsEditor'
 import CycleSettingsModal from '@/components/salary/CycleSettingsModal'
 import DownloadCentreModal from '@/components/salary/DownloadCentreModal'
@@ -460,12 +461,16 @@ export default function DriverCycleDetailPage() {
             <ArrowLeft size={16} /> Driver Payroll
           </Link>
 
+          {/* The cycle grows from its skeleton (design language, "grow"). On a
+              reload the skeleton keeps the rows already on screen, so an edit
+              does not fold the sheet away and back. */}
+          <SmoothHeight>
           {loading ? (
-            <div className="text-center py-12"><div className="spinner mx-auto mb-3" /><p className="text-sm text-[#5B6676]">Loading cycle…</p></div>
+            <CycleSkeleton rows={visibleRecords.length || 6} />
           ) : !cycle ? (
-            <div className={`${ADMIN.card} shadow-sm p-8 text-center text-sm text-[#5B6676]`}>Cycle not found.</div>
+            <div className={`${ADMIN.card} shadow-sm p-8 text-center text-sm text-[#5B6676] animate-fade-in`}>Cycle not found.</div>
           ) : (
-            <>
+            <div className="animate-fade-in">
               <div className="flex items-center gap-3 mb-4">
                 <div className="w-11 h-11 rounded-xl bg-[#13306B] flex items-center justify-center flex-shrink-0">
                   <CalendarRange style={{ color: ADMIN_GOLD }} size={20} />
@@ -539,7 +544,7 @@ export default function DriverCycleDetailPage() {
                     Lock the cycle (padlock above) to fix PF/ESI/LOP/bonus and enable disbursement.
                   </p>
                 )}
-                {disburseMsg && <p className="text-xs text-rose-600 mt-2 text-center">{disburseMsg}</p>}
+                <GrowIn show={!!disburseMsg}><p className="text-xs text-rose-600 mt-2 text-center">{disburseMsg}</p></GrowIn>
               </div>
 
               {records.length === 0 ? (
@@ -710,8 +715,9 @@ export default function DriverCycleDetailPage() {
                   </div>
                 </>
               )}
-            </>
+            </div>
           )}
+          </SmoothHeight>
         </div>
       </div>
 
@@ -788,6 +794,51 @@ function Stat({ icon, label, value }: { icon?: React.ReactNode; label: string; v
         {icon && <span className="text-[#94A0B1]">{icon}</span>}{value}
       </p>
       <p className="text-[10px] text-[#5B6676] uppercase tracking-widest font-bold mt-0.5">{label}</p>
+    </div>
+  )
+}
+
+/** The cycle while it loads, laid out as the real one is: the title row, the
+ *  summary card, the search and the sheet with its heading and rows. */
+function CycleSkeleton({ rows }: { rows: number }) {
+  return (
+    <div aria-busy="true">
+      <div className="flex items-center gap-3 mb-4">
+        <div className="skeleton skeleton-cool w-11 h-11 rounded-xl flex-shrink-0" />
+        <div className="flex-1 min-w-0 space-y-1.5">
+          <div className="skeleton skeleton-cool h-6 w-44 max-w-full rounded" />
+          <div className="skeleton skeleton-cool h-3 w-24 rounded" />
+        </div>
+        <div className="skeleton skeleton-cool h-9 w-9 rounded-lg flex-shrink-0" />
+        <div className="skeleton skeleton-cool h-9 w-9 rounded-lg flex-shrink-0" />
+      </div>
+      <div className={`${ADMIN.card} shadow-sm p-4 mb-5`}>
+        <div className="grid grid-cols-3 gap-3">
+          {[0, 1, 2].map(i => (
+            <div key={i} className="flex flex-col items-center gap-1.5">
+              <div className="skeleton skeleton-cool h-5 w-16 rounded" />
+              <div className="skeleton skeleton-cool h-2.5 w-12 rounded" />
+            </div>
+          ))}
+        </div>
+        <div className="mt-4 pt-3 border-t border-[#E2E7EE]">
+          <div className="skeleton skeleton-cool h-10 w-full rounded-lg" />
+        </div>
+      </div>
+      <div className="skeleton skeleton-cool h-[34px] max-w-xs rounded-lg mb-3" />
+      <Sheet>
+        <div className="hidden sm:block h-[36px] bg-[#13306B]" />
+        {Array.from({ length: rows }, (_, i) => (
+          <div key={i} className="flex items-center gap-2 px-4 py-2.5 border-b border-[#F1F4F8] last:border-b-0">
+            <div className="skeleton skeleton-cool w-6 h-6 rounded-full flex-shrink-0" />
+            <div className="flex-1 space-y-1.5">
+              <div className="skeleton skeleton-cool h-3 w-32 max-w-full rounded" />
+              <div className="skeleton skeleton-cool h-2.5 w-16 rounded" />
+            </div>
+            <div className="skeleton skeleton-cool h-3.5 w-20 rounded" />
+          </div>
+        ))}
+      </Sheet>
     </div>
   )
 }

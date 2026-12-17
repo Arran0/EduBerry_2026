@@ -11,6 +11,7 @@ import { fetchRuns, createRun, runPeriodLabel } from '@/lib/payroll/runs'
 import type { RunRow } from '@/lib/payroll/rows'
 import { RUN_STATUS_LABEL } from '@/lib/payroll/engine/workflow'
 import { PUI, STATUS_CHIP } from '@/components/payroll/ui'
+import { GrowIn, SmoothHeight } from '@/components/ui/Grow'
 
 // The payroll hub: every run, and the way in to the five things that shape one
 // — structures, policies, work locations, compliance rules and the money owed
@@ -79,7 +80,7 @@ function PayrollHub() {
           </button>
         </div>
 
-        {showNew && (
+        <GrowIn show={showNew}>
           <div className={`${PUI.card} p-4 mb-4`}>
             <h2 className={`${PUI.label} mb-3`}>Start a payroll run</h2>
             <div className="flex flex-wrap items-end gap-3">
@@ -105,9 +106,9 @@ function PayrollHub() {
               Everyone on the roll for that period is added, including anyone without a salary structure yet —
               they surface as a blocking exception rather than quietly going unpaid.
             </p>
-            {error && <p className="text-xs text-rose-600 mt-2">{error}</p>}
+            <GrowIn show={!!error}><p className="text-xs text-rose-600 mt-2">{error}</p></GrowIn>
           </div>
-        )}
+        </GrowIn>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 mb-6">
           {SECTIONS.map(s => (
@@ -129,16 +130,18 @@ function PayrollHub() {
           </Link>
         </div>
 
+        {/* The runs grow from their skeleton (design language, "grow"). */}
+        <SmoothHeight>
         {loading ? (
           <div className="space-y-2">
             {[0, 1, 2].map(i => <div key={i} className={`${PUI.card} h-16 animate-pulse`} />)}
           </div>
         ) : runs.length === 0 ? (
-          <div className={`${PUI.card} p-8 text-center`}>
+          <div className={`${PUI.card} p-8 text-center animate-fade-in`}>
             <p className="text-sm text-[#71717A]">No payroll runs yet.</p>
           </div>
         ) : (
-          <div className="space-y-2">
+          <div className="space-y-2 animate-fade-in">
             {runs.map(r => (
               <Link key={r.id} href={`/more/payroll/runs/${r.id}`} className={`${PUI.card} p-3.5 flex items-center gap-3 hover:border-[#D4D4D8] transition-colors`}>
                 <div className="flex-1 min-w-0">
@@ -167,6 +170,7 @@ function PayrollHub() {
             ))}
           </div>
         )}
+        </SmoothHeight>
       </div>
     </div>
   )

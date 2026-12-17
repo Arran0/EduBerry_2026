@@ -128,7 +128,7 @@ export default function RouteFeesEditor({ route, onChanged }: { route: Transport
   // ── Step one: choose how this route is priced ──────────────────────
   if (!mode) {
     return (
-      <div className="py-2">
+      <div className="py-2 animate-fade-in">
         <h3 className="text-[15px] font-bold text-slate-900">How is this route priced?</h3>
         <p className="mt-0.5 text-[12px] text-slate-500 max-w-xl">
           Choose once for the route. Its riders are left out of billing until you do. You can switch later — the
@@ -154,8 +154,9 @@ export default function RouteFeesEditor({ route, onChanged }: { route: Transport
 
   const pricedStops = stops.filter(s => grid[s.id]?.amount != null).length
 
+  // Fades in over the skeleton rows (design language, "grow").
   return (
-    <div className="space-y-3">
+    <div className="space-y-3 animate-fade-in">
       <div className="flex items-center justify-between gap-2">
         <GlassSegments
           layoutId={`fee-mode-${route.id}`}

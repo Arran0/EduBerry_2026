@@ -9,6 +9,7 @@ import {
 } from 'lucide-react'
 import ProtectedLayout from '@/components/ProtectedLayout'
 import YearToggler from '@/components/fees/YearToggler'
+import { SmoothHeight } from '@/components/ui/Grow'
 import { formatINR } from '@/components/fees/FeeCollectionSummary'
 import { useAuth } from '@/contexts/AuthContext'
 import {
@@ -116,17 +117,28 @@ export default function DownloadCenterPage() {
             <h2 className="text-xs font-bold uppercase tracking-widest text-slate-400 mb-3 px-1">
               Receipts · {loading ? '…' : `${paidFees.length} paid`}
             </h2>
+            {/* Receipt cards' skeleton, then the cards fading in as the list
+                grows to them (design language, "grow"). */}
+            <SmoothHeight>
             {loading ? (
-              <div className="text-center py-10">
-                <div className="spinner mx-auto mb-2" />
-                <p className="text-sm text-slate-500">Loading…</p>
+              <div className="space-y-2.5" aria-busy="true">
+                {Array.from({ length: 3 }, (_, i) => (
+                  <div key={i} className="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 flex items-center gap-3">
+                    <div className="skeleton w-10 h-10 flex-shrink-0" />
+                    <div className="flex-1 min-w-0 space-y-1.5">
+                      <div className="skeleton h-3.5 w-40 max-w-full rounded" />
+                      <div className="skeleton h-3 w-24 rounded" />
+                    </div>
+                    <div className="skeleton h-8 w-[84px] flex-shrink-0" />
+                  </div>
+                ))}
               </div>
             ) : paidFees.length === 0 ? (
-              <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-6 text-center text-sm text-slate-500">
+              <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-6 text-center text-sm text-slate-500 animate-fade-in">
                 No paid fees for {year}. Receipts appear here once a payment is confirmed.
               </div>
             ) : (
-              <div className="space-y-2.5">
+              <div className="space-y-2.5 animate-fade-in">
                 {paidFees.map(f => (
                   <div key={f.id} className="bg-white rounded-2xl border border-slate-200 shadow-sm p-4">
                     <div className="flex items-center gap-3">
@@ -151,6 +163,7 @@ export default function DownloadCenterPage() {
                 ))}
               </div>
             )}
+            </SmoothHeight>
           </div>
         </div>
 

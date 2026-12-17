@@ -94,6 +94,44 @@ function useSkin() {
   return { ...SKINS[key], glass: key === 'glass' }
 }
 
+/**
+ * A settings form while it loads: a note, then its cards at their real size
+ * (chip and title, a line of explanation, the fields, the save button), in
+ * the skin in force. The loaded form grows from it (design language, "grow").
+ */
+export function SettingsSkeleton({ cards = 2, fields = 2, note = true }: {
+  cards?: number; fields?: number; note?: boolean
+}) {
+  const k = useSkin()
+  const round = k.glass ? 'rounded-[10px]' : ''
+  return (
+    <div className={k.stack} aria-busy="true">
+      {note && <div className={`skeleton h-[60px] ${round}`} />}
+      {Array.from({ length: cards }, (_, i) => (
+        <div key={i} className={k.card}>
+          <div className={k.cardHead}>
+            <div className={`skeleton w-8 h-8 flex-shrink-0 ${k.glass ? 'rounded-xl' : ''}`} />
+            <div className="skeleton h-3.5 w-44 rounded" />
+          </div>
+          <div className="space-y-1.5 mb-4">
+            <div className="skeleton h-3 w-full rounded" />
+            <div className="skeleton h-3 w-2/3 rounded" />
+          </div>
+          <div className="space-y-3">
+            {Array.from({ length: fields }, (_, j) => (
+              <div key={j}>
+                <div className="skeleton h-2.5 w-24 rounded mb-1.5" />
+                <div className={`skeleton h-9 ${round}`} />
+              </div>
+            ))}
+          </div>
+          <div className={`skeleton h-9 w-32 mt-4 ${k.glass ? 'rounded-full' : ''}`} />
+        </div>
+      ))}
+    </div>
+  )
+}
+
 export function SectionLabel({ children }: { children: React.ReactNode }) {
   return <p className={useSkin().section}>{children}</p>
 }

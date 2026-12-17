@@ -20,6 +20,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react'
 import { AlertTriangle, Check, Loader2, Search, ShieldCheck, User, X } from 'lucide-react'
 import ModalShell from '@/components/ui/ModalShell'
+import { GrowIn, SmoothHeight } from '@/components/ui/Grow'
 import { supabase } from '@/lib/supabase'
 import { ADMIN, GOLD, FEE_ICON } from '@/components/fees/ui'
 import { invalidateFeePermissions } from '@/hooks/useFeePermissions'
@@ -74,17 +75,37 @@ export default function PermissionMatrix() {
     return [...map.entries()]
   }, [catalogue])
 
+  // The note, the two buttons and the grid at their size; the matrix grows
+  // from them (design language, "grow").
   if (loading) {
     return (
-      <div className={`${ADMIN.card} p-8 flex items-center justify-center gap-2 text-sm text-slate-500`}>
-        <Loader2 size={16} className="animate-spin" /> Loading permissions…
+      <div className="space-y-3" aria-busy="true">
+        <div className="skeleton h-4 w-80 max-w-full rounded" />
+        <div className="flex justify-end gap-1.5">
+          <div className="skeleton h-9 w-28 rounded-full" />
+          <div className="skeleton h-9 w-24 rounded-full" />
+        </div>
+        <div className={`${ADMIN.card} overflow-hidden`}>
+          <div className="h-10 bg-[#FAFAFA] border-b border-[#E4E4E7]" />
+          {Array.from({ length: 10 }, (_, i) => (
+            <div key={i} className="flex items-center gap-4 px-4 py-2.5 border-b border-[#F4F4F5] last:border-0">
+              <div className="flex-1 space-y-1.5">
+                <div className="skeleton h-3.5 w-44 rounded" />
+                <div className="skeleton h-3 w-64 max-w-full rounded" />
+              </div>
+              <div className="hidden sm:flex gap-8">
+                {[0, 1, 2, 3].map(j => <div key={j} className="skeleton h-5 w-9 rounded-full" />)}
+              </div>
+            </div>
+          ))}
+        </div>
       </div>
     )
   }
 
   if (catalogue.length === 0) {
     return (
-      <div className={`${ADMIN.card} p-6`}>
+      <div className={`${ADMIN.card} p-6 animate-fade-in`}>
         <p className="text-sm text-slate-500">
           The fee permission tables are not in this database yet. Apply
           <code className="mx-1 px-1.5 py-0.5 bg-[#F4F4F5] text-slate-900 text-xs">supabase-migrations/fee_r1_permissions.sql</code>
@@ -95,18 +116,18 @@ export default function PermissionMatrix() {
   }
 
   return (
-    <div className="space-y-3">
+    <div className="space-y-3 animate-fade-in">
       <p className="flex items-start gap-2 text-[12.5px] text-slate-600 leading-snug">
         <ShieldCheck size={15} className="mt-px flex-shrink-0" style={{ color: GOLD }} />
         <span>Each fee power is its own switch. A person&rsquo;s own setting beats their role&rsquo;s.</span>
       </p>
 
-      {error && (
+      <GrowIn show={!!error}>
         <div className="bg-rose-50 border border-rose-200 text-rose-700 text-sm px-4 py-3 rounded-lg flex items-start gap-2">
           <AlertTriangle size={15} className="mt-0.5 flex-shrink-0" />
           <span>{error}</span>
         </div>
-      )}
+      </GrowIn>
 
       <div className="flex flex-wrap justify-end gap-1.5">
         <button onClick={() => setSheet('people')} className={ADMIN.ghostBtn}>
@@ -469,13 +490,15 @@ function CoverageCheck({ catalogue }: { catalogue: FeePermission[] }) {
 
       {permission && <p className="text-xs text-slate-400 mt-2 max-w-2xl">{permission.help}</p>}
 
-      <div className="mt-4">
+      {/* The holders grow from skeleton rows (design language, "grow"). */}
+      <SmoothHeight className="mt-4">
         {loading ? (
-          <div className="flex items-center gap-2 text-sm text-slate-400">
-            <Loader2 size={14} className="animate-spin" /> Checking…
+          <div className="space-y-1" aria-busy="true">
+            <div className="skeleton h-3 w-36 rounded mb-2" />
+            {[0, 1, 2].map(i => <div key={i} className="skeleton h-[34px] rounded" />)}
           </div>
         ) : holders && holders.length === 0 ? (
-          <div className="bg-amber-50 border border-amber-200 text-amber-800 text-sm px-4 py-3 rounded-lg flex items-start gap-2">
+          <div className="bg-amber-50 border border-amber-200 text-amber-800 text-sm px-4 py-3 rounded-lg flex items-start gap-2 animate-fade-in">
             <AlertTriangle size={15} className="mt-0.5 flex-shrink-0" />
             <span>
               Nobody currently holds this. Anything that needs it will be refused —
@@ -483,7 +506,7 @@ function CoverageCheck({ catalogue }: { catalogue: FeePermission[] }) {
             </span>
           </div>
         ) : (
-          <div className="space-y-1">
+          <div className="space-y-1 animate-fade-in">
             <p className="text-xs text-slate-500 mb-2">
               {holders?.length} {holders?.length === 1 ? 'person holds' : 'people hold'} this.
             </p>
@@ -504,7 +527,7 @@ function CoverageCheck({ catalogue }: { catalogue: FeePermission[] }) {
             ))}
           </div>
         )}
-      </div>
+      </SmoothHeight>
     </div>
   )
 }

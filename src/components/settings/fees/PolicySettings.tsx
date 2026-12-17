@@ -9,7 +9,9 @@
 import React, { useEffect, useState } from 'react'
 import { Check, Loader2 } from 'lucide-react'
 import { ADMIN } from '@/components/fees/ui'
-import { FormGroup, FormRow, Loading, Notice, Switch } from '@/components/fees/shell'
+import { FormGroup, FormRow, Notice, Switch } from '@/components/fees/shell'
+import { GrowIn } from '@/components/ui/Grow'
+import FormSkeleton from './FormSkeleton'
 import {
   DEFAULT_FEE_SETTINGS, fetchFeeSettings, saveFeeSetting,
   type ApprovalThresholdSettings, type GraceSettings, type PaymentRuleSettings,
@@ -57,10 +59,11 @@ export default function PolicySettings({ academicYearId }: { academicYearId: str
     }
   }
 
-  if (loading) return <Loading />
+  // The three groups at their size; the form grows from them (design language, "grow").
+  if (loading) return <FormSkeleton groups={[5, 1, 3]} />
 
   return (
-    <div className="space-y-3">
+    <div className="space-y-3 animate-fade-in">
       <FormGroup
         title="Taking payment"
         note="What the counter and the online payment page will accept."
@@ -134,7 +137,7 @@ export default function PolicySettings({ academicYearId }: { academicYearId: str
         </FormRow>
       </FormGroup>
 
-      {error && <Notice tone="error">{error}</Notice>}
+      <GrowIn show={!!error}><Notice tone="error">{error}</Notice></GrowIn>
 
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
         <button onClick={() => void save()} disabled={saving} className={`${ADMIN.darkBtn} h-9`}>

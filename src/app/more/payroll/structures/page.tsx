@@ -7,6 +7,7 @@ import ProtectedLayout from '@/components/ProtectedLayout'
 import { useAuth } from '@/contexts/AuthContext'
 import { supabase } from '@/lib/supabase'
 import { PUI, inr, inrDelta, deltaColor } from '@/components/payroll/ui'
+import { GrowIn, SmoothHeight } from '@/components/ui/Grow'
 import {
   fetchComponents, fetchStructures, activateStructure, fetchAllAssignments,
   assignStructure, previewIncrement, applyRevision, createRevision, upsertStatutory, fetchStatutoryRows,
@@ -70,7 +71,7 @@ function Structures() {
           one and opens a new one, so the salary history stays complete.
         </p>
 
-        {message && <div className={`${PUI.card} p-3 mb-3 text-xs text-[#52525B]`}>{message}</div>}
+        <GrowIn show={!!message}><div className={`${PUI.card} p-3 mb-3 text-xs text-[#52525B]`}>{message}</div></GrowIn>
 
         <div className="flex items-center gap-1 mb-4 border-b border-[#E4E4E7] overflow-x-auto">
           {([['structures', 'Structures'], ['heads', 'Salary heads'], ['assignments', 'Assignments'],
@@ -83,12 +84,15 @@ function Structures() {
           ))}
         </div>
 
+        {/* The content grows from its skeleton (design language, "grow"). */}
+        <SmoothHeight>
         {loading ? <div className={`${PUI.card} h-40 animate-pulse`} />
-          : tab === 'structures' ? <StructuresTab structures={structures} components={components} onReload={load} setMessage={setMessage} />
+          : <div className="animate-fade-in">{tab === 'structures' ? <StructuresTab structures={structures} components={components} onReload={load} setMessage={setMessage} />
           : tab === 'heads' ? <HeadsTab components={components} />
           : tab === 'assignments' ? <AssignmentsTab assignments={assignments} structures={structures} staff={staff} onReload={load} createdBy={profile?.id ?? ''} />
           : tab === 'revisions' ? <RevisionsTab assignments={assignments} names={names} onReload={load} createdBy={profile?.id ?? ''} setMessage={setMessage} />
-          : <StatutoryTab staff={staff} statutory={statutory} onReload={load} />}
+          : <StatutoryTab staff={staff} statutory={statutory} onReload={load} />}</div>}
+        </SmoothHeight>
       </div>
     </div>
   )

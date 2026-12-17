@@ -10,12 +10,13 @@
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { AlarmClock, Bell, GraduationCap, Loader2, Rows3, Search, X } from 'lucide-react'
+import { AlarmClock, Bell, GraduationCap, Rows3, Search, X } from 'lucide-react'
 import { useAcademicYear } from '@/contexts/AcademicYearContext'
 import { useFeePermissions } from '@/hooks/useFeePermissions'
 import { ADMIN, CHIP, inr } from '@/components/fees/ui'
 import { CELL, Col, Empty, List, ListHead, Row } from '@/components/fees/shell'
 import { FeeDeck, FilterMenu, ResetChip } from '@/components/fees/glass'
+import { DeckSkeleton, ListSkeleton } from '@/components/fees/skeletons'
 import NoAccess from '@/components/fees/NoAccess'
 import { gradeLabel } from '@/lib/grades'
 import { supabase } from '@/lib/supabase'
@@ -103,9 +104,7 @@ export default function StudentsSection({
     setQuery(''); setGrades([]); setSections([]); setNotOverdue(false); onOverdueOnlyChange(true)
   }
 
-  if (perms.loading) {
-    return <div className="p-10 flex justify-center"><Loader2 className="animate-spin text-slate-400" /></div>
-  }
+  if (perms.loading) return <DeckSkeleton filters={3} rows={8} />
   if (!perms.can('fees.profile.view')) return <NoAccess what="see student fee profiles" />
 
   return (
@@ -169,19 +168,21 @@ export default function StudentsSection({
         </div>
       </div>
 
+      {/* The rows' skeleton, then the rows fading in; the page's SmoothHeight
+          eases the deck between them (design language, "grow"). */}
       {loading ? (
-        <div className="fx-card py-16 flex justify-center"><Loader2 className="animate-spin text-slate-400" /></div>
+        <ListSkeleton rows={8} className="!mx-0 sm:!mx-0 max-sm:!border-x" />
       ) : rows.length === 0 ? (
-        <div className="fx-card">
+        <div className="fx-card animate-fade-in">
           <Empty>
             Nobody has been billed in {year?.code} yet. A student appears here the first time a
             fee is issued to them from Pricing.
           </Empty>
         </div>
       ) : filtered.length === 0 ? (
-        <div className="fx-card"><Empty>No student matches these filters.</Empty></div>
+        <div className="fx-card animate-fade-in"><Empty>No student matches these filters.</Empty></div>
       ) : (
-        <List className="!mx-0 sm:!mx-0 max-sm:!border-x">
+        <List className="!mx-0 sm:!mx-0 max-sm:!border-x animate-fade-in">
           <ListHead cols={ROSTER_COLS}>
             <Col>Student</Col>
             <Col>Class</Col>

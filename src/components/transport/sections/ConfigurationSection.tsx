@@ -22,6 +22,7 @@ import {
   Map as MapIcon, Radio, Route as RouteIcon, School, ScanLine, ShieldCheck, Trash2,
 } from 'lucide-react'
 import Avatar from '@/components/Avatar'
+import { SmoothHeight } from '@/components/ui/Grow'
 import { fmtINR } from '@/lib/formatMoney'
 import { copyRoutesToYear, fetchRouteCounts, fetchRoutes, fetchRouteSearchIndex, type RouteSearchIndex } from '@/lib/transport/routes'
 import { useMaybeAcademicYear } from '@/contexts/AcademicYearContext'
@@ -196,10 +197,14 @@ export default function ConfigurationSection({ onOpenPanel, routeId, onRouteChan
       {/* ── Routes ────────────────────────────────────────────────── */}
       <div ref={routesRef} className="relative z-20 scroll-mt-4">
       <GlassPanel eyebrow={session ? `Routes & trips · ${session.code}` : 'Routes & trips'} title="Routes" icon={RouteIcon} delay={0.04}>
+        {/* The navigator and the open route grow from their skeletons
+            (design language, "grow"). */}
+        <SmoothHeight>
         <div className="px-0.5 pb-2 sm:pb-3">
           {loading ? (
             <div className="h-10 rounded-full bg-white/60 animate-pulse" />
           ) : (
+            <div className="animate-fade-in">
             <RouteNavigator
               routes={routes}
               index={index}
@@ -208,6 +213,7 @@ export default function ConfigurationSection({ onOpenPanel, routeId, onRouteChan
               onSelect={openRoute}
               onNew={() => setNewRoute(true)}
             />
+            </div>
           )}
         </div>
 
@@ -217,6 +223,7 @@ export default function ConfigurationSection({ onOpenPanel, routeId, onRouteChan
             <div className="h-80 rounded-[18px] bg-white/60 animate-pulse" />
           </div>
         ) : selected ? (
+          <div className="animate-fade-in">
           <RouteWorkspace
             key={selected.id}
             route={selected}
@@ -227,8 +234,9 @@ export default function ConfigurationSection({ onOpenPanel, routeId, onRouteChan
             tab={tab}
             onTabChange={setTab}
           />
+          </div>
         ) : (
-          <Content>
+          <Content className="animate-fade-in">
             <EmptyNote
               icon={RouteIcon}
               title={session ? `No routes in ${session.code} yet` : 'No routes yet'}
@@ -252,6 +260,7 @@ export default function ConfigurationSection({ onOpenPanel, routeId, onRouteChan
             />
           </Content>
         )}
+        </SmoothHeight>
       </GlassPanel>
       </div>
 
@@ -474,10 +483,11 @@ function SearchList<T extends { id: string }>({ items, haystack, row, placeholde
       {/* A fixed height keeps the two lists level side by side; stacked on a
           phone, a short list only takes the room it needs. */}
       <div className="mt-2 max-h-[19rem] xl:h-[19rem] overflow-y-auto scroll-chain -mx-1 px-1">
-        {loading ? <RowSkeletons /> : items.length === 0 ? empty : shown.length === 0 ? (
+        {/* A fixed box: the rows fade in over the skeleton rows' place. */}
+        {loading ? <RowSkeletons /> : items.length === 0 ? <div className="animate-fade-in">{empty}</div> : shown.length === 0 ? (
           <p className="py-8 text-center text-xs text-slate-500">Nothing matches “{q}”.</p>
         ) : (
-          <ul className="space-y-0.5">{shown.map(row)}</ul>
+          <ul className="space-y-0.5 animate-fade-in">{shown.map(row)}</ul>
         )}
       </div>
     </div>

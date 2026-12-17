@@ -62,7 +62,7 @@ export default function SafetySection() {
         {loading ? (
           <div className="h-24 rounded-xl bg-[#F1F4F8] animate-pulse" />
         ) : open.length === 0 ? (
-          <div className="flex items-start gap-3 rounded-xl bg-emerald-50/70 border border-emerald-100 px-3.5 py-3">
+          <div className="flex items-start gap-3 rounded-xl bg-emerald-50/70 border border-emerald-100 px-3.5 py-3 animate-fade-in">
             <ShieldCheck size={18} className="text-emerald-600 flex-shrink-0 mt-0.5" />
             <div className="min-w-0">
               <p className="text-[13px] font-semibold text-emerald-900">No open incidents</p>
@@ -73,7 +73,7 @@ export default function SafetySection() {
             </div>
           </div>
         ) : (
-          <div className="space-y-2">
+          <div className="space-y-2 animate-fade-in">
             {open.map(i => (
               <IncidentCard
                 key={i.id} incident={i} expanded={openId === i.id} busy={busy}

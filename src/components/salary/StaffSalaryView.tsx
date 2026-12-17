@@ -10,6 +10,7 @@ import { compactINR } from '@/components/salary/SalarySummary'
 import {
   Btn, Chip, Deck, LABEL, MonthStepper, Panel, PanelHead, SHELL, StatTile,
 } from '@/components/salary/ui'
+import { SmoothHeight } from '@/components/ui/Grow'
 import { SALARY_BANNER_DEFAULT } from '@/lib/pageConfig'
 import { useAuth } from '@/contexts/AuthContext'
 import { useSchoolClock } from '@/hooks/useSchoolClock'
@@ -165,16 +166,18 @@ export default function StaffSalaryView() {
       />
 
       <div className={`${SHELL} relative z-10 px-4 sm:px-6 lg:px-8 pt-4 pb-14`}>
+        {/* The payslip grows from its skeleton (design language, "grow"). */}
+        <SmoothHeight>
         {loading ? (
           <SalarySkeleton />
         ) : error ? (
-          <Panel bleed className="px-4 py-8 text-center">
+          <Panel bleed className="px-4 py-8 text-center animate-fade-in">
             <p className="text-[14px] font-semibold text-[#A93232] mb-1">Your payslips did not load.</p>
             <p className="text-[12.5px] text-slate-500 max-w-md mx-auto break-words">{error}</p>
             <Btn tone="ghost" onClick={load} className="mt-3">Try again</Btn>
           </Panel>
         ) : slips.length === 0 ? (
-          <Panel bleed className="px-6 py-10 text-center">
+          <Panel bleed className="px-6 py-10 text-center animate-fade-in">
             <div className="icon-chip w-12 h-12 mx-auto mb-3" style={{ background: 'linear-gradient(135deg, #3D3B40, #8B6F47)' }}>
               <Banknote size={22} className="relative z-10 text-white" strokeWidth={1.8} />
             </div>
@@ -184,7 +187,7 @@ export default function StaffSalaryView() {
             </p>
           </Panel>
         ) : (
-          <div className="space-y-4">
+          <div className="space-y-4 animate-fade-in">
             {/* The one control that says which month everything below belongs to. */}
             <Deck>
               <MonthStepper
@@ -367,6 +370,7 @@ export default function StaffSalaryView() {
             </div>
           </div>
         )}
+        </SmoothHeight>
       </div>
 
       <AnimatePresence>
@@ -436,9 +440,12 @@ function SalarySkeleton() {
           {Array.from({ length: 4 }, (_, i) => <div key={i} className="h-[92px] fx-tile" />)}
         </div>
       </div>
-      <div className="grid lg:grid-cols-3 gap-4">
-        <div className="lg:col-span-2 h-[280px] fx-card" />
-        <div className="h-[180px] fx-card" />
+      <div className="grid lg:grid-cols-[minmax(0,1.62fr)_minmax(0,1fr)] gap-4">
+        <div className="h-[420px] fx-card fx-bleed" />
+        <div className="flex flex-col gap-4">
+          <div className="h-[200px] fx-card fx-bleed" />
+          <div className="h-[200px] fx-card fx-bleed" />
+        </div>
       </div>
     </div>
   )

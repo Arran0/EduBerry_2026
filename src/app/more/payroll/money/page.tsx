@@ -7,6 +7,7 @@ import ProtectedLayout from '@/components/ProtectedLayout'
 import { useAuth } from '@/contexts/AuthContext'
 import { supabase } from '@/lib/supabase'
 import { PUI, inr } from '@/components/payroll/ui'
+import { SmoothHeight } from '@/components/ui/Grow'
 import {
   fetchLoanBalances, fetchAdvanceBalances, fetchLoanSchedule, fetchRepayments,
   createLoan, createAdvance, recordManualRepayment, setLoanStatus,
@@ -89,8 +90,10 @@ function Money() {
             onDone={async () => { setShowNew(null); await load() }} />
         )}
 
+        {/* The content grows from its skeleton (design language, "grow"). */}
+        <SmoothHeight>
         {loading ? <div className={`${PUI.card} h-40 animate-pulse`} /> : (
-          <div className="space-y-2">
+          <div className="space-y-2 animate-fade-in">
             {loans.map(l => (
               <div key={l.loan_id} className={PUI.card}>
                 <button onClick={() => openLoan(l.loan_id)} className="w-full flex items-center gap-3 p-3.5 text-left">
@@ -173,6 +176,7 @@ function Money() {
             )}
           </div>
         )}
+        </SmoothHeight>
       </div>
     </div>
   )

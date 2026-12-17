@@ -8,6 +8,7 @@ import ProtectedLayout from '@/components/ProtectedLayout'
 import { useAuth } from '@/contexts/AuthContext'
 import { supabase } from '@/lib/supabase'
 import { PUI } from '@/components/payroll/ui'
+import { SmoothHeight } from '@/components/ui/Grow'
 import { fetchPolicyGroups, savePolicyGroup, setPolicyGroupMembers, deletePolicyGroup, fetchCalendars, saveCalendar } from '@/lib/payroll/admin'
 import { resolvePolicyFor, resolveCalendarFor, explainCoverage, hasAmbiguousCoverage, BUILTIN_POLICY } from '@/lib/payroll/engine/resolvePolicy'
 import type { PolicyGroup, WorkingCalendar, EngineEmployee, PayrollPolicy, LopRule } from '@/lib/payroll/engine/types'
@@ -94,15 +95,18 @@ function Policies() {
           ))}
         </div>
 
+        {/* The content grows from its skeleton (design language, "grow"). */}
+        <SmoothHeight>
         {loading ? (
           <div className={`${PUI.card} h-40 animate-pulse`} />
-        ) : tab === 'groups' ? (
+        ) : <div className="animate-fade-in">{tab === 'groups' ? (
           <GroupsTab groups={groups} staff={staff} onEdit={setEditing} onReload={load} createdBy={profile?.id ?? ''} />
         ) : tab === 'calendars' ? (
           <CalendarsTab calendars={calendars} staff={staff} onReload={load} />
         ) : (
           <CoverageTab groups={groups} calendars={calendars} staff={staff} asEmployee={asEmployee} today={today} />
-        )}
+        )}</div>}
+        </SmoothHeight>
 
         {editing && (
           <PolicyEditor

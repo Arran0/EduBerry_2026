@@ -31,13 +31,16 @@ import { useAuth } from '@/contexts/AuthContext'
 import { useFeePermissions } from '@/hooks/useFeePermissions'
 import { FEES_BANNER_DEFAULT } from '@/lib/pageConfig'
 import { Loading, Notice, SHELL } from '@/components/fees/shell'
+import { CollectionSkeleton, FeeGridSkeleton, SmoothBleed } from '@/components/fees/skeletons'
 import FeeToolModal from '@/components/fees/FeeToolModal'
 import CollectionCenter, { type CenterSection } from '@/components/fees/CollectionCenter'
 import { DEFAULT_BILL_FILTERS, type BillFilters } from '@/lib/fees/bills'
 
 // ssr:false because each of these is a client screen that reads Supabase on
 // mount; server-rendering them buys a flash of empty tables and nothing else.
-const FeeGridSection     = dynamic(() => import('@/components/fees/grid/FeeGridSection'), { ssr: false, loading: () => <Loading /> })
+// Pricing waits on its own skeleton, so it grows from it (design language,
+// "grow"); the popups' tools keep the spinner inside their sheet.
+const FeeGridSection     = dynamic(() => import('@/components/fees/grid/FeeGridSection'), { ssr: false, loading: () => <FeeGridSkeleton /> })
 const LateFeeSettings    = dynamic(() => import('@/components/fees/sections/LateFeeSettingsSection'), { ssr: false, loading: () => <Loading /> })
 const ConcessionsSection = dynamic(() => import('@/components/fees/sections/ConcessionsSection'), { ssr: false, loading: () => <Loading /> })
 const StudentFees        = dynamic(() => import('@/components/fees/student/StudentFees'), { ssr: false, loading: () => <Loading /> })
@@ -180,7 +183,11 @@ function FeesInner() {
             />
           </div>
 
-          {perms.loading ? <Loading />
+          {/* One place eases its height for everything below the switch: the
+              skeleton becoming the tab, a section's code and then its rows
+              arriving, a list growing (design language, "grow"). */}
+          <SmoothBleed>
+          {perms.loading ? (main === 'collection' ? <CollectionSkeleton section={section} /> : <FeeGridSkeleton />)
             : main === 'collection' ? (
               <CollectionCenter
                 section={section}
@@ -195,8 +202,9 @@ function FeesInner() {
                 onConcessions={canConcede ? () => go({ tool: 'concessions' }) : undefined}
               />
             ) : (
-              <Notice>You do not have permission to see the price list.</Notice>
+              <div className="animate-fade-in"><Notice>You do not have permission to see the price list.</Notice></div>
             )}
+          </SmoothBleed>
         </div>
       </div>
 

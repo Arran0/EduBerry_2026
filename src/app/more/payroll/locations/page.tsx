@@ -10,6 +10,7 @@ import ProtectedLayout from '@/components/ProtectedLayout'
 import { useAuth } from '@/contexts/AuthContext'
 import { supabase } from '@/lib/supabase'
 import { PUI } from '@/components/payroll/ui'
+import { SmoothHeight } from '@/components/ui/Grow'
 import {
   fetchLocations, saveLocation, archiveLocation, assignToLocation,
   fetchEntities, saveEntity, fetchDefaultJurisdiction, saveDefaultJurisdiction,
@@ -115,9 +116,11 @@ function Locations() {
           ))}
         </div>
 
+        {/* The content grows from its skeleton (design language, "grow"). */}
+        <SmoothHeight>
         {loading ? (
           <div className={`${PUI.card} h-40 animate-pulse`} />
-        ) : tab === 'locations' ? (
+        ) : <div className="animate-fade-in">{tab === 'locations' ? (
           <LocationsTab
             locations={locations} staff={staff} ruleSets={ruleSets}
             defaultState={defaultState}
@@ -128,7 +131,8 @@ function Locations() {
           <EntitiesTab entities={entities} locations={locations} onReload={load} />
         ) : (
           <CoverageTab locations={locations} staff={staff} asEmployee={asEmployee} today={today} defaultState={defaultState} />
-        )}
+        )}</div>}
+        </SmoothHeight>
 
         {editing && (
           <LocationEditor
