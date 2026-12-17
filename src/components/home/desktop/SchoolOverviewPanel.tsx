@@ -16,6 +16,7 @@ import AnimatedNumber from '@/components/charts/AnimatedNumber'
 import { fmtINR, fmtINRExact } from '@/lib/formatMoney'
 import { AttendanceTally, HomeAttendanceCounts } from './AttendanceInfographicPanel'
 import { SkeletonBar } from '../HomeCardSkeletons'
+import { GrowIn, SmoothHeight } from '@/components/ui/Grow'
 import { HomeFeesSummary } from './FeesInfographicPanel'
 import { fetchCollectionYears, fetchMonthlyCollections, MonthlyCollections } from '@/lib/feeCollectionTimeline'
 
@@ -433,7 +434,9 @@ function MonthlyCollectionChart({
               ? <><AnimatedNumber value={shownTotal} format={fmtINR} className="font-bold text-slate-800" /> collected in {year}{activeSeries ? ` · ${activeSeries.name}` : ''}</>
               : <SkeletonBar w={120} h={10} cool />}
           </p>
-          {extras.length > 0 && (
+          {/* Arrives with the year's figures, so it grows into place
+              rather than nudging the chart down (design language, "grow"). */}
+          <GrowIn show={extras.length > 0}>
             <p className="mt-1 flex flex-wrap gap-x-3 text-[10.5px] text-slate-500">
               {extras.map(x => (
                 <span key={x.id} className="flex items-center gap-1">
@@ -441,7 +444,7 @@ function MonthlyCollectionChart({
                 </span>
               ))}
             </p>
-          )}
+          </GrowIn>
         </div>
         {/* Year switcher — a small glass capsule. */}
         <div className="lg-pill flex items-center h-8 px-1 flex-shrink-0" role="group" aria-label="Year">
@@ -590,10 +593,10 @@ function MonthlyCollectionChart({
           </AnimatePresence>
 
           {months && yearTotal === 0 && (
-            <p className="absolute inset-x-0 top-1/3 text-center text-xs font-medium text-slate-400">No collections recorded in {year}</p>
+            <p className="absolute inset-x-0 top-1/3 text-center text-xs font-medium text-slate-400 animate-fade-in">No collections recorded in {year}</p>
           )}
           {failed && (
-            <p className="absolute inset-x-0 top-1/3 text-center text-xs font-medium text-slate-400">Couldn&apos;t load {year}&apos;s collections</p>
+            <p className="absolute inset-x-0 top-1/3 text-center text-xs font-medium text-slate-400 animate-fade-in">Couldn&apos;t load {year}&apos;s collections</p>
           )}
         </div>
       </div>
@@ -731,10 +734,10 @@ function FeeLedger({ fees, loading }: {
           </div>
           <p className="mt-1.5 text-xs text-slate-500 tabular-nums">
             {loading ? <SkeletonBar w={160} h={10} cool /> : (
-              <>
+              <span className="animate-fade-in">
                 of <AnimatedNumber value={shownBilled} format={fmtINR} delay={0.3} className="font-semibold text-slate-700" /> billed ·{' '}
                 <AnimatedNumber value={shownOutstanding} format={fmtINR} delay={0.35} className="font-semibold text-amber-700" /> outstanding
-              </>
+              </span>
             )}
           </p>
         </div>
@@ -773,7 +776,7 @@ function FeeLedger({ fees, loading }: {
           {loading ? (
             <div className="absolute inset-0 rounded-full overflow-hidden"><SkeletonBar w="100%" h="100%" cool /></div>
           ) : billed <= 0 ? (
-            <p className="absolute inset-0 flex items-center justify-center text-[10px] font-semibold text-slate-500">Nothing billed yet this year</p>
+            <p className="absolute inset-0 flex items-center justify-center text-[10px] font-semibold text-slate-500 animate-fade-in">Nothing billed yet this year</p>
           ) : (
             <motion.div
               className="absolute inset-0 flex gap-[2px] rounded-full overflow-hidden"
@@ -856,9 +859,20 @@ function FeeLedger({ fees, loading }: {
       </div>
 
       {/* Chips — the colours named (for the bar and the chart below), and the
-          keyboard/touch way to select a head. */}
-      {!loading && heads.length > 0 && (
-        <div className="mt-3 flex flex-wrap gap-1.5" role="group" aria-label="Fee heads">
+          keyboard/touch way to select a head. While the ledger loads, a row
+          of placeholder chips holds their line, so the chart below doesn't
+          drop when they land; if they wrap or there are none, the row eases
+          to its real height (design language, "grow from the skeleton").
+          The gap above is padding, so the height it eases to includes it. */}
+      <SmoothHeight className="flex-shrink-0">
+      {loading ? (
+        <div className="pt-3 flex flex-wrap gap-1.5" aria-hidden>
+          {[78, 64, 92].map((w, i) => (
+            <SkeletonBar key={i} w={w} h={26} cool delay={i * 0.07} />
+          ))}
+        </div>
+      ) : heads.length > 0 && (
+        <div className="pt-3 flex flex-wrap gap-1.5" role="group" aria-label="Fee heads">
           {heads.map((h, i) => {
             const billedH = h.collected + h.outstanding
             const rateH = billedH > 0 ? Math.round((h.collected / billedH) * 100) : 0
@@ -886,6 +900,7 @@ function FeeLedger({ fees, loading }: {
           })}
         </div>
       )}
+      </SmoothHeight>
 
       {/* ── Bottom half ── */}
       <div className="mt-4 pt-4 border-t border-slate-200/80 flex-1 min-h-0 flex flex-col">

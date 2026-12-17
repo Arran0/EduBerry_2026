@@ -2,6 +2,7 @@
 
 import { guardBackdrop } from '@/lib/modalGuard'
 import { useDiscardGuard } from '@/components/ui/DiscardPrompt'
+import { GrowIn } from '@/components/ui/Grow'
 import React, { useState, useMemo, useEffect, useRef } from 'react'
 import { createPortal } from 'react-dom'
 import { motion, AnimatePresence } from 'framer-motion'
@@ -1051,22 +1052,26 @@ export default function NewAnnouncementForm({
                       )}
                     </div>
 
-                    {!includeStudents && !includeStaff && (
-                      <p className="text-xs text-amber-600 flex items-center gap-1.5">
+                    <GrowIn show={!includeStudents && !includeStaff} className="!mt-0">
+                      <p className="pt-3 text-xs text-amber-600 flex items-center gap-1.5">
                         <AlertCircle size={13} /> Select at least one audience group.
                       </p>
-                    )}
+                    </GrowIn>
                   </div>
                 )}
               </div>
 
-              {/* Error */}
-              {error && (
-                <div className="flex items-center gap-2 p-3 bg-red-50 border border-red-200 rounded-xl text-red-700 text-sm">
-                  <AlertCircle size={16} className="flex-shrink-0" />
-                  <span>{error}</span>
+              {/* Error — grows into place (design language, "grow"). The gap
+                  above it is padding inside the grow, not the form's margin,
+                  so it opens with the notice rather than before it. */}
+              <GrowIn show={!!error} className="!mt-0">
+                <div className="pt-4">
+                  <div className="flex items-center gap-2 p-3 bg-red-50 border border-red-200 rounded-xl text-red-700 text-sm">
+                    <AlertCircle size={16} className="flex-shrink-0" />
+                    <span>{error}</span>
+                  </div>
                 </div>
-              )}
+              </GrowIn>
 
               {/* Submit */}
               <button

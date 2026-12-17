@@ -155,35 +155,42 @@ export default function MiniWeekCalendar({ itemsByDay, loading, accent = 'violet
                         className={isExpanded ? '' : 'mx-auto'}
                       />
                     ))
-                  ) : dayItems.length === 0 ? (
-                    isExpanded && <p className="text-[10px] text-slate-400 text-center mt-4">Nothing due</p>
-                  ) : isExpanded ? (
-                    dayItems.map(item => (
-                      <div
-                        key={item.id}
-                        className={`flex items-center gap-1 px-1.5 py-1 ${fill ? 'text-[10px] lg:text-[11.5px] lg:py-1.5' : 'text-[10px]'} leading-tight ${sharp ? '' : 'rounded-lg'} ${item.done ? 'bg-emerald-50 text-emerald-700' : (sharp ? 'bg-slate-100 text-slate-600' : 'bg-white/60 text-slate-600')}`}
-                      >
-                        {item.done
-                          ? <CheckCircle2 size={10} className="flex-shrink-0 text-emerald-500" />
-                          : <div className={`w-1.5 h-1.5 rounded-full flex-shrink-0 ${c.dot}`} />}
-                        <span className="truncate">{item.title}</span>
-                      </div>
-                    ))
                   ) : (
-                    <>
-                      {collapsedPreview.map(item => (
-                        <p
-                          key={item.id}
-                          title={item.title}
-                          className={`text-[8px] leading-tight truncate text-center ${item.done ? 'text-emerald-500' : 'text-slate-500'}`}
-                        >
-                          {item.title}
-                        </p>
-                      ))}
-                      {collapsedOverflow > 0 && (
-                        <p className={`text-[8px] leading-tight text-center font-semibold ${c.overflow}`}>+{collapsedOverflow}</p>
+                    /* The entries fade in where the placeholders stood. One
+                       wrapper for every state after loading, so opening a day
+                       swaps what is inside it without fading it again. */
+                    <div className="space-y-1 animate-fade-in">
+                      {dayItems.length === 0 ? (
+                        isExpanded && <p className="text-[10px] text-slate-400 text-center mt-4">Nothing due</p>
+                      ) : isExpanded ? (
+                        dayItems.map(item => (
+                          <div
+                            key={item.id}
+                            className={`flex items-center gap-1 px-1.5 py-1 ${fill ? 'text-[10px] lg:text-[11.5px] lg:py-1.5' : 'text-[10px]'} leading-tight ${sharp ? '' : 'rounded-lg'} ${item.done ? 'bg-emerald-50 text-emerald-700' : (sharp ? 'bg-slate-100 text-slate-600' : 'bg-white/60 text-slate-600')}`}
+                          >
+                            {item.done
+                              ? <CheckCircle2 size={10} className="flex-shrink-0 text-emerald-500" />
+                              : <div className={`w-1.5 h-1.5 rounded-full flex-shrink-0 ${c.dot}`} />}
+                            <span className="truncate">{item.title}</span>
+                          </div>
+                        ))
+                      ) : (
+                        <>
+                          {collapsedPreview.map(item => (
+                            <p
+                              key={item.id}
+                              title={item.title}
+                              className={`text-[8px] leading-tight truncate text-center ${item.done ? 'text-emerald-500' : 'text-slate-500'}`}
+                            >
+                              {item.title}
+                            </p>
+                          ))}
+                          {collapsedOverflow > 0 && (
+                            <p className={`text-[8px] leading-tight text-center font-semibold ${c.overflow}`}>+{collapsedOverflow}</p>
+                          )}
+                        </>
                       )}
-                    </>
+                    </div>
                   )}
                 </div>
               </div>

@@ -12,6 +12,7 @@ import { fetchMarksForStudent, StudentMarkWithContext } from '@/lib/classrooms'
 import { compressImageIfNeeded } from '@/lib/imageCompression'
 import { fetchRawSetting } from '@/lib/pageConfig'
 import { setProfileBanner } from '@/lib/profileBanner'
+import { SmoothHeight } from '@/components/ui/Grow'
 import {
   Mail,
   Shield,
@@ -28,6 +29,33 @@ import { useRouter } from 'next/navigation'
 
 const STORAGE_BUCKET = 'classroom-files'
 
+/** The marks list's shape while it loads: a year label over one classroom
+ *  card of mark rows, at the real list's sizes. Padding rather than the
+ *  list's trailing margin, so the height it is measured at includes it. */
+function MarksSkeleton() {
+  return (
+    <div className="pb-5" aria-hidden>
+      <div className="h-4 flex items-center gap-1.5 mb-3">
+        <span className="skeleton w-2.5 h-2.5 rounded-full" />
+        <span className="skeleton h-3 w-20 rounded-full" />
+      </div>
+      <div className="bg-slate-50 rounded-2xl p-4">
+        <div className="h-4 flex items-center mb-3">
+          <span className="skeleton h-3 w-32 rounded-full" />
+        </div>
+        <div className="space-y-2">
+          {[0, 1, 2].map(i => (
+            <div key={i} className="flex items-center justify-between gap-2 h-4">
+              <span className="skeleton h-3 rounded-full" style={{ width: `${60 - i * 12}%` }} />
+              <span className="skeleton h-3 w-10 rounded-full" />
+            </div>
+          ))}
+        </div>
+      </div>
+    </div>
+  )
+}
+
 export default function ProfilePage() {
   const { user, profile, signOut, refreshProfile } = useAuth()
   const router = useRouter()
@@ -41,7 +69,9 @@ export default function ProfilePage() {
   const [passwordLoading, setPasswordLoading] = useState(false)
   const [passwordMsg, setPasswordMsg] = useState<{ type: 'success' | 'error'; text: string } | null>(null)
   const [myMarks, setMyMarks] = useState<StudentMarkWithContext[]>([])
-  const [loadingMarks, setLoadingMarks] = useState(false)
+  // Starts true so a student's first frame is the marks' skeleton, not a
+  // moment of "No assessment marks recorded yet" before the fetch begins.
+  const [loadingMarks, setLoadingMarks] = useState(true)
 
   const isAdmin = profile?.role === 'admin'
 
@@ -267,13 +297,15 @@ export default function ProfilePage() {
               {profile.role === 'student' && (
                 <div className="pt-3">
                   <p className="text-[10px] font-semibold text-slate-500 uppercase tracking-wide mb-3">Assessment Marks</p>
+                  {/* A year and a classroom of rows while the marks load; the
+                      real list grows from it and fades in (design language,
+                      "grow from the skeleton"). */}
+                  <SmoothHeight>
                   {loadingMarks ? (
-                    <div className="flex items-center justify-center gap-2 text-sm text-slate-400 py-4">
-                      <Loader2 size={16} className="animate-spin" /> Loading marks...
-                    </div>
+                    <MarksSkeleton />
                   ) : myMarks.length === 0 ? (
-                    <p className="text-xs text-slate-400 text-center py-4">No assessment marks recorded yet</p>
-                  ) : (() => {
+                    <p className="text-xs text-slate-400 text-center py-4 animate-fade-in">No assessment marks recorded yet</p>
+                  ) : <div className="animate-fade-in flow-root">{(() => {
                     const groups: Record<string, StudentMarkWithContext[]> = {}
                     for (const m of myMarks) {
                       const ay = m.classroom_start_date
@@ -315,7 +347,8 @@ export default function ProfilePage() {
                         })()}
                       </div>
                     ))
-                  })()}
+                  })()}</div>}
+                  </SmoothHeight>
                 </div>
               )}
             </div>

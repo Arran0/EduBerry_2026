@@ -68,14 +68,14 @@ export default function LatestAssessmentsMiniList({ classrooms, onContent }: Lat
       {loading ? (
         <SkeletonRows rows={4} />
       ) : items.length === 0 ? (
-        <div className="flex-1 flex flex-col items-center justify-center">
+        <div className="flex-1 flex flex-col items-center justify-center animate-fade-in">
           <div className="w-12 h-12 rounded-2xl bg-white/50 flex items-center justify-center mb-3">
             <ClipboardList size={22} className="text-slate-300" />
           </div>
           <p className="text-sm font-medium text-slate-400">No assessments yet</p>
         </div>
       ) : (
-        <div className="flex-1 overflow-y-auto scroll-chain scrollbar-hide divide-y divide-white/25">
+        <div className="flex-1 overflow-y-auto scroll-chain scrollbar-hide divide-y divide-white/25 animate-fade-in">
           {items.map(({ assessment, classroomId, classroomTitle }) => (
             <Link key={assessment.id} href={`/classrooms/${classroomId}?tab=assessments`}>
               <div className="home-card-row flex items-center gap-3 px-5 py-3.5 hover:bg-white/45 transition-colors group cursor-pointer">

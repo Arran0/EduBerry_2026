@@ -44,25 +44,27 @@ export default function OverdueFeesCard({ fees, loading = false }: OverdueFeesCa
   if (fees.length === 0) {
     return (
       <div className="home-card glass-card rounded-[1.4rem] h-[260px] overflow-hidden flex flex-col items-center justify-center">
-        <div className="w-12 h-12 rounded-2xl bg-white/50 flex items-center justify-center mb-3">
-          <CheckCircle2 size={22} className="text-emerald-300" />
+        <div className="flex flex-col items-center animate-fade-in">
+          <div className="w-12 h-12 rounded-2xl bg-white/50 flex items-center justify-center mb-3">
+            <CheckCircle2 size={22} className="text-emerald-300" />
+          </div>
+          <p className="text-sm font-medium text-slate-400">No fees overdue</p>
+          <p className="text-xs text-slate-300 mt-1">You&apos;re all paid up</p>
         </div>
-        <p className="text-sm font-medium text-slate-400">No fees overdue</p>
-        <p className="text-xs text-slate-300 mt-1">You&apos;re all paid up</p>
       </div>
     )
   }
 
   return (
     <div className="home-card glass-card rounded-[1.4rem] h-[260px] overflow-hidden flex flex-col border border-red-200/60">
-      <div className="px-5 pt-4 pb-3 border-b border-white/25 flex items-center justify-between">
+      <div className="px-5 pt-4 pb-3 border-b border-white/25 flex items-center justify-between animate-fade-in">
         <div className="flex items-center gap-2 min-w-0">
           <AlertTriangle size={16} className="text-red-500 flex-shrink-0" />
           <span className="text-sm font-bold text-red-600">Overdue fees</span>
         </div>
         <span className="text-sm font-black text-red-600 tabular-nums flex-shrink-0">{formatAmount(total)}</span>
       </div>
-      <div className="flex-1 overflow-y-auto scroll-chain scrollbar-hide divide-y divide-white/25">
+      <div className="flex-1 overflow-y-auto scroll-chain scrollbar-hide divide-y divide-white/25 animate-fade-in">
         {fees.map(fee => (
           <Link key={fee.id} href="/more/fees">
             <div className="home-card-row flex items-center gap-3 px-5 py-3 hover:bg-white/45 transition-colors group cursor-pointer">

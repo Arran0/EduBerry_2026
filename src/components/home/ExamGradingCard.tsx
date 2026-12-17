@@ -33,7 +33,7 @@ export default function ExamGradingCard({ queues, loading = false }: ExamGrading
       {loading ? (
         <SkeletonRows rows={3} cool lead="dot" />
       ) : queues.length === 0 ? (
-        <div className="flex-1 flex flex-col items-center justify-center">
+        <div className="flex-1 flex flex-col items-center justify-center animate-fade-in">
           <div className="w-12 h-12 bg-slate-100 flex items-center justify-center mb-3">
             <ClipboardCheck size={22} className="text-slate-300" />
           </div>
@@ -41,7 +41,7 @@ export default function ExamGradingCard({ queues, loading = false }: ExamGrading
           <p className="text-xs text-slate-300 mt-1">You&apos;re up to date</p>
         </div>
       ) : (
-      <div className="flex-1 overflow-y-auto scroll-chain scrollbar-hide divide-y divide-slate-200">
+      <div className="flex-1 overflow-y-auto scroll-chain scrollbar-hide divide-y divide-slate-200 animate-fade-in">
         {queues.map(q => {
           const total = q.gradedCount + q.toGradeCount
           const pct = total > 0 ? Math.round((q.gradedCount / total) * 100) : 0

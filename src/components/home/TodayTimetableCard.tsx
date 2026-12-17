@@ -111,7 +111,7 @@ export default function TodayTimetableCard({ userId, onContent }: TodayTimetable
         {loading ? (
           <SkeletonRows rows={5} lead="time" />
         ) : !hasAny ? (
-          <div className="flex-1 flex flex-col items-center justify-center">
+          <div className="flex-1 flex flex-col items-center justify-center animate-fade-in">
             <div className="w-12 h-12 rounded-2xl bg-white/50 flex items-center justify-center mb-3">
               <CalendarClock size={22} className="text-slate-300" />
             </div>
@@ -122,7 +122,7 @@ export default function TodayTimetableCard({ userId, onContent }: TodayTimetable
           // height: rows grow to fill a tall deck card (capped so a short day
           // doesn't balloon) and shrink to 20px, so 12 periods fit the 260px
           // card without scrolling.
-          <div className="flex-1 min-h-0 overflow-y-auto scroll-chain scrollbar-hide flex flex-col px-2 py-2">
+          <div className="flex-1 min-h-0 overflow-y-auto scroll-chain scrollbar-hide flex flex-col px-2 py-2 animate-fade-in">
             {periods!.map(({ slot, n, entry, changed }) => {
               const subj = entry?.subject_id ? entry.subject : null
               const teacher = subj && entry ? entryTeacherLabel(entry) : null
