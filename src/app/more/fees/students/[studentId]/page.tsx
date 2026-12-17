@@ -6,7 +6,8 @@
 // The figures answer what a parent asks at the counter — what do I owe — and
 // the bills and receipts under them are the evidence. A bill opens the same
 // popup the Bills tab uses, which is where money is taken, receipts printed
-// and cheques cleared. The ledger (every debit and credit in order, with a
+// and cheques cleared. Ticking several bills (or "Select all due") takes one
+// payment for them all, with one receipt that lists each bill (CounterPayment). The ledger (every debit and credit in order, with a
 // running balance) is one button away.
 //
 // Concessions are given from Pricing, not here, and late fees and fines are
@@ -15,7 +16,7 @@
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react'
 import { useParams } from 'next/navigation'
-import { FileText, Loader2, Printer, ScrollText, Undo2, UserRound } from 'lucide-react'
+import { FileText, Loader2, Printer, Receipt, ScrollText, Undo2, UserRound } from 'lucide-react'
 import ModalShell from '@/components/ui/ModalShell'
 import Avatar from '@/components/Avatar'
 import ProtectedLayout from '@/components/ProtectedLayout'
@@ -26,6 +27,8 @@ import { CHIP, FEE_ICON, fmtDate, fmtDay, inr } from '@/components/fees/ui'
 import { Btn, CELL, Col, Empty, FeeScreen, List, ListHead, Notice, Row, StatStrip, TAP, TitledPanel } from '@/components/fees/shell'
 import NoAccess from '@/components/fees/NoAccess'
 import BillSheet, { BillChips } from '@/components/fees/BillSheet'
+import { CounterPayment, TakenPanel } from '@/components/fees/CounterPayment'
+import { DEFAULT_FEE_SETTINGS, fetchFeeSettings, type PaymentRuleSettings } from '@/lib/fees/settings'
 import { DocNo } from '@/components/fees/glass'
 import { gradeLabel } from '@/lib/grades'
 import { supabase } from '@/lib/supabase'
@@ -35,7 +38,7 @@ import { buildReceipt, printSpec } from '@/components/fees/statements/invoiceGen
 import { downloadStatement } from '@/components/fees/statements/generate'
 import {
   fetchAllocations, fetchInvoiceLines, fetchInvoices, fetchLedger, fetchPayments, fetchProfile,
-  type FeeProfileRow, type InvoiceLineRow, type InvoiceRow, type LedgerRow, type PaymentRow,
+  type CollectResult, type FeeProfileRow, type InvoiceLineRow, type InvoiceRow, type LedgerRow, type PaymentRow,
 } from '@/lib/fees/invoices'
 import RequestRefundSheet from '@/components/fees/reports/RequestRefundSheet'
 
@@ -67,6 +70,11 @@ function ProfileInner() {
   const [refunding, setRefunding] = useState(false)
   const [printing, setPrinting] = useState<string | null>(null)
   const [loading, setLoading] = useState(true)
+  // Bills ticked for one payment, and that payment once taken.
+  const [picked, setPicked] = useState<Set<string>>(new Set())
+  const [paying, setPaying] = useState(false)
+  const [taken, setTaken] = useState<CollectResult | null>(null)
+  const [rules, setRules] = useState<PaymentRuleSettings>(DEFAULT_FEE_SETTINGS.payment_rules)
 
   const showAmounts = !perms.amountsHidden
   const today = todayIn()
@@ -106,6 +114,9 @@ function ProfileInner() {
   }, [studentId, year])
 
   useEffect(() => { void load() }, [load])
+  useEffect(() => {
+    if (year) fetchFeeSettings(year.id).then(st => setRules(st.payment_rules)).catch(() => undefined)
+  }, [year])
 
   const totals = useMemo(() => {
     const live = invoices.filter(i => i.status !== 'cancelled')
@@ -147,6 +158,18 @@ function ProfileInner() {
       setPrinting(null)
     }
   }
+
+  const canCollect = perms.can('fees.collect')
+  /** Bills that can take money: issued, live, still owing. */
+  const owingIds = invoices
+    .filter(i => ['pending', 'partly_paid', 'overdue'].includes(i.status) && (i.balance === null || i.balance > 0))
+    .map(i => i.id)
+  const pickedBills = invoices.filter(i => picked.has(i.id))
+  const togglePick = (id: string) => setPicked(p => {
+    const next = new Set(p)
+    if (next.has(id)) next.delete(id); else next.add(id)
+    return next
+  })
 
   if (perms.loading) {
     return <div className="p-10 flex justify-center"><Loader2 className="animate-spin text-slate-400" /></div>
@@ -210,7 +233,12 @@ function ProfileInner() {
               halves of the same account, read against each other. */}
           <div className="grid gap-3 sm:gap-4 xl:grid-cols-2 items-start">
             <TitledPanel title="Bills" count={invoices.length || undefined}
-                         right={<span className="text-[12px] text-slate-500">Open a bill to take a payment</span>}>
+                         right={canCollect && owingIds.length > 1 ? (
+                           <button type="button" className="text-[12px] font-semibold text-slate-700 hover:text-slate-950 underline-offset-2 hover:underline"
+                                   onClick={() => setPicked(p => p.size === owingIds.length ? new Set() : new Set(owingIds))}>
+                             {picked.size === owingIds.length ? 'Clear the ticks' : 'Select all due'}
+                           </button>
+                         ) : <span className="text-[12px] text-slate-500">Open a bill to take a payment</span>}>
               {invoices.length === 0 ? (
                 <Empty>No bills issued to this student yet.</Empty>
               ) : (
@@ -225,11 +253,18 @@ function ProfileInner() {
                     const dead = st.pay === 'cancelled'
                     return (
                       <Row key={i.id} cols={BILL_COLS} onClick={() => setOpenBill(i.id)}>
-                        <span className={`${CELL.A1} min-w-0`}>
+                        <span className={`${CELL.A1} min-w-0 flex items-start gap-2.5`}>
+                          {canCollect && owingIds.includes(i.id) && (
+                            <input type="checkbox" checked={picked.has(i.id)} aria-label={`Tick ${i.number} for one payment`}
+                                   onClick={e => e.stopPropagation()} onChange={() => togglePick(i.id)}
+                                   className="mt-0.5 w-4 h-4 flex-shrink-0 accent-[#27272A]" />
+                          )}
+                          <span className="min-w-0">
                           <span className="block text-[13px] font-semibold text-slate-900 break-words tabular-nums"><DocNo value={i.number} /></span>
                           <span className="block text-[11.5px] text-slate-500 leading-snug break-words">
                             {first?.label ?? '—'}
                             <span className="sm:hidden"> · due {fmtDay(i.due_date)}</span>
+                          </span>
                           </span>
                         </span>
                         <span className={`${CELL.DESKTOP} text-[12.5px] tabular-nums ${st.timing === 'overdue' ? 'text-[#A93232] font-semibold' : 'text-slate-600'}`}>
@@ -302,6 +337,21 @@ function ProfileInner() {
               )}
             </TitledPanel>
           </div>
+
+          {/* The ticked bills, and the one payment for them. It follows the
+              list down a phone, above the tab bar, as the student's own does. */}
+          {picked.size > 0 && !paying && (
+            <div className="sticky z-20 bottom-[calc(4.75rem+env(safe-area-inset-bottom))] md:bottom-4">
+              <div className="fx-card fx-bleed flex items-center gap-3 px-3.5 py-2.5 shadow-[0_18px_40px_-18px_rgba(15,23,42,.55)]">
+                <span className="min-w-0 flex-1 text-[13px] text-slate-700">
+                  <b className="text-slate-900">{picked.size} {picked.size === 1 ? 'bill' : 'bills'}</b>
+                  {showAmounts && <> · {inr(pickedBills.reduce((a, i) => a + (i.balance ?? 0), 0), true)} owing</>}
+                </span>
+                <Btn onClick={() => setPicked(new Set())}>Clear</Btn>
+                <Btn tone="dark" onClick={() => { setTaken(null); setPaying(true) }}><Receipt size={14} /> Take one payment</Btn>
+              </div>
+            </div>
+          )}
         </div>
       )}
 
@@ -335,6 +385,41 @@ function ProfileInner() {
               </Row>
             ))}
           </List>
+        </ModalShell>
+      )}
+
+      {paying && year && student && (
+        <ModalShell
+          onClose={() => { setPaying(false); if (taken) { setTaken(null); setPicked(new Set()) } }}
+          sharp size="lg"
+          title={taken ? 'Payment recorded' : `Pay ${pickedBills.length} ${pickedBills.length === 1 ? 'bill' : 'bills'}`}
+          subtitle={student.full_name}
+          icon={<Receipt size={16} />}
+          iconClassName={FEE_ICON}
+        >
+          {taken ? (
+            <TakenPanel
+              result={taken}
+              showAmounts={showAmounts}
+              onPrint={thermal => {
+                const p = payments.find(x => x.id === taken.payment_id)
+                if (p) void printReceipt(p, thermal)
+              }}
+              onDone={() => { setPaying(false); setTaken(null); setPicked(new Set()) }}
+            />
+          ) : (
+            <CounterPayment
+              bills={pickedBills.map(i => ({ id: i.id, number: i.number, due_date: i.due_date, seq: i.seq, balance: i.balance }))}
+              studentId={student.id}
+              studentName={student.full_name}
+              yearId={year.id}
+              rules={rules}
+              today={today}
+              canBackdate={perms.can('fees.collect.backdate')}
+              showAmounts={showAmounts}
+              onTaken={async r => { setTaken(r); await load() }}
+            />
+          )}
         </ModalShell>
       )}
 
