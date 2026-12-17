@@ -22,6 +22,7 @@ import {
 import { hexToLuminance, sampleImageLuminance } from '@/lib/luminance'
 import { BANNER_TEXTURE_URI, swatchBackground, isDarkLum } from '@/lib/bannerStyle'
 import BannerSlide, { BannerImage } from '@/components/BannerSlide'
+import { SmoothHeight } from '@/components/ui/Grow'
 
 // ── Team → grade mapping ──────────────────────────────────────────────────────
 
@@ -327,7 +328,12 @@ export default function AnnouncementsPage() {
               </div>
         </BannerSlide>
 
-        {/* ── Announcements list (dims while the banner is being edited) ── */}
+        {/* ── Announcements list (dims while the banner is being edited) ──
+            The feed starts at its skeleton's height and eases to its own as
+            the first page lands (design language, "grow"). The grow wraps the
+            full-width row, not the column, so while it clips mid-move the
+            feed's full-bleed rules still reach the screen's edges. */}
+        <SmoothHeight>
         <div className="max-w-4xl mx-auto px-0 sm:px-4 lg:px-6 pb-10" style={{ opacity: editingBanner ? 0.35 : 1, filter: editingBanner ? 'blur(1.5px)' : 'none', pointerEvents: editingBanner ? 'none' : 'auto', userSelect: editingBanner ? 'none' : 'auto', transition: 'opacity 0.25s ease, filter 0.25s ease' }}>
           <AnnouncementsList
             userId={user.id}
@@ -339,6 +345,7 @@ export default function AnnouncementsPage() {
             onNewFormChange={setShowNewForm}
           />
         </div>
+        </SmoothHeight>
 
       </div>
   )

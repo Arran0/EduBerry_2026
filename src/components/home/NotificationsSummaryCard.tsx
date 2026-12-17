@@ -107,11 +107,13 @@ export default function NotificationsSummaryCard({
   if (items.length === 0 && announcements.length === 0) {
     return (
       <div className="home-card glass-card rounded-[1.4rem] h-[260px] overflow-hidden flex flex-col items-center justify-center">
-        <div className="w-12 h-12 rounded-2xl bg-white/50 flex items-center justify-center mb-3">
-          <Inbox size={22} className="text-slate-300" />
+        <div className="flex flex-col items-center animate-fade-in">
+          <div className="w-12 h-12 rounded-2xl bg-white/50 flex items-center justify-center mb-3">
+            <Inbox size={22} className="text-slate-300" />
+          </div>
+          <p className="text-sm font-medium text-slate-400">You&apos;re all caught up</p>
+          <p className="text-xs text-slate-300 mt-1">No unread notifications</p>
         </div>
-        <p className="text-sm font-medium text-slate-400">You&apos;re all caught up</p>
-        <p className="text-xs text-slate-300 mt-1">No unread notifications</p>
       </div>
     )
   }
@@ -121,7 +123,7 @@ export default function NotificationsSummaryCard({
       <div
         ref={scrollRef}
         onScroll={handleScroll}
-        className="flex-1 overflow-y-auto scroll-chain divide-y divide-white/25"
+        className="flex-1 overflow-y-auto scroll-chain divide-y divide-white/25 animate-fade-in"
       >
         {/* Announcements lead the box: they are school-wide news, and unlike a
             leave row there is nothing to decide — the headline links straight

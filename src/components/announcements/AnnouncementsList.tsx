@@ -3,6 +3,7 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { markAnnouncementsRead } from '@/lib/announcementReads'
+import { GROW_MS } from '@/components/ui/Grow'
 import { Megaphone, Plus, Pin } from 'lucide-react'
 import AnnouncementCard from './AnnouncementCard'
 import NewAnnouncementForm from './NewAnnouncementForm'
@@ -245,7 +246,10 @@ export default function AnnouncementsList({
     const el = document.getElementById(`announcement-${targetId}`)
     if (!el) return
     scrolledToTarget.current = true
-    el.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    // The page eases the feed from its skeleton's height to its own (design
+    // language, "grow"); scrolling once it has, so a notice far down the
+    // first page is inside the page by the time the scroll heads for it.
+    window.setTimeout(() => el.scrollIntoView({ behavior: 'smooth', block: 'start' }), GROW_MS)
   }, [loading, announcements])
 
   const handleLoadMore = () => loadPage(nextOffset, true)
@@ -287,7 +291,7 @@ export default function AnnouncementsList({
       <>
         <div className="relative">
           <FullBleedRule />
-          <div className="px-6 py-14 text-center">
+          <div className="px-6 py-14 text-center animate-fade-in">
             <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-violet-500 to-indigo-600 flex items-center justify-center mx-auto mb-4">
               <Megaphone size={24} className="text-white" />
             </div>

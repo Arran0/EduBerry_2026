@@ -20,6 +20,12 @@ import React from 'react'
    out under `prefers-reduced-motion`), and stagger their sweep with `--sk-delay`
    so a column of placeholders fills top-to-bottom rather than flashing as one
    block.
+
+   The box never changes size, so nothing here needs to grow (design language,
+   "grow from the skeleton"); the card's loaded content carries
+   `animate-fade-in` instead, so the real rows fade up over the placeholders'
+   place rather than replacing them in one frame. Fade the content, never the
+   card itself: the card's surface was already there under the skeleton.
    ──────────────────────────────────────────────────────────────────────────── */
 
 /** One shimmering block. `w`/`h` are any CSS length; `delay` is in seconds. */
@@ -87,27 +93,28 @@ export function SkeletonRows({
 }
 
 /**
- * The attendance cards' block of three tiles under a scope caption — drawn at
- * the tiles' real size and in their real tints, so the numbers land in boxes
- * that are already where they will be.
+ * One attendance scope as AttendanceScopesCard draws it — the caption and its
+ * link, the split bar, and three tiles under it — at the same padding, sizes
+ * and tile frames, so the numbers land in boxes that are already where they
+ * will be.
  */
 export function SkeletonTileRow({ delay = 0 }: { delay?: number }) {
   return (
-    <div className="px-4 pt-3 pb-2">
-      <div className="flex items-center justify-between mb-2.5 gap-2">
+    <div className="flex-1 min-h-0 px-4 py-3 flex flex-col justify-center">
+      <div className="flex items-center justify-between gap-2">
         <SkeletonBar w={110} h={9} delay={delay} cool />
         <SkeletonBar w={62} h={9} delay={delay + 0.05} cool />
       </div>
-      <div className="grid grid-cols-3 gap-2">
-        {['bg-emerald-50/70 border-emerald-200/50', 'bg-red-50/70 border-red-200/50', 'bg-amber-50/70 border-amber-200/50'].map((tint, i) => (
-          /* The real tile stacks icon, figure and caption. The placeholder
-             leaves the icon out: three centred blocks in that order read as a
-             little head-and-shoulders silhouette, which is a picture of
-             something, and a placeholder should be a picture of nothing. The
-             tile's own size and tint already carry the shape. */
-          <div key={i} className={`flex flex-col items-center justify-center py-2.5 border ${tint}`}>
-            <SkeletonBar w={32} h={14} delay={delay + i * 0.07} cool />
-            <SkeletonBar w={46} h={7} delay={delay + i * 0.07 + 0.06} cool className="mt-2.5" />
+      <SkeletonBar w="100%" h={8} delay={delay + 0.08} cool className="mt-2" />
+      <div className="mt-2 grid grid-cols-3 gap-1.5">
+        {[0, 1, 2].map(i => (
+          /* The real tile is one line — icon, figure, caption. The placeholder
+             is one bar in the tile's own frame: a picture of nothing, at the
+             tile's size. */
+          <div key={i} className="flex items-center justify-center py-1.5 px-1 rounded-xl bg-slate-50/80 border border-slate-200/70">
+            <span className="h-4 flex items-center">
+              <SkeletonBar w={54} h={10} delay={delay + i * 0.07} cool />
+            </span>
           </div>
         ))}
       </div>
@@ -115,10 +122,10 @@ export function SkeletonTileRow({ delay = 0 }: { delay?: number }) {
   )
 }
 
-/** Two tile rows — the shape both attendance cards settle into. */
+/** Two scope rows — the shape both attendance cards settle into. */
 export function SkeletonTiles({ rows = 2 }: { rows?: number }) {
   return (
-    <div className="flex-1 divide-y divide-slate-200">
+    <div className="flex-1 flex flex-col divide-y divide-slate-200/80">
       {Array.from({ length: rows }).map((_, i) => (
         <SkeletonTileRow key={i} delay={i * 0.12} />
       ))}

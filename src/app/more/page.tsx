@@ -221,8 +221,10 @@ export default function MorePage() {
                   >
                     {section.icon}
                   </div>
+                  {/* The count arrives after the list is drawn: it fades in
+                      over the icon rather than popping (design language). */}
                   {!!section.notificationCount && section.notificationCount > 0 && (
-                    <span className="absolute -top-1.5 -right-1.5 min-w-[18px] h-[18px] px-1 text-[10px] font-bold bg-red-500 text-white rounded-full inline-flex items-center justify-center leading-none shadow-sm ring-2 ring-white">
+                    <span className="absolute -top-1.5 -right-1.5 min-w-[18px] h-[18px] px-1 text-[10px] font-bold bg-red-500 text-white rounded-full inline-flex items-center justify-center leading-none shadow-sm ring-2 ring-white animate-fade-in">
                       {section.notificationCount > 4 ? '4+' : section.notificationCount}
                     </span>
                   )}

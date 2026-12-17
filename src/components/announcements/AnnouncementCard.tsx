@@ -489,7 +489,7 @@ export default function AnnouncementCard({
                             )}
                             <iframe
                               src={toYouTubeEmbed(att.url)}
-                              className="w-full aspect-video"
+                              className={`w-full aspect-video ${loadedVideos.has(i) ? 'animate-fade-in' : ''}`}
                               allow="accelerometer; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
                               allowFullScreen
                               title={att.name}
@@ -584,7 +584,7 @@ export default function AnnouncementCard({
                 )}
 
                 {pinError && (
-                  <span className="text-[11.5px] font-semibold text-red-500 truncate">{pinError}</span>
+                  <span className="text-[11.5px] font-semibold text-red-500 truncate animate-fade-in">{pinError}</span>
                 )}
               </div>
 

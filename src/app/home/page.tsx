@@ -320,7 +320,7 @@ function FeeTilesCard({
             {loading ? <SkeletonBar w={110} h={24} cool /> : <AnimatedNumber value={collected} format={fmtINR} />}
           </p>
           <p className="mt-1 text-[11px] text-slate-500 tabular-nums">
-            {loading ? <SkeletonBar w={90} h={9} cool /> : <>of <span className="font-semibold text-slate-700">{fmtINR(billed)}</span> billed</>}
+            {loading ? <SkeletonBar w={90} h={9} cool /> : <span className="animate-fade-in">of <span className="font-semibold text-slate-700">{fmtINR(billed)}</span> billed</span>}
           </p>
         </div>
         <span

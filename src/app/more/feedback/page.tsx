@@ -8,6 +8,7 @@ import { motion, AnimatePresence } from 'framer-motion'
 import { MessageSquare, Send, Paperclip, X, ChevronDown, ChevronUp, Download, Reply, Clock, Trash2, AlertTriangle, FileText, ImageIcon, Plus, Inbox, MailCheck } from 'lucide-react'
 import { useRouter } from 'next/navigation'
 import PageBanner from '@/components/PageBanner'
+import { GrowIn, SmoothHeight } from '@/components/ui/Grow'
 import { FEEDBACK_BANNER_DEFAULT } from '@/lib/pageConfig'
 import {
   FeedbackWithDetails,
@@ -67,13 +68,17 @@ function AttachmentView({ filePath, fileName, fileSize, signed = true }: Attachm
     const src = signed ? signedUrl : filePath
     return (
       <div className="space-y-1.5">
-        {loading && <div className="w-4 h-4 border-2 border-indigo-400 border-t-transparent rounded-full animate-spin" />}
-        {src && (
-          <a href={src} target="_blank" rel="noopener noreferrer">
-            <img src={src} alt={fileName}
-              className="rounded-xl max-h-60 max-w-full object-contain border border-slate-100 hover:opacity-90 transition-opacity" />
-          </a>
-        )}
+        {/* The spinner's line eases to the picture's height as it arrives,
+            and the picture fades in (design language, "grow"). */}
+        <SmoothHeight>
+          {loading && <div className="w-4 h-4 border-2 border-indigo-400 border-t-transparent rounded-full animate-spin" />}
+          {src && (
+            <a href={src} target="_blank" rel="noopener noreferrer" className="block animate-fade-in">
+              <img src={src} alt={fileName}
+                className="rounded-xl max-h-60 max-w-full object-contain border border-slate-100 hover:opacity-90 transition-opacity" />
+            </a>
+          )}
+        </SmoothHeight>
         {fileSize != null && <p className="text-xs text-slate-400">{formatFileSize(fileSize)}</p>}
       </div>
     )
@@ -263,19 +268,23 @@ function NewFeedbackForm({ onSubmitted, onCancel, userId }: NewFeedbackFormProps
           )}
           <input ref={fileInputRef} type="file" onChange={handleFileChange} className="hidden"
             accept="image/*,.pdf,.doc,.docx,.txt,.xls,.xlsx,.ppt,.pptx,.zip" />
-          {fileError && (
+          <GrowIn show={!!fileError}>
             <p className="mt-1.5 text-xs text-red-600 flex items-center gap-1">
               <AlertTriangle size={12} /> {fileError}
             </p>
-          )}
+          </GrowIn>
         </div>
 
-        {error && (
-          <div className="flex items-center gap-2 p-3 bg-red-50 border border-red-200 rounded-xl text-red-700 text-sm">
-            <AlertTriangle size={15} className="flex-shrink-0" />
-            {error}
+        {/* Grows into place. The gap above it is padding inside the grow,
+            not the form's margin, so it opens with the notice. */}
+        <GrowIn show={!!error} className="!mt-0">
+          <div className="pt-4">
+            <div className="flex items-center gap-2 p-3 bg-red-50 border border-red-200 rounded-xl text-red-700 text-sm">
+              <AlertTriangle size={15} className="flex-shrink-0" />
+              {error}
+            </div>
           </div>
-        )}
+        </GrowIn>
 
         <div className="flex gap-2 pt-1">
           <button
@@ -533,11 +542,11 @@ function AdminFeedbackCard({ feedback, adminId, onDeleted, onReplied }: AdminFee
                       rows={3}
                       className="w-full border border-slate-200 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-400 bg-slate-50 focus:bg-white transition-colors resize-none"
                     />
-                    {replyError && (
-                      <p className="text-xs text-red-600 flex items-center gap-1">
+                    <GrowIn show={!!replyError} className="!mt-0">
+                      <p className="pt-2 text-xs text-red-600 flex items-center gap-1">
                         <AlertTriangle size={12} /> {replyError}
                       </p>
-                    )}
+                    </GrowIn>
                     <div className="flex gap-2">
                       <button
                         onClick={handleReply}
@@ -606,6 +615,34 @@ function AdminFeedbackCard({ feedback, adminId, onDeleted, onReplied }: AdminFee
         )}
       </AnimatePresence>
     </motion.div>
+  )
+}
+
+// ---------- List skeleton ----------
+
+/** Three collapsed cards at the real card's size — an admin's lead with the
+ *  sender's avatar, a user's with the status tile — while the list loads. */
+function FeedbackListSkeleton({ admin }: { admin: boolean }) {
+  return (
+    <div className="space-y-3" aria-busy="true" aria-label="Loading feedback">
+      {[0, 1, 2].map(i => (
+        <div key={i} className="bg-white border border-slate-200 rounded-2xl shadow-sm p-4 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-3 min-w-0 flex-1">
+            <div className={`skeleton flex-shrink-0 ${admin ? 'w-[38px] h-[38px] rounded-full' : 'w-9 h-9 rounded-xl'}`} />
+            {/* The two text lines at their line heights (20px and 16px). */}
+            <div className="min-w-0 flex-1">
+              <div className="h-5 flex items-center">
+                <div className="skeleton h-3.5 rounded-full" style={{ width: `${55 - i * 10}%` }} />
+              </div>
+              <div className="mt-0.5 h-4 flex items-center">
+                <div className="skeleton h-3 w-20 rounded-full" />
+              </div>
+            </div>
+          </div>
+          <div className="skeleton h-6 w-16 rounded-full flex-shrink-0" />
+        </div>
+      ))}
+    </div>
   )
 }
 
@@ -678,11 +715,19 @@ export default function FeedbackPage() {
     return true
   }), [feedbacks, filter])
 
+  // While the list loads the tabs are already drawn, so they name no count yet.
+  const count = (n: number) => (loading ? '' : ` (${n})`)
   const filterMeta: Record<FilterType, { label: string; color: string; bg: string; activeBg: string }> = {
-    all:     { label: `All (${feedbacks.length})`,      color: 'text-slate-700',  bg: 'bg-slate-100',  activeBg: 'bg-slate-200' },
-    pending: { label: `Pending (${pendingCount})`,       color: 'text-amber-700',  bg: 'bg-amber-50',   activeBg: 'bg-amber-100' },
-    replied: { label: `Replied (${repliedCount})`,       color: 'text-green-700',  bg: 'bg-green-50',   activeBg: 'bg-green-100' },
+    all:     { label: `All${count(feedbacks.length)}`,       color: 'text-slate-700',  bg: 'bg-slate-100',  activeBg: 'bg-slate-200' },
+    pending: { label: `Pending${count(pendingCount)}`,       color: 'text-amber-700',  bg: 'bg-amber-50',   activeBg: 'bg-amber-100' },
+    replied: { label: `Replied${count(repliedCount)}`,       color: 'text-green-700',  bg: 'bg-green-50',   activeBg: 'bg-green-100' },
   }
+  // An admin's stats and tabs are drawn while the list loads (figures as
+  // placeholders), so they don't drop in above it when it lands.
+  const showAdminChrome = isAdmin && (loading || feedbacks.length > 0)
+  const stat = (n: number) => (loading
+    ? <span aria-hidden className="skeleton inline-block align-middle h-6 w-9 rounded-lg" />
+    : <span className="animate-fade-in">{n}</span>)
 
   return (
     <ProtectedLayout>
@@ -719,35 +764,45 @@ export default function FeedbackPage() {
         {/* ── Content area ── */}
         <div className="relative z-10 max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 -mt-8 pb-10">
 
-          {/* Admin stats row */}
-          {isAdmin && feedbacks.length > 0 && (
-            <div className="grid grid-cols-3 gap-3 mb-4">
+          {/* Admin stats row. Folds away (eased) if there turns out to be
+              nothing to count. */}
+          <SmoothHeight>
+          {showAdminChrome && (
+            <div className="grid grid-cols-3 gap-3 pb-4">
               <div className="bg-white border border-slate-200 rounded-2xl p-3.5 text-center shadow-sm">
-                <p className="text-2xl font-bold text-slate-800">{feedbacks.length}</p>
+                <p className="text-2xl font-bold text-slate-800">{stat(feedbacks.length)}</p>
                 <p className="text-xs text-slate-500 mt-0.5">Total</p>
               </div>
               <div className="bg-white border border-amber-200 rounded-2xl p-3.5 text-center shadow-sm">
-                <p className="text-2xl font-bold text-amber-600">{pendingCount}</p>
+                <p className="text-2xl font-bold text-amber-600">{stat(pendingCount)}</p>
                 <p className="text-xs text-slate-500 mt-0.5">Pending</p>
               </div>
               <div className="bg-white border border-green-200 rounded-2xl p-3.5 text-center shadow-sm">
-                <p className="text-2xl font-bold text-green-600">{repliedCount}</p>
+                <p className="text-2xl font-bold text-green-600">{stat(repliedCount)}</p>
                 <p className="text-xs text-slate-500 mt-0.5">Replied</p>
               </div>
             </div>
           )}
+          </SmoothHeight>
 
-          {/* New Feedback Form */}
-          <AnimatePresence>
-            {showForm && user && (
-              <div className="mb-4">
+          {/* New Feedback Form — grows open and folds shut (design language,
+              "grow"); the gap under it is padding inside the grow. */}
+          <GrowIn show={showForm && !!user}>
+            {user && (
+              <div className="pb-4">
                 <NewFeedbackForm userId={user.id} onSubmitted={handleSubmitted} onCancel={() => setShowForm(false)} />
               </div>
             )}
-          </AnimatePresence>
+          </GrowIn>
 
+          {/* The tabs, then the list: its skeleton first, and the real list
+              grows from the skeleton's height and fades in (design language,
+              "grow from the skeleton"). flow-root keeps the margins inside the
+              height it eases to. */}
+          <SmoothHeight>
+          <div className="flow-root">
           {/* Filter tabs (admin only) */}
-          {isAdmin && feedbacks.length > 0 && (
+          {showAdminChrome && (
             <div className="bg-white border border-slate-200 rounded-2xl p-1.5 flex gap-1 mb-4 shadow-sm">
               {(['all', 'pending', 'replied'] as FilterType[]).map(f => {
                 const meta = filterMeta[f]
@@ -771,12 +826,9 @@ export default function FeedbackPage() {
 
           {/* Feedback list */}
           {loading ? (
-            <div className="text-center py-16">
-              <div className="spinner mx-auto mb-3" />
-              <p className="text-sm text-slate-500">Loading feedback…</p>
-            </div>
+            <FeedbackListSkeleton admin={isAdmin} />
           ) : filtered.length === 0 ? (
-            <div className="bg-white border border-slate-200 rounded-2xl p-12 text-center shadow-sm">
+            <div className="bg-white border border-slate-200 rounded-2xl p-12 text-center shadow-sm animate-fade-in">
               <Inbox size={40} className="text-slate-200 mx-auto mb-3" />
               <p className="text-slate-500 text-sm font-medium">
                 {filter !== 'all'
@@ -795,7 +847,7 @@ export default function FeedbackPage() {
               )}
             </div>
           ) : (
-            <div className="space-y-3">
+            <div className="space-y-3 animate-fade-in">
               <AnimatePresence mode="popLayout">
                 {filtered.map(f =>
                   isAdmin ? (
@@ -826,6 +878,8 @@ export default function FeedbackPage() {
               </button>
             </div>
           )}
+          </div>
+          </SmoothHeight>
         </div>
       </div>
     </ProtectedLayout>

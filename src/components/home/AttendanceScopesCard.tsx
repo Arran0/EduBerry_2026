@@ -65,48 +65,52 @@ export default function AttendanceScopesCard({ scopes, skeletonRows = 2 }: {
         ]
         return (
           <div key={scope.key} className={`flex-1 min-h-0 px-4 py-3 flex flex-col justify-center ${si < scopes.length - 1 ? 'border-b border-slate-200/80' : ''}`}>
-            <div className="flex items-center justify-between gap-2">
-              <span className="flex items-center gap-1.5 min-w-0">
-                <Icon size={12} className="text-slate-500 flex-shrink-0" />
-                <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500 truncate" title={scope.title}>{scope.title}</span>
-                <span className="ml-1 flex-shrink-0 text-[13px] font-black text-slate-900 tabular-nums">
-                  {total > 0 ? <AnimatedNumber value={(present / total) * 100} format={pctFmt} delay={si * 0.15} /> : '—'}
+            {/* The row's frame and rule were already there under the
+                skeleton; only what is in it fades in. */}
+            <div className="animate-fade-in">
+              <div className="flex items-center justify-between gap-2">
+                <span className="flex items-center gap-1.5 min-w-0">
+                  <Icon size={12} className="text-slate-500 flex-shrink-0" />
+                  <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500 truncate" title={scope.title}>{scope.title}</span>
+                  <span className="ml-1 flex-shrink-0 text-[13px] font-black text-slate-900 tabular-nums">
+                    {total > 0 ? <AnimatedNumber value={(present / total) * 100} format={pctFmt} delay={si * 0.15} /> : '—'}
+                  </span>
                 </span>
-              </span>
-              <Link href={scope.href} className="flex-shrink-0 flex items-center gap-0.5 text-[10.5px] font-semibold text-sky-700 hover:text-sky-800 transition-colors">
-                {total > 0 ? 'View report' : 'Not marked yet'} <ChevronRight size={11} />
-              </Link>
-            </div>
-            <div className="mt-2 h-2 rounded-full bg-slate-200/80 overflow-hidden flex" aria-hidden>
-              {total > 0 && parts.map((part, pi) => part.value > 0 && (
-                <motion.div
-                  key={part.key}
-                  className="h-full"
-                  style={{ background: part.color, width: `${(part.value / total) * 100}%`, transformOrigin: 'left' }}
-                  initial={reduceMotion ? false : { scaleX: 0 }}
-                  animate={{ scaleX: 1 }}
-                  transition={{ duration: reduceMotion ? 0 : 0.7, ease: [0.16, 1, 0.3, 1], delay: si * 0.15 + pi * 0.25 }}
-                />
-              ))}
-            </div>
-            <div className="mt-2 grid grid-cols-3 gap-1.5">
-              {parts.map(part => {
-                const PartIcon = part.icon
-                return (
-                  <Link
+                <Link href={scope.href} className="flex-shrink-0 flex items-center gap-0.5 text-[10.5px] font-semibold text-sky-700 hover:text-sky-800 transition-colors">
+                  {total > 0 ? 'View report' : 'Not marked yet'} <ChevronRight size={11} />
+                </Link>
+              </div>
+              <div className="mt-2 h-2 rounded-full bg-slate-200/80 overflow-hidden flex" aria-hidden>
+                {total > 0 && parts.map((part, pi) => part.value > 0 && (
+                  <motion.div
                     key={part.key}
-                    href={part.href}
-                    aria-label={`${part.value} ${part.label.toLowerCase()} — ${scope.title}`}
-                    className="flex items-center justify-center gap-1.5 py-1.5 px-1 rounded-xl bg-slate-50/80 border border-slate-200/70 hover:bg-white hover:border-slate-300/80 active:scale-95 transition-all min-w-0"
-                  >
-                    <PartIcon size={12} className={`flex-shrink-0 ${part.ink}`} />
-                    <span className={`text-base font-black leading-none tabular-nums ${part.ink}`}>
-                      <AnimatedNumber value={part.value} format={countFmt} delay={si * 0.15} />
-                    </span>
-                    <span className={`text-[10px] font-semibold truncate ${part.ink}`}>{part.label}</span>
-                  </Link>
-                )
-              })}
+                    className="h-full"
+                    style={{ background: part.color, width: `${(part.value / total) * 100}%`, transformOrigin: 'left' }}
+                    initial={reduceMotion ? false : { scaleX: 0 }}
+                    animate={{ scaleX: 1 }}
+                    transition={{ duration: reduceMotion ? 0 : 0.7, ease: [0.16, 1, 0.3, 1], delay: si * 0.15 + pi * 0.25 }}
+                  />
+                ))}
+              </div>
+              <div className="mt-2 grid grid-cols-3 gap-1.5">
+                {parts.map(part => {
+                  const PartIcon = part.icon
+                  return (
+                    <Link
+                      key={part.key}
+                      href={part.href}
+                      aria-label={`${part.value} ${part.label.toLowerCase()} — ${scope.title}`}
+                      className="flex items-center justify-center gap-1.5 py-1.5 px-1 rounded-xl bg-slate-50/80 border border-slate-200/70 hover:bg-white hover:border-slate-300/80 active:scale-95 transition-all min-w-0"
+                    >
+                      <PartIcon size={12} className={`flex-shrink-0 ${part.ink}`} />
+                      <span className={`text-base font-black leading-none tabular-nums ${part.ink}`}>
+                        <AnimatedNumber value={part.value} format={countFmt} delay={si * 0.15} />
+                      </span>
+                      <span className={`text-[10px] font-semibold truncate ${part.ink}`}>{part.label}</span>
+                    </Link>
+                  )
+                })}
+              </div>
             </div>
           </div>
         )

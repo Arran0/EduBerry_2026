@@ -75,7 +75,7 @@ export default function ReportCardsMiniList({ userId, onContent }: ReportCardsMi
       {loading ? (
         <SkeletonRows rows={4} />
       ) : groups.length === 0 ? (
-        <div className="flex-1 flex flex-col items-center justify-center">
+        <div className="flex-1 flex flex-col items-center justify-center animate-fade-in">
           <div className="w-12 h-12 rounded-2xl bg-white/50 flex items-center justify-center mb-3">
             <Award size={22} className="text-slate-300" />
           </div>
@@ -89,7 +89,7 @@ export default function ReportCardsMiniList({ userId, onContent }: ReportCardsMi
           onWheel={handleInteract}
           onTouchStart={handleInteract}
           onPointerDown={handleInteract}
-          className="flex-1 overflow-y-auto scroll-chain scrollbar-hide divide-y divide-white/25"
+          className="flex-1 overflow-y-auto scroll-chain scrollbar-hide divide-y divide-white/25 animate-fade-in"
         >
           {visibleGroups.map(group => (
             <Link key={group.title} href="/academics?section=reportcards">
