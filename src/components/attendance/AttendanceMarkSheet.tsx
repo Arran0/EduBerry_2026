@@ -13,6 +13,7 @@ import {
   AttendanceDayRecord,
 } from '@/lib/attendance'
 import StudentHolidayNotice from '@/components/attendance/StudentHolidayNotice'
+import RegisterMarkLine from '@/components/attendance/RegisterMarkLine'
 import {
   LeaveApplicationWithDetails,
   fetchLeaveApplicationsForStudentByMonth,
@@ -304,6 +305,7 @@ interface AttendanceMarkSheetProps {
 
 export default function AttendanceMarkSheet({ homeroomId, homeroomName, markedBy, onClose }: AttendanceMarkSheetProps) {
   const [date, setDate] = useState(todayString)
+  const [savedCount, setSavedCount] = useState(0)
   const [rows, setRows] = useState<RowState[]>([])
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
@@ -351,6 +353,7 @@ export default function AttendanceMarkSheet({ homeroomId, homeroomName, markedBy
     setSaving(false)
     if (!ok) { setSaveFailed(true); return }
     setSaved(true)
+    setSavedCount(n => n + 1)
     await loadSheet()
   }
 
@@ -441,6 +444,9 @@ export default function AttendanceMarkSheet({ homeroomId, homeroomName, markedBy
               {saving ? <Loader2 size={11} className="animate-spin" /> : <Save size={11} />}
               {saved && !hasChanges ? 'Saved' : 'Save'}
             </button>
+          </div>
+          <div className="flex-shrink-0 px-4 py-1.5 border-b border-slate-100 min-h-[1.9rem] flex items-center">
+            <RegisterMarkLine homeroomId={homeroomId} date={date} refreshKey={savedCount} />
           </div>
           <StudentHolidayNotice homeroomId={homeroomId} date={date} className="flex-shrink-0" />
 

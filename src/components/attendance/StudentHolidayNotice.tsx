@@ -6,7 +6,7 @@ import { fetchStudentHolidayForHomeroom } from '@/lib/attendanceCalendars'
 
 /**
  * A strip across the class register when the student holiday calendars mark
- * the day off for this homeroom (Admin Space → Attendance Rules → Student).
+ * the day off for this homeroom (Admin Space → Attendance rules and reports → Student).
  * It only informs: the register stays open, for a school that opens on a
  * listed holiday after all.
  */

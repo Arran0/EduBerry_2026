@@ -10,12 +10,17 @@ import { motion, AnimatePresence } from 'framer-motion'
 import Avatar from '@/components/Avatar'
 import StudentCalendarModal from '@/components/attendance/StudentCalendarModal'
 import StudentHolidayNotice from '@/components/attendance/StudentHolidayNotice'
+import RegisterMarkLine, { RegisterMarkText } from '@/components/attendance/RegisterMarkLine'
+import RegisterScan from '@/components/attendance/qr/RegisterScan'
 import { Homeroom, HomeroomClassTeacher, searchHomerooms } from '@/lib/homerooms'
 import {
   AttendanceStatus,
   ATTENDANCE_STATUS_LABELS,
   fetchAttendanceSheet,
   bulkMarkAttendance,
+  fetchAttendanceTimezone,
+  fetchRegisterMarks,
+  RegisterMark,
 } from '@/lib/attendance'
 import {
   LeaveApplicationWithDetails,
@@ -294,13 +299,15 @@ function StudentCalendarDialog({
 // ─── Inline Attendance Sheet ──────────────────────────────────────────────────
 
 function InlineSheet({
-  homeroom, staffId, onStudentClick,
+  homeroom, staffId, onStudentClick, onSaved,
 }: {
   homeroom: SlimHomeroom
   staffId: string
   onStudentClick: (student: UserProfile) => void
+  onSaved?: () => void
 }) {
   const [date, setDate] = useState(todayString)
+  const [savedCount, setSavedCount] = useState(0)
   const [rows, setRows] = useState<RowState[]>([])
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
@@ -334,6 +341,14 @@ function InlineSheet({
   const toggleOverride = (sid: string) =>
     setRows(prev => prev.map(r => r.student.id === sid ? { ...r, overrideLeave: !r.overrideLeave } : r))
 
+  // A card scanned from the camera button is already saved: the row shows it
+  // as saved, and the "marked by" line catches up.
+  const onScanned = useCallback((sid: string, status: AttendanceStatus) => {
+    setRows(prev => prev.map(r => r.student.id === sid ? { ...r, status, changed: false } : r))
+    setSavedCount(n => n + 1)
+    onSaved?.()
+  }, [onSaved])
+
   const markAllPresent = () =>
     setRows(prev => prev.map(r => (!r.leaveLinked || r.overrideLeave) ? { ...r, status: 'present', changed: true } : r))
 
@@ -349,6 +364,8 @@ function InlineSheet({
     setSaving(false)
     if (!ok) { setSaveFailed(true); return }
     setSaved(true)
+    setSavedCount(n => n + 1)
+    onSaved?.()
     await loadSheet()
   }
 
@@ -404,6 +421,13 @@ function InlineSheet({
 
         <div className="flex-1" />
         {hasChanges && <span className="text-[11px] text-amber-600 font-semibold flex-shrink-0">Unsaved</span>}
+        <RegisterScan
+          homeroomId={homeroom.id}
+          homeroomName={homeroom.name}
+          show={date === todayString()}
+          onMarked={onScanned}
+          buttonClassName="w-8 h-8 bg-white text-slate-700 ring-1 ring-slate-900/10 hover:bg-slate-50"
+        />
         <button
           onClick={markAllPresent}
           disabled={loading || rows.length === 0}
@@ -414,6 +438,10 @@ function InlineSheet({
           <span className="sm:hidden">All present</span>
         </button>
         {saveButton(false)}
+      </div>
+      {/* Who marked this day, or the class teacher while nobody has. */}
+      <div className="px-3 sm:px-3.5 py-1.5 border-b border-slate-100 bg-white min-h-[1.9rem] flex items-center">
+        <RegisterMarkLine homeroomId={homeroom.id} date={date} refreshKey={savedCount} />
       </div>
       <StudentHolidayNotice homeroomId={homeroom.id} date={date} />
 
@@ -573,6 +601,20 @@ export default function StaffAttendanceDashboard({ staffId }: { staffId: string 
   }, [staffId])
 
   useEffect(() => { refreshRecents() }, [refreshRecents])
+
+  // Today's "marked by" for each recent homeroom, in one call.
+  const [marks, setMarks] = useState<Map<string, RegisterMark>>(new Map())
+  const [timezone, setTimezone] = useState<string | null>(null)
+  const [marksKey, setMarksKey] = useState(0)
+  const recentIds = recents.map(r => r.id).join(',')
+  useEffect(() => {
+    if (!recentIds) return
+    let live = true
+    Promise.all([fetchRegisterMarks(todayString(), recentIds.split(',')), fetchAttendanceTimezone()]).then(([m, tz]) => {
+      if (live) { setMarks(m); setTimezone(tz) }
+    })
+    return () => { live = false }
+  }, [recentIds, marksKey])
 
   // Debounced homeroom search
   useEffect(() => {
@@ -753,7 +795,11 @@ export default function StaffAttendanceDashboard({ staffId }: { staffId: string 
                       </span>
                     )}
                   </div>
-                  {hr.class_teacher ? (
+                  {marks.get(hr.id) ? (
+                    <div className="flex items-center gap-1.5 mt-1 min-w-0 text-xs">
+                      <RegisterMarkText mark={marks.get(hr.id)!} timezone={timezone} />
+                    </div>
+                  ) : hr.class_teacher ? (
                     <div className="flex items-center gap-1.5 mt-1 min-w-0">
                       <Avatar
                         avatarUrl={hr.class_teacher.avatar_url}
@@ -798,6 +844,7 @@ export default function StaffAttendanceDashboard({ staffId }: { staffId: string 
                       homeroom={hr}
                       staffId={staffId}
                       onStudentClick={student => setCalendarState({ student, homeroomId: hr.id })}
+                      onSaved={() => setMarksKey(k => k + 1)}
                     />
                   </motion.div>
                 )}

@@ -10,7 +10,9 @@ import {
   fetchAttendanceTimezone,
   fetchDayRulesForRange,
   fetchStaffAttendanceForRange,
+  LateSummaryRow,
 } from './attendance'
+import { fetchSupportAttendanceRange, fetchSupportStaff, supportRecordToStaffShape } from './supportStaff'
 
 // ============================================
 // Staff attendance documents — the data behind the Report section's
@@ -21,7 +23,20 @@ import {
 // no record, a non-working-day rule, then a holiday rule (whole-school, or a
 // team rule that names the staff member) excuses the day; any other past or
 // present day with no record is Absent.
+//
+// Every document covers support staff too (no login, marked by an admin,
+// support_staff_attendance). Only rules for everyone reach them: they can't be
+// in a team, so a team's holiday or cutoff never names them.
 // ============================================
+
+/** Whose attendance a document covers. */
+export type ReportAudience = 'all' | 'staff' | 'support'
+
+export const REPORT_AUDIENCE_LABELS: Record<ReportAudience, string> = {
+  all: 'School and support staff',
+  staff: 'School staff',
+  support: 'Support staff',
+}
 
 /** Longest range one document may cover. */
 export const REPORT_MAX_DAYS = 31
@@ -37,6 +52,8 @@ export const PDF_ROW_LIMIT = 2500
 export type ReportKind = 'late' | 'absence' | 'time'
 
 export interface ReportStaff {
+  /** 'support' for support staff (support_staff), else a school staff member's profile. */
+  group?: 'staff' | 'support'
   id: string
   full_name: string
   employee_code: string
@@ -288,6 +305,7 @@ export async function fetchReportStaff(staffIds?: string[]): Promise<ReportStaff
   const directory = await fetchStaffDirectoryMap(people.map(p => p.id))
   return people
     .map(p => ({
+      group: 'staff' as const,
       id: p.id,
       full_name: p.full_name ?? p.email ?? 'Unnamed',
       employee_code: directory[p.id]?.employee_id || '—',
@@ -297,21 +315,74 @@ export async function fetchReportStaff(staffIds?: string[]): Promise<ReportStaff
     .sort((a, b) => a.full_name.localeCompare(b.full_name))
 }
 
-async function fetchRangeInputs(startDate: string, endDate: string, staffIds?: string[]) {
-  const [staff, records, rules, timezone] = await Promise.all([
-    fetchReportStaff(staffIds),
-    fetchStaffAttendanceForRange(startDate, endDate),
+/** Active support staff who are tracked, in the same shape. */
+export async function fetchReportSupportStaff(): Promise<ReportStaff[]> {
+  const roster = await fetchSupportStaff({ activeOnly: true, trackedOnly: true })
+  return roster
+    .map(p => ({
+      group: 'support' as const,
+      id: p.id,
+      full_name: p.full_name,
+      employee_code: p.employee_id || '—',
+      department: p.department || 'Support staff',
+      designation: p.designation || '—',
+    }))
+    .sort((a, b) => a.full_name.localeCompare(b.full_name))
+}
+
+/**
+ * Support staff marked Late in a range, as Late Summary rows. Marked by hand,
+ * so there is no check-in time and no "late by" unless one was recorded.
+ */
+export async function fetchSupportLateRows(startDate: string, endDate: string): Promise<LateSummaryRow[]> {
+  const [people, records] = await Promise.all([fetchReportSupportStaff(), fetchSupportAttendanceRange(startDate, endDate)])
+  const byId = new Map(people.map(p => [p.id, p]))
+  return records
+    .filter(r => r.status === 'late' && byId.has(r.support_staff_id))
+    .map(r => {
+      const p = byId.get(r.support_staff_id)!
+      return {
+        date: r.date,
+        staff_id: p.id,
+        employee_name: p.full_name,
+        employee_code: p.employee_code,
+        department: p.department,
+        designation: p.designation,
+        check_in_time: null,
+        check_out_time: null,
+        late_by_minutes: 0,
+        status: 'late' as const,
+      }
+    })
+}
+
+async function fetchRangeInputs(
+  startDate: string, endDate: string, staffIds: string[] | undefined, audience: ReportAudience,
+) {
+  // A team narrows the document to school staff: support staff are in no team.
+  const withStaff = audience !== 'support'
+  const withSupport = audience !== 'staff' && !staffIds
+  const [staff, support, records, supportRecords, rules, timezone] = await Promise.all([
+    withStaff ? fetchReportStaff(staffIds) : Promise.resolve([] as ReportStaff[]),
+    withSupport ? fetchReportSupportStaff() : Promise.resolve([] as ReportStaff[]),
+    withStaff ? fetchStaffAttendanceForRange(startDate, endDate) : Promise.resolve([] as StaffAttendanceRecord[]),
+    withSupport ? fetchSupportAttendanceRange(startDate, endDate) : Promise.resolve([]),
     fetchDayRulesForRange(startDate, endDate),
     fetchAttendanceTimezone(),
   ])
-  return { staff, records, rules, timezone }
+  return {
+    staff: [...staff, ...support],
+    records: records ? [...records, ...supportRecords.map(supportRecordToStaffShape)] : null,
+    rules,
+    timezone,
+  }
 }
 
 /** null when the records could not be read in full. */
 export async function fetchAbsenceIrregularReport(
-  startDate: string, endDate: string, today: string, staffIds?: string[],
+  startDate: string, endDate: string, today: string, staffIds?: string[], audience: ReportAudience = 'all',
 ): Promise<AbsenceIrregularReport | null> {
-  const { staff, records, rules, timezone } = await fetchRangeInputs(startDate, endDate, staffIds)
+  const { staff, records, rules, timezone } = await fetchRangeInputs(startDate, endDate, staffIds, audience)
   if (!records) return null
   const { rows, totals } = buildAbsenceIrregularRows(
     staff, records, enumerateDates(startDate, endDate), rules.holidays, rules.nonWorking, today,
@@ -321,9 +392,9 @@ export async function fetchAbsenceIrregularReport(
 
 /** null when the records could not be read in full. */
 export async function fetchTimeTrackingReport(
-  startDate: string, endDate: string, today: string, staffIds?: string[],
+  startDate: string, endDate: string, today: string, staffIds?: string[], audience: ReportAudience = 'all',
 ): Promise<TimeTrackingReport | null> {
-  const { staff, records, rules, timezone } = await fetchRangeInputs(startDate, endDate, staffIds)
+  const { staff, records, rules, timezone } = await fetchRangeInputs(startDate, endDate, staffIds, audience)
   if (!records) return null
   // Days still ahead of the school clock have nothing to show yet.
   const dates = enumerateDates(startDate, endDate).filter(d => d <= today)

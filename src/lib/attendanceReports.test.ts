@@ -111,3 +111,32 @@ describe('buildTimeTracking', () => {
     expect(a.totalWorkedMinutes).toBe(375)
   })
 })
+
+describe('reports with support staff', () => {
+  // Support staff are marked in support_staff_attendance; the reports read
+  // them through supportRecordToStaffShape, beside school staff (ported from
+  // EdZee's attendanceReports tests, P3).
+  const S: ReportStaff = { group: 'support', id: 's', full_name: 'Selvi', employee_code: 'SS1', department: 'Support staff', designation: 'Housekeeping' }
+  const dates = ['2026-10-05', '2026-10-06', '2026-10-07']
+
+  it('lists their absences, leave and half days with everyone else’s', async () => {
+    const { supportRecordToStaffShape } = await import('./supportStaff')
+    const support = [
+      { id: 'x1', support_staff_id: 's', date: '2026-10-05', status: 'half_day' as const, marked_by: 'admin', remarks: null },
+      { id: 'x2', support_staff_id: 's', date: '2026-10-06', status: 'present' as const, marked_by: 'admin', remarks: null },
+    ].map(supportRecordToStaffShape)
+    const { rows, totals } = buildAbsenceIrregularRows([A, S], [rec('a', '2026-10-05', 'present'), ...support], dates, new Map(), new Map(), '2026-10-17')
+    const selvi = rows.filter(r => r.staff.id === 's').map(r => [r.date, r.category])
+    expect(selvi).toEqual([['2026-10-05', 'half_day'], ['2026-10-07', 'absent']])
+    expect(totals.find(t => t.staff.id === 's')).toMatchObject({ half_day: 1, absent: 1, total: 2 })
+  })
+
+  it('a holiday for everyone excuses them; a team’s holiday can’t name them', () => {
+    const hol = new Map([
+      ['2026-10-05', [rule('Puja holiday', true)]],
+      ['2026-10-06', [rule('Teachers only', false, ['a'])]],
+    ])
+    expect(resolveStaffDay('2026-10-05', 's', undefined, hol, new Map(), '2026-10-17')).toBe('holiday')
+    expect(resolveStaffDay('2026-10-06', 's', undefined, hol, new Map(), '2026-10-17')).toBe('absent')
+  })
+})

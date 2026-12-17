@@ -1,7 +1,7 @@
 'use client'
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Holiday calendars — one panel per half of Attendance Rules.
+// Holiday calendars — one panel per half of Attendance rules and reports.
 //
 // A calendar is a named list of holidays (single days or ranges such as a
 // winter break) plus any weekly offs, for everyone or for chosen groups. It
