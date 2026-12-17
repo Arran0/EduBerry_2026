@@ -595,7 +595,7 @@ export default function ClassroomManagerPage() {
                 <SubjectPicker
                   value={editForm.subject}
                   onChange={v => { setEditForm({ ...editForm, subject: v }); if (v) setEditError('') }}
-                  invalid={!!editError}
+                  invalid={editError === SUBJECT_REQUIRED}
                   className="w-full"
                 />
                 {editError && <p role="alert" className="mt-1.5 text-[12.5px] text-rose-600">{editError}</p>}
