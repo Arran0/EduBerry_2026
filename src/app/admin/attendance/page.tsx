@@ -516,7 +516,7 @@ function StaffAttendanceBody() {
         <div className="sm:max-w-sm">
           <SearchField value={hideQuery} onChange={setHideQuery} placeholder="Search staff" />
         </div>
-        <div className="mt-3 grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-1.5 max-h-[28rem] overflow-y-auto overscroll-contain pr-0.5">
+        <div className="mt-3 grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-1.5 max-h-[28rem] overflow-y-auto scroll-chain pr-0.5">
           {filteredHide.length === 0 ? (
             <div className="md:col-span-2 xl:col-span-3"><EmptyLine icon={Users}>No staff match your search.</EmptyLine></div>
           ) : filteredHide.map(s => (
@@ -619,7 +619,7 @@ function RulePanel({
       {groups.length === 0 ? (
         <EmptyLine icon={emptyIcon} fill>{emptyText}</EmptyLine>
       ) : (
-        <ul className="flex-1 space-y-1.5 max-h-80 overflow-y-auto overscroll-contain pr-0.5">
+        <ul className="flex-1 space-y-1.5 max-h-80 overflow-y-auto scroll-chain pr-0.5">
           {groups.map(g => {
             const clearing = clearingKey === `${kind}:${g.key}`
             return (

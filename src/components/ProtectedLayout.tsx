@@ -10,6 +10,7 @@ import Footer from '@/components/Footer'
 import LeaveNotificationsListener from '@/components/notifications/LeaveNotificationsListener'
 import AttendancePunchPrompt from '@/components/attendance/AttendancePunchPrompt'
 import { SheetConfirmHost } from '@/components/ui/sheet'
+import { installScrollChain } from '@/lib/scrollChain'
 
 interface ProtectedLayoutProps {
   children: React.ReactNode
@@ -27,6 +28,9 @@ export default function ProtectedLayout({ children, staffOnly = false, adminOnly
   const { user, profile, loading, sessionExpired, dataRefreshKey } = useAuth()
   const { branding, brandingLoaded, loginConfig } = usePageConfig()
   const router = useRouter()
+
+  // In-page scroll boxes hand the rest of a swipe to the page (lib/scrollChain).
+  useEffect(() => { installScrollChain() }, [])
 
   // When the user returns to this tab after ≥ 30 s away, call router.refresh()
   // so that Next.js re-fetches the current page's RSC payload on a fresh HTTP

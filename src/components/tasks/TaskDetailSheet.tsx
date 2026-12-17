@@ -386,7 +386,7 @@ export default function TaskDetailSheet({
           <section>
             <SubHead icon={MessageSquare} count={comments.length || null}>Comments</SubHead>
             {comments.length > 0 && (
-              <div className="space-y-2.5 mb-2.5 max-h-60 overflow-y-auto overscroll-contain pr-1">
+              <div className="space-y-2.5 mb-2.5 max-h-60 overflow-y-auto scroll-chain pr-1">
                 {comments.map(c => <CommentRow key={c.id} comment={c} />)}
               </div>
             )}

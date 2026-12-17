@@ -473,7 +473,7 @@ function SearchList<T extends { id: string }>({ items, haystack, row, placeholde
       </div>
       {/* A fixed height keeps the two lists level side by side; stacked on a
           phone, a short list only takes the room it needs. */}
-      <div className="mt-2 max-h-[19rem] xl:h-[19rem] overflow-y-auto overscroll-contain -mx-1 px-1">
+      <div className="mt-2 max-h-[19rem] xl:h-[19rem] overflow-y-auto scroll-chain -mx-1 px-1">
         {loading ? <RowSkeletons /> : items.length === 0 ? empty : shown.length === 0 ? (
           <p className="py-8 text-center text-xs text-slate-500">Nothing matches “{q}”.</p>
         ) : (

@@ -170,7 +170,7 @@ function StudentCalendarDialog({
           // Leave applications this month
           <div className="lg-sheet-card px-3 py-2.5 h-[8.75rem] flex flex-col">
             <p className="text-[12px] font-semibold text-slate-500 mb-2 flex-shrink-0">Applications this month</p>
-            <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain">
+            <div className="flex-1 min-h-0 overflow-y-auto scroll-chain">
             {leaveLoading ? (
               <div className="space-y-1.5" aria-busy="true">
                 <div className="h-11 rounded-xl bg-slate-100 animate-pulse" />
@@ -447,7 +447,7 @@ function InlineSheet({
 
       {/* Roster — rows are sized so ~15 students fit before it starts to
           scroll, since marking a class means working down the whole list. */}
-      <div className="max-h-[620px] overflow-y-auto overscroll-contain">
+      <div className="max-h-[620px] overflow-y-auto scroll-chain">
         {loading ? (
           // The roster's own shape in grey, so the sheet opens at its size.
           <div className="divide-y divide-slate-100" aria-busy="true" aria-label="Loading roster">

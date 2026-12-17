@@ -78,7 +78,7 @@ export default function ExamsMiniCard({ userId, onContent }: ExamsMiniCardProps)
           <p className="text-sm font-medium text-slate-400">No exams yet</p>
         </div>
       ) : (
-        <div className="home-card-stack flex-1 overflow-y-auto scrollbar-hide p-4 space-y-3">
+        <div className="home-card-stack flex-1 overflow-y-auto scroll-chain scrollbar-hide p-4 space-y-3">
           {upcoming && (
             <Link href={`/more/exam/${upcoming.id}/take`}>
               <div className={`rounded-2xl border p-3.5 transition-colors cursor-pointer group ${soon ? 'bg-amber-50/80 border-amber-200' : 'bg-white/60 border-white/50 hover:bg-white/80'}`}>

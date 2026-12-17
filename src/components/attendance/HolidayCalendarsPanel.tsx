@@ -100,7 +100,7 @@ export default function HolidayCalendarsPanel({ audience, calendars, groups, vie
       {calendars.length === 0 ? (
         <EmptyLine icon={CalendarDays} fill>No calendars yet. Create one, or upload a CSV or .ics file.</EmptyLine>
       ) : (
-        <ul className="flex-1 space-y-1.5 max-h-96 overflow-y-auto overscroll-contain pr-0.5">
+        <ul className="flex-1 space-y-1.5 max-h-96 overflow-y-auto scroll-chain pr-0.5">
           {calendars.map(c => {
             const days = c.entries.reduce((n, e) => n + entryDayCount(e), 0)
             const next = c.entries.find(e => e.end_date >= today)
@@ -372,7 +372,7 @@ function CalendarModal({ audience, calendar, groups, viewerId, onClose, onSaved 
             {entries.length === 0 ? (
               <EmptyLine icon={CalendarDays}>No holidays in this calendar yet.</EmptyLine>
             ) : (
-              <ul className="space-y-1 max-h-72 overflow-y-auto overscroll-contain pr-0.5">
+              <ul className="space-y-1 max-h-72 overflow-y-auto scroll-chain pr-0.5">
                 {entries.map((e, i) => {
                   const days = entryDayCount(e)
                   return (

@@ -95,7 +95,7 @@ export default function VerificationAlerts({ userId, refreshKey, onNavigate }: V
             transition={{ duration: 0.2 }}
             className="overflow-hidden"
           >
-            <div className="p-2.5 grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-2 max-h-[340px] overflow-y-auto overscroll-contain">
+            <div className="p-2.5 grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-2 max-h-[340px] overflow-y-auto scroll-chain">
               {groups.map(group => (
                 <div key={group.assigneeId} className="rounded-[14px] border border-amber-900/[0.08] bg-white overflow-hidden min-w-0">
                   <div className="flex items-center gap-2 px-3 py-1.5 bg-[#fffaf2] border-b border-amber-900/[0.06]">

@@ -108,6 +108,8 @@ import AnimatedNumber from '@/components/charts/AnimatedNumber'
 import { fmtINR, fmtINRExact } from '@/lib/formatMoney'
 import { useIsDesktop, useIsTabletUp, useIsPhone } from '@/hooks/useMediaQuery'
 import { useAutoLoadMore } from '@/hooks/useAutoLoadMore'
+import ScrollRailFrame from '@/components/ui/ScrollRailFrame'
+import { readCachedClassrooms, writeCachedClassrooms } from '@/lib/classroomsCache'
 import { useGridColumns } from '@/hooks/useGridColumns'
 import { useMidnightRefresh } from '@/hooks/useMidnightRefresh'
 import { classroomGridMaxHeight, classroomItemWidth, CLASSROOM_PAD_TOP_RATIO } from '@/lib/classroomGridLayout'
@@ -654,10 +656,17 @@ export default function HomePage() {
 
   const loadClassrooms = useCallback(async () => {
     if (!user || !profile) return
+    // Paint the last visit's list at once; the fresh one replaces it below.
+    const cached = readCachedClassrooms(user.id)
+    if (cached) {
+      setClassrooms(sortByLastVisited(cached))
+      setClassroomsLoaded(true)
+    }
     try {
       // The home grid never shows member_count, so skip that extra
       // classroom_members query (a full roster scan on top of the classroom rows).
       const enrolled = await fetchClassroomsForUser(user.id, profile.role, false, undefined, false)
+      writeCachedClassrooms(user.id, enrolled)
       setClassrooms(sortByLastVisited(enrolled))
     } catch (err) {
       console.error('Failed to load classrooms for home:', err)
@@ -1426,6 +1435,7 @@ export default function HomePage() {
     visibleCount: classroomVisibleCount,
     containerRef: classroomsScrollRef,
     handleScroll: handleClassroomsScroll,
+    handleInteract: handleClassroomsInteract,
   } = useAutoLoadMore({ total: classrooms.length, initialCount: HOME_CLASSROOM_LIMIT, step: 4, intervalMs: 3000, bottomBufferPx: HOME_CLASSROOM_ROW_GAP })
   const topClassrooms = classrooms.slice(0, classroomVisibleCount)
 
@@ -1924,9 +1934,13 @@ export default function HomePage() {
                     matches the live column count exactly, so those rows load
                     pre-filled with no partial row; auto-load/scroll reveals
                     anything beyond. */}
+                <ScrollRailFrame scrollRef={classroomsScrollRef}>
                 <div
                   ref={classroomsScrollRef}
                   onScroll={handleClassroomsScroll}
+                  onWheel={handleClassroomsInteract}
+                  onTouchStart={handleClassroomsInteract}
+                  onPointerDown={handleClassroomsInteract}
                   style={{
                     height: homeClassroomsMaxHeight,
                     rowGap: HOME_CLASSROOM_ROW_GAP,
@@ -1936,7 +1950,7 @@ export default function HomePage() {
                     scrollPaddingTop: HOME_CLASSROOM_ROW_GAP * CLASSROOM_PAD_TOP_RATIO,
                     scrollPaddingBottom: HOME_CLASSROOM_ROW_GAP,
                   }}
-                  className="flex flex-wrap justify-center content-start overflow-y-auto overscroll-contain scrollbar-hide snap-y snap-mandatory -mx-4 px-4 sm:-mx-6 sm:px-6 lg:-mx-8 lg:px-8"
+                  className="flex flex-wrap justify-center content-start overflow-y-auto scroll-chain scrollbar-hide snap-y snap-mandatory pl-3 pr-5"
                 >
                   {/* A full box of placeholders, not one row of them. The
                       staged row-by-row reveal this used to do existed to make
@@ -1957,6 +1971,7 @@ export default function HomePage() {
                     onNavigate={id => setNavigatingId(id)}
                   />
                 </div>
+                </ScrollRailFrame>
               </motion.div>
             </div>
           )}

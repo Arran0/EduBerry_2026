@@ -46,6 +46,8 @@ interface WeeklyCalendarProps {
   onViewingUserChange?: (userId: string) => void
   /** Fired when a task's status changes or it is deleted (lets parents refresh). */
   onTaskActivity?: () => void
+  /** Sits right after the "Calendar" title (the admin's show-on-home toggle). */
+  titleAction?: React.ReactNode
 }
 
 function getWeekStart(date: Date): Date {
@@ -88,6 +90,7 @@ const isDone = (s: { status: TaskStatus; require_check?: boolean | null }) =>
 export default function WeeklyCalendar({
   userId, profile, canCheck, canAssignToOthers, availableAssignees, viewingUserId, initialDate,
   focusTaskId, focusNonce, teamMembers, currentUserId, currentUserName, onViewingUserChange, onTaskActivity,
+  titleAction,
 }: WeeklyCalendarProps) {
   const [weekStart, setWeekStart] = useState(() => getWeekStart(initialDate ? new Date(initialDate) : new Date()))
   const [tasks, setTasks] = useState<TaskWithDetails[]>([])
@@ -538,6 +541,7 @@ export default function WeeklyCalendar({
           <h2 className="font-display text-[17px] sm:text-xl font-bold text-slate-800 flex items-center gap-2.5 mr-auto flex-shrink-0 whitespace-nowrap">
             <IconChip icon={CalendarDays} />
             Calendar
+            {titleAction && <span className="-ml-1 flex">{titleAction}</span>}
           </h2>
           <div className="hidden sm:flex items-center gap-2">
             {tools('right')}

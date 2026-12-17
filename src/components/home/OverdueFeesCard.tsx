@@ -62,7 +62,7 @@ export default function OverdueFeesCard({ fees, loading = false }: OverdueFeesCa
         </div>
         <span className="text-sm font-black text-red-600 tabular-nums flex-shrink-0">{formatAmount(total)}</span>
       </div>
-      <div className="flex-1 overflow-y-auto scrollbar-hide divide-y divide-white/25">
+      <div className="flex-1 overflow-y-auto scroll-chain scrollbar-hide divide-y divide-white/25">
         {fees.map(fee => (
           <Link key={fee.id} href="/more/fees">
             <div className="home-card-row flex items-center gap-3 px-5 py-3 hover:bg-white/45 transition-colors group cursor-pointer">

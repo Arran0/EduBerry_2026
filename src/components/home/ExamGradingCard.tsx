@@ -41,7 +41,7 @@ export default function ExamGradingCard({ queues, loading = false }: ExamGrading
           <p className="text-xs text-slate-300 mt-1">You&apos;re up to date</p>
         </div>
       ) : (
-      <div className="flex-1 overflow-y-auto scrollbar-hide divide-y divide-slate-200">
+      <div className="flex-1 overflow-y-auto scroll-chain scrollbar-hide divide-y divide-slate-200">
         {queues.map(q => {
           const total = q.gradedCount + q.toGradeCount
           const pct = total > 0 ? Math.round((q.gradedCount / total) * 100) : 0

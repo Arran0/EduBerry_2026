@@ -91,7 +91,7 @@ export default function ClassPicker({ value, onChange }: { value: string[]; onCh
       </div>
 
       {open && (
-        <div className="mt-2 tk-well max-h-56 overflow-y-auto overscroll-contain p-1.5">
+        <div className="mt-2 tk-well max-h-56 overflow-y-auto scroll-chain p-1.5">
           {classes === null ? (
             <p className="px-2 py-2 text-[12.5px] text-slate-500">Loading classes…</p>
           ) : byGrade.length === 0 ? (

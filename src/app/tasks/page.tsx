@@ -15,13 +15,13 @@ import {
   FolderKanban,
   ClipboardList,
   Pencil,
-  Home,
   Check,
   X,
   Image as ImageIcon,
 } from 'lucide-react'
 import dynamic from 'next/dynamic'
 import WeeklyCalendar from '@/components/tasks/WeeklyCalendar'
+import ShowOnHomeToggle from '@/components/ui/ShowOnHomeToggle'
 import VerificationAlerts from '@/components/tasks/VerificationAlerts'
 // Only the Weekly tab renders on load, so every other tab's component is split
 // out of the initial bundle. The Team tab's prefetch helper is imported eagerly
@@ -290,18 +290,9 @@ function TasksPageContent() {
             }}
           />
 
-          {/* Admin controls: home-page visibility toggle + edit pencil */}
+          {/* Admin controls: edit pencil (the home-page toggle sits by the Calendar title) */}
           {isAdmin && !editingBanner && (
             <div className="absolute top-3 right-3 z-10 flex items-center gap-2">
-              <button
-                onClick={toggleShowOnHome}
-                className={`p-2 backdrop-blur-sm rounded-lg border transition-colors ${
-                  showOnHome ? 'bg-sky-500/80 border-sky-300/40 text-white' : 'bg-black/30 border-white/20 text-white hover:bg-black/50'
-                }`}
-                title={showOnHome ? 'Shown on home page — click to hide' : 'Hidden on home page — click to show'}
-              >
-                <Home size={14} />
-              </button>
               <button
                 onClick={openEditor}
                 className="p-2 bg-black/30 hover:bg-black/50 backdrop-blur-sm rounded-lg border border-white/20 text-white transition-colors"
@@ -524,6 +515,9 @@ function TasksPageContent() {
                     currentUserName={profile.full_name}
                     onViewingUserChange={handleViewingUserChange}
                     onTaskActivity={() => setVerificationRefresh(v => v + 1)}
+                    titleAction={isAdmin
+                      ? <ShowOnHomeToggle shown={showOnHome} onToggle={toggleShowOnHome} what="the task calendar" />
+                      : undefined}
                   />
                 </div>
               </>

@@ -258,7 +258,7 @@ function GeofencingBody() {
           <div className="sm:max-w-sm">
             <SearchField value={query} onChange={setQuery} placeholder="Search staff" />
           </div>
-          <div className="mt-3 grid grid-cols-1 md:grid-cols-2 gap-1.5 content-start max-h-[22rem] overflow-y-auto overscroll-contain pr-0.5">
+          <div className="mt-3 grid grid-cols-1 md:grid-cols-2 gap-1.5 content-start max-h-[22rem] overflow-y-auto scroll-chain pr-0.5">
             {!staffLoaded ? (
               <div className="md:col-span-2"><EmptyLine icon={Users} loading>Loading staff…</EmptyLine></div>
             ) : filteredStaff.length === 0 ? (

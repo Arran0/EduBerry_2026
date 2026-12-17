@@ -121,7 +121,7 @@ export default function NotificationsSummaryCard({
       <div
         ref={scrollRef}
         onScroll={handleScroll}
-        className="flex-1 overflow-y-auto overscroll-contain divide-y divide-white/25"
+        className="flex-1 overflow-y-auto scroll-chain divide-y divide-white/25"
       >
         {/* Announcements lead the box: they are school-wide news, and unlike a
             leave row there is nothing to decide — the headline links straight

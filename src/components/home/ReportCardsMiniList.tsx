@@ -61,7 +61,7 @@ export default function ReportCardsMiniList({ userId, onContent }: ReportCardsMi
   }, [userId])
   useReportContent(loading, groups.length > 0, onContent)
 
-  const { visibleCount, containerRef, handleScroll } = useAutoLoadMore({
+  const { visibleCount, containerRef, handleScroll, handleInteract } = useAutoLoadMore({
     total: groups.length,
     initialCount: 4,
     step: 4,
@@ -86,7 +86,10 @@ export default function ReportCardsMiniList({ userId, onContent }: ReportCardsMi
         <div
           ref={containerRef}
           onScroll={handleScroll}
-          className="flex-1 overflow-y-auto scrollbar-hide divide-y divide-white/25"
+          onWheel={handleInteract}
+          onTouchStart={handleInteract}
+          onPointerDown={handleInteract}
+          className="flex-1 overflow-y-auto scroll-chain scrollbar-hide divide-y divide-white/25"
         >
           {visibleGroups.map(group => (
             <Link key={group.title} href="/academics?section=reportcards">

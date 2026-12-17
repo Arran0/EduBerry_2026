@@ -340,7 +340,7 @@ export default function MasterTimetableEditor({
   const grid = (
     <div
       ref={wrapRef}
-      className={`overflow-auto overscroll-contain border border-[#DDD8CC] bg-white ${
+      className={`overflow-auto scroll-chain border border-[#DDD8CC] bg-white ${
         fullscreen ? 'flex-1 min-h-0' : 'max-h-[72vh] sm:max-h-[78vh]'
       }`}
     >

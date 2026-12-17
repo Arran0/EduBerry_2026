@@ -75,7 +75,7 @@ export default function AttendanceGroupsPanel({ audience, groups, viewerId, staf
       {groups.length === 0 ? (
         <EmptyLine icon={Layers} fill>No groups yet. Without groups, a calendar covers {isStaff ? 'all staff' : 'every class'}.</EmptyLine>
       ) : (
-        <ul className="flex-1 space-y-1.5 max-h-80 overflow-y-auto overscroll-contain pr-0.5">
+        <ul className="flex-1 space-y-1.5 max-h-80 overflow-y-auto scroll-chain pr-0.5">
           {groups.map(g => (
             <li key={g.id} className={`${AX.row} !items-start`}>
               <span className="mt-0.5 text-[#B8983C] flex-shrink-0"><Users size={14} /></span>

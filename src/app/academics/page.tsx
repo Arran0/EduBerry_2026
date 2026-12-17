@@ -7,7 +7,6 @@ import dynamic from 'next/dynamic'
 import { useRouter } from 'next/navigation'
 import {
   BookOpen, Check, GraduationCap, Pencil, Image as ImageIcon, X, CalendarDays, Search, Flame, Trophy,
-  Home,
 } from 'lucide-react'
 import { AnimatePresence, motion } from 'framer-motion'
 import ProtectedLayout from '@/components/ProtectedLayout'
@@ -18,6 +17,9 @@ import {
 import { sortByLastVisited } from '@/lib/classroomVisits'
 import ClassroomGridItems from '@/components/classrooms/ClassroomGridItems'
 import { useAutoLoadMore } from '@/hooks/useAutoLoadMore'
+import ScrollRailFrame from '@/components/ui/ScrollRailFrame'
+import ShowOnHomeToggle from '@/components/ui/ShowOnHomeToggle'
+import { readCachedClassrooms, writeCachedClassrooms } from '@/lib/classroomsCache'
 import { useGridColumns } from '@/hooks/useGridColumns'
 import { useStaggeredRows } from '@/hooks/useStaggeredRows'
 import { classroomGridMaxHeight, classroomItemWidth, CLASSROOM_PAD_TOP_RATIO } from '@/lib/classroomGridLayout'
@@ -221,6 +223,7 @@ export default function AcademicsPage() {
     visibleCount: classroomVisibleCount,
     containerRef: classroomsScrollRef,
     handleScroll: handleClassroomsScroll,
+    handleInteract: handleClassroomsInteract,
   } = useAutoLoadMore({ total: classrooms.length, initialCount: CLASSROOM_LIMIT, step: classroomColumns, intervalMs: 3000, bottomBufferPx: CLASSROOM_ROW_GAP })
   const filteredClassrooms = classroomSearch
     ? classrooms.filter(c => c.title.toLowerCase().includes(classroomSearch.toLowerCase()))
@@ -249,15 +252,23 @@ export default function AcademicsPage() {
 
   const loadClassrooms = useCallback(async () => {
     if (!user || !profile) return
-    setLoading(true)
+    // Paint the last visit's list at once; the fresh one replaces it below.
+    const cached = readCachedClassrooms(user.id)
+    if (cached) {
+      setClassrooms(sortByLastVisited(cached))
+      setLoading(false)
+    } else {
+      setLoading(true)
+    }
     try {
       // The list shows title, subject and logo only — no member count, so skip
       // the classroom_members roll-up that pulls every membership row.
       const enrolled = await fetchClassroomsForUser(user.id, profile.role, false, undefined, false)
+      writeCachedClassrooms(user.id, enrolled)
       setClassrooms(sortByLastVisited(enrolled))
     } catch (error) {
       console.error('Failed to load classrooms:', error)
-      setClassrooms([])
+      if (!cached) setClassrooms([])
     } finally {
       setLoading(false)
     }
@@ -501,21 +512,7 @@ export default function AcademicsPage() {
                 icon={BookOpen}
                 chipClass="bg-gradient-to-br from-cyan-400 to-teal-500"
                 title={isStudent ? 'My classrooms' : 'Classrooms'}
-                titleAction={
-                  <button
-                    onClick={toggleShowOnHome}
-                    // Bare glyph: bright blue when the home page shows the
-                    // classrooms, grey when it doesn't.
-                    className={`keep-round inline-flex items-center justify-center w-8 h-8 rounded-full transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400/70 ${
-                      showOnHome ? 'text-sky-500 hover:text-sky-600' : 'text-slate-300 hover:text-slate-400'
-                    }`}
-                    title={showOnHome ? 'Shown on the home page. Click to hide.' : 'Not shown on the home page. Click to show.'}
-                    aria-pressed={showOnHome}
-                    aria-label={showOnHome ? 'Hide classrooms on the home page' : 'Show classrooms on the home page'}
-                  >
-                    <Home size={16} />
-                  </button>
-                }
+                titleAction={<ShowOnHomeToggle shown={showOnHome} onToggle={toggleShowOnHome} what="classrooms" />}
                 action={
                   <div className="flex items-center gap-2">
                     <AnimatePresence>
@@ -575,6 +572,7 @@ export default function AcademicsPage() {
                     The -mx/px pair gives the pills' shadows room to bleed
                     without widening the page. */}
                 {loading ? (
+                  <ScrollRailFrame scrollRef={classroomsScrollRef}>
                   <div
                     ref={classroomsScrollRef}
                     onScroll={handleClassroomsScroll}
@@ -589,7 +587,7 @@ export default function AcademicsPage() {
                       scrollPaddingTop: CLASSROOM_ROW_GAP * CLASSROOM_PAD_TOP_RATIO,
                       scrollPaddingBottom: CLASSROOM_ROW_GAP,
                     }}
-                    className={`flex flex-wrap justify-center content-start overflow-y-auto overscroll-contain scrollbar-hide snap-y snap-mandatory -mx-4 px-4 sm:-mx-6 sm:px-6 lg:-mx-2 lg:px-2 ${isStudent ? 'xl:mx-0 xl:px-3' : ''}`}
+                    className="flex flex-wrap justify-center content-start overflow-y-auto scroll-chain scrollbar-hide snap-y snap-mandatory pl-3 pr-5"
                   >
                     <ClassroomGridItems
                       items={null}
@@ -601,6 +599,7 @@ export default function AcademicsPage() {
                       onNavigate={setNavigatingId}
                     />
                   </div>
+                  </ScrollRailFrame>
                 ) : classrooms.length === 0 ? (
                   <EmptyState
                     icon={BookOpen}
@@ -622,9 +621,13 @@ export default function AcademicsPage() {
                     }
                   />
                 ) : (
+                  <ScrollRailFrame scrollRef={classroomsScrollRef}>
                   <div
                     ref={classroomSearch ? undefined : classroomsScrollRef}
                     onScroll={classroomSearch ? undefined : handleClassroomsScroll}
+                    onWheel={classroomSearch ? undefined : handleClassroomsInteract}
+                    onTouchStart={classroomSearch ? undefined : handleClassroomsInteract}
+                    onPointerDown={classroomSearch ? undefined : handleClassroomsInteract}
                     style={{
                       height: classroomGridHeight(Math.min(classroomRowCount, classroomRevealRows)),
                       maxHeight: classroomsMaxHeight,
@@ -635,12 +638,12 @@ export default function AcademicsPage() {
                       paddingBottom: CLASSROOM_ROW_GAP,
                       scrollPaddingTop: CLASSROOM_ROW_GAP * CLASSROOM_PAD_TOP_RATIO,
                       scrollPaddingBottom: CLASSROOM_ROW_GAP,
-                      // The scrollbar is hidden, so a grid deeper than its four
-                      // visible rows softens out at the bottom edge instead of
-                      // ending on a hard crop that reads as the last row.
+                      // A grid deeper than its four visible rows softens out at
+                      // the bottom edge instead of ending on a hard crop that
+                      // reads as the last row (the frame's rail shows how far).
                       ...(classroomGridScrolls ? GRID_FADE_MASK : null),
                     }}
-                    className={`flex flex-wrap justify-center content-start overflow-y-auto overscroll-contain scrollbar-hide snap-y snap-mandatory -mx-4 px-4 sm:-mx-6 sm:px-6 lg:-mx-2 lg:px-2 ${isStudent ? 'xl:mx-0 xl:px-3' : ''}`}
+                    className="flex flex-wrap justify-center content-start overflow-y-auto scroll-chain scrollbar-hide snap-y snap-mandatory pl-3 pr-5"
                   >
                     <ClassroomGridItems
                       items={filteredClassrooms.map(classroom => ({ classroom }))}
@@ -653,6 +656,7 @@ export default function AcademicsPage() {
                       onNavigate={setNavigatingId}
                     />
                   </div>
+                  </ScrollRailFrame>
                 )}
               </div>
             </section>

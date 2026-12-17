@@ -139,7 +139,7 @@ export default function MiniWeekCalendar({ itemsByDay, loading, accent = 'violet
                     </span>
                   )}
                 </div>
-                <div className="flex-1 overflow-y-auto scrollbar-hide px-1 pb-2 space-y-1 min-w-0">
+                <div className="flex-1 overflow-y-auto scroll-chain scrollbar-hide px-1 pb-2 space-y-1 min-w-0">
                   {loading ? (
                     /* Entry-shaped placeholders: a few in the open column, a
                        hint in the narrow ones, staggered across the week so it

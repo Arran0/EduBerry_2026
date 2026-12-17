@@ -356,7 +356,7 @@ export default function PlannerModal({
                 />
               </div>
               <div className="tk-card !rounded-[14px] overflow-hidden">
-                <div className="max-h-[min(20rem,46dvh)] overflow-auto overscroll-contain">
+                <div className="max-h-[min(20rem,46dvh)] overflow-auto scroll-chain">
                   <table className="w-full text-[12px]">
                     <thead className="sticky top-0 z-10 bg-[#fff8ec]">
                       <tr>

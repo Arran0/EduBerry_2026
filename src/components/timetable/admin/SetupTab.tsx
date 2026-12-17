@@ -757,7 +757,7 @@ function GroupClassesSection({
             />
           </div>
 
-          <div className="fx-card max-h-64 overflow-y-auto overscroll-contain divide-y divide-[#F0ECE3]">
+          <div className="fx-card max-h-64 overflow-y-auto scroll-chain divide-y divide-[#F0ECE3]">
             {filtered.length === 0 ? (
               <p className="text-[12.5px] text-slate-400 p-3">No classes match.</p>
             ) : filtered.map((h) => {

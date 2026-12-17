@@ -6,6 +6,7 @@ import { fetchMyTeamRosters, mergeTeamRosters } from '@/lib/teams'
 import {
   fetchStaffAttendanceReportByDate,
   fetchStudentAttendanceStatusesForHomerooms,
+  fetchStudentAttendanceTallyByDate,
   fetchHolidayByDate,
   STUDENT_PRESENT_STATUSES,
   STUDENT_ABSENT_STATUSES,
@@ -46,7 +47,8 @@ interface TeacherAttendanceCardProps {
 
 /** Attendance snapshot for a regular teacher: staff counts aggregated across
  *  every team they belong to, and student counts for the homeroom(s) they
- *  class-teach. Degrades to staff-only when they class-teach no homeroom. */
+ *  class-teach. A teacher with no homeroom sees the whole school's students
+ *  instead, so the card always has a student row. */
 export default function TeacherAttendanceCard({ userId }: TeacherAttendanceCardProps) {
   const [staffTally, setStaffTally] = useState<Tally | null>(null)
   const [studentTally, setStudentTally] = useState<Tally | null>(null)
@@ -92,6 +94,12 @@ export default function TeacherAttendanceCard({ userId }: TeacherAttendanceCardP
       const homeroomIds = homerooms.map(h => h.id)
       setHasHomeroom(homeroomIds.length > 0)
       setHomeroomNames(homerooms.map(h => h.name))
+      if (homeroomIds.length === 0) {
+        const school = await fetchStudentAttendanceTallyByDate(today)
+        if (cancelled) return
+        setStudentTally({ present: school.present, absent: school.absent, exception: school.irregular })
+        return
+      }
       const studentRows = await fetchStudentAttendanceStatusesForHomerooms(homeroomIds, today)
       if (cancelled) return
       setStudentTally(tally(studentRows, STUDENT_PRESENT, STUDENT_ABSENT))
@@ -102,15 +110,16 @@ export default function TeacherAttendanceCard({ userId }: TeacherAttendanceCardP
     return () => { cancelled = true }
   }, [userId])
 
-  const classLabel = homeroomNames.length > 0 ? homeroomNames.join(', ') : 'My class'
+  const classLabel = hasHomeroom
+    ? (homeroomNames.length > 0 ? homeroomNames.join(', ') : 'My class')
+    : 'Whole school'
   const teamLabel = teamNames.length > 0 ? teamNames.join(', ') : 'My team'
 
   // Same card as the admin's, in the same design on phone and desktop: the
-  // teacher's class (if they class-teach one) over their team(s). While the
-  // fetch is out it shimmers both rows; the class row drops once it is known
-  // there is no homeroom — the card's box is fixed, so nothing outside moves.
+  // teacher's class (or the whole school, without one) over their team(s).
+  // While the fetch is out it shimmers both rows.
   const scopes: AttendanceScope[] | null = loading ? null : [
-    ...(hasHomeroom && studentTally ? [{
+    ...(studentTally ? [{
       key: 'class', title: classLabel, icon: Users, tally: studentTally, href: '/more/attendance', hrefs: CLASS_HREFS,
     }] : []),
     ...(staffTally ? [{

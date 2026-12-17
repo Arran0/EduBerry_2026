@@ -362,7 +362,7 @@ export default function SubtaskCard({
           ) : comments.length === 0 ? (
             <p className="text-[12px] text-slate-400 mb-2">No comments yet.</p>
           ) : (
-            <div className="space-y-2.5 mb-2.5 max-h-60 overflow-y-auto overscroll-contain pr-1">
+            <div className="space-y-2.5 mb-2.5 max-h-60 overflow-y-auto scroll-chain pr-1">
               {comments.map(c => (
                 <div key={c.id} className="flex gap-2.5 min-w-0">
                   <Avatar avatarUrl={c.author?.avatar_url ?? null} name={c.author?.full_name ?? '?'} size={28} userId={c.author_id} />

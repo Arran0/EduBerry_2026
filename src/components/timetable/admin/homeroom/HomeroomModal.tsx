@@ -563,7 +563,7 @@ function GroupCard({
       </div>
 
       {/* Members */}
-      <div className="max-h-44 overflow-y-auto overscroll-contain divide-y divide-[#F0ECE3]">
+      <div className="max-h-44 overflow-y-auto scroll-chain divide-y divide-[#F0ECE3]">
         {members.length === 0 ? (
           <p className="text-[12.5px] text-slate-400 px-3.5 py-2.5">No students yet.</p>
         ) : members.map((m) => (
@@ -637,7 +637,7 @@ function GroupCard({
                   </button>
                   <span className="text-[12px] text-slate-400 tabular-nums">{checked.size} selected</span>
                 </div>
-                <div className="fx-card max-h-80 overflow-y-auto overscroll-contain divide-y divide-[#F0ECE3]">
+                <div className="fx-card max-h-80 overflow-y-auto scroll-chain divide-y divide-[#F0ECE3]">
                   {shownPool.map((s) => (
                     <label key={s.id} className="flex items-center gap-2.5 px-3 py-2 text-[13.5px] hover:bg-[#FAF8F3] cursor-pointer">
                       <input type="checkbox" checked={checked.has(s.id)} onChange={() => toggleCheck(s.id)} className={CHECK} />

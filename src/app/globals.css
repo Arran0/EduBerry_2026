@@ -1635,12 +1635,20 @@ body:has(.pro-chrome) .modal-portal.modal-portal .icon-chip {
   .quote-caret { animation: none; opacity: 0; }
 }
 
+/* An in-page scroll box whose edges hand the scroll to the page around it,
+   mid-swipe included (lib/scrollChain.ts moves the page). Nothing moves
+   natively at its edges, so the box neither bounces nor traps the swipe. */
+.scroll-chain,
+.ann-scroll,
+.slim-scroll {
+  overscroll-behavior-y: none;
+}
+
 /* Announcement feed — slim scrollbar for the fixed-height content well.
    Long announcements scroll inside the row instead of stretching the feed. */
 .ann-scroll {
   scrollbar-width: thin;
   scrollbar-color: rgba(100, 116, 139, 0.35) transparent;
-  overscroll-behavior: contain;
 }
 .ann-scroll::-webkit-scrollbar {
   width: 6px;
@@ -1662,7 +1670,6 @@ body:has(.pro-chrome) .modal-portal.modal-portal .icon-chip {
 .slim-scroll {
   scrollbar-width: thin;
   scrollbar-color: rgba(28, 28, 31, 0.18) transparent;
-  overscroll-behavior: contain;
 }
 .slim-scroll::-webkit-scrollbar {
   width: 7px;

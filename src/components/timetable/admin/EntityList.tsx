@@ -61,7 +61,7 @@ export function EntityList({
           {count === 1 ? ' result' : ' results'}
         </p>
       </div>
-      <div className={`flex-1 overflow-y-auto overscroll-contain max-h-60 sm:max-h-none ${listClassName}`}>
+      <div className={`flex-1 overflow-y-auto scroll-chain max-h-60 sm:max-h-none ${listClassName}`}>
         {children}
       </div>
     </div>
