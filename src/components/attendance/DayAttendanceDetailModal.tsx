@@ -12,6 +12,7 @@ import {
   describeLocationWarning,
 } from '@/lib/attendance'
 import { LocationWarningBanner } from '@/components/attendance/LocationWarning'
+import OdTag from '@/components/attendance/OdTag'
 import { SHEET_MOTION } from '@/lib/sheetMotion'
 
 function formatTime(iso: string | null): string {
@@ -68,9 +69,12 @@ export default function DayAttendanceDetailModal({
         </div>
 
         <div className="lg-sheet-card relative z-[3] mx-2 mb-2 p-4 space-y-4">
-          <span className={`inline-flex items-center px-2.5 py-1 text-xs font-bold rounded-full border ${STAFF_ATTENDANCE_STATUS_COLORS[record.status]}`}>
-            {STAFF_ATTENDANCE_STATUS_LABELS[record.status]}
-          </span>
+          <div className="flex items-center gap-1.5">
+            <span className={`inline-flex items-center px-2.5 py-1 text-xs font-bold rounded-full border ${STAFF_ATTENDANCE_STATUS_COLORS[record.status]}`}>
+              {STAFF_ATTENDANCE_STATUS_LABELS[record.status]}
+            </span>
+            {record.od && <OdTag />}
+          </div>
 
           <div className="grid grid-cols-2 gap-2.5">
             {PUNCH_SLOTS.map(slot => (

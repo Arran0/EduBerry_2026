@@ -213,6 +213,8 @@ export interface TimeTrackingDay {
   workedMinutes: number | null
   /** A check-in with no matching check-out. */
   openPunch: boolean
+  /** Present on an approved On Duty application. */
+  od: boolean
 }
 
 export interface TimeTrackingStaff {
@@ -264,6 +266,7 @@ export function buildTimeTracking(
         checkOut2: r?.check_out_time_2 ?? null,
         workedMinutes,
         openPunch,
+        od: !!r?.od,
       }
     })
     return { staff: s, days, daysAttended, totalWorkedMinutes }

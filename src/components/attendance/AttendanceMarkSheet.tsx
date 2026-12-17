@@ -27,6 +27,8 @@ interface RowState {
   remarks: string
   changed: boolean
   leaveLinked: boolean
+  /** Present on an approved On Duty application. */
+  od: boolean
   overrideLeave: boolean
 }
 
@@ -93,6 +95,7 @@ function initRows(sheet: AttendanceSheetRow[]): RowState[] {
     remarks: row.record?.remarks ?? '',
     changed: false,
     leaveLinked: !!(row.record?.leave_application_id),
+    od: !!row.record?.od,
     overrideLeave: false,
   }))
 }
@@ -473,9 +476,9 @@ export default function AttendanceMarkSheet({ homeroomId, homeroomName, markedBy
                           <span className="text-xs font-medium text-slate-800 truncate leading-none">{row.student.full_name}</span>
                           {row.leaveLinked && (
                             <span className={`flex-shrink-0 text-[8px] px-1 py-0.5 rounded-full font-semibold leading-none ${
-                              row.status === 'on_duty' ? 'text-teal-700 bg-teal-100' : 'text-blue-600 bg-blue-100'
+                              row.od || row.status === 'on_duty' ? 'text-teal-700 bg-teal-100' : 'text-blue-600 bg-blue-100'
                             }`}>
-                              {row.status === 'on_duty' ? 'OD' : 'LEAVE'}
+                              {row.od || row.status === 'on_duty' ? 'OD' : 'LEAVE'}
                             </span>
                           )}
                         </div>

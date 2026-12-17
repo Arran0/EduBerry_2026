@@ -28,6 +28,7 @@ const StudentLeaveModal = dynamic(() => import('@/components/leave/StudentLeaveM
 })
 import Avatar from '@/components/Avatar'
 import StudentCalendarModal from '@/components/attendance/StudentCalendarModal'
+import OdTag from '@/components/attendance/OdTag'
 import { MonthCalendarSkeleton, STUDENT_CAL_LEGEND } from '@/components/attendance/MonthCalendarFrame'
 import { useStudentLeaveNotifications } from '@/hooks/useLeaveNotifications'
 import type { LeaveApplicationWithDetails } from '@/lib/leave'
@@ -643,6 +644,7 @@ const StudentEntryRow = React.memo(function StudentEntryRow({
             {streak}d
           </span>
         )}
+        {entry.od && <OdTag />}
         <span className={`text-[10px] font-semibold px-2 py-0.5 rounded-full ring-1 flex-shrink-0 ${STUDENT_STATUS_PILL[entry.status]}`}>
           {ATTENDANCE_STATUS_LABELS[entry.status]}
         </span>
@@ -656,8 +658,11 @@ const StudentEntryRow = React.memo(function StudentEntryRow({
             student={student}
             subtitle={subtitle || undefined}
             headerActions={
-              <span className={`text-[10px] font-semibold px-2 py-0.5 rounded-full ring-1 flex-shrink-0 ${STUDENT_STATUS_PILL[entry.status]}`}>
-                {ATTENDANCE_STATUS_LABELS[entry.status]}
+              <span className="flex items-center gap-1 flex-shrink-0">
+                {entry.od && <OdTag />}
+                <span className={`text-[10px] font-semibold px-2 py-0.5 rounded-full ring-1 flex-shrink-0 ${STUDENT_STATUS_PILL[entry.status]}`}>
+                  {ATTENDANCE_STATUS_LABELS[entry.status]}
+                </span>
               </span>
             }
             homeroomId={homeroomId}

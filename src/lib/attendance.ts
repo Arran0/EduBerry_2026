@@ -31,6 +31,8 @@ export interface AttendanceRecord {
   remarks: string | null
   created_at: string
   updated_at: string
+  /** Present on an approved On Duty application (`withOnDuty`); not a column. */
+  od?: boolean
 }
 
 /**
@@ -88,6 +90,8 @@ export interface StaffAttendanceRecord {
   // for this row — server-side, so it follows them across devices/browsers
   // instead of only the one where they dismissed it.
   forgotten_checkout_ack_at: string | null
+  /** Present on an approved On Duty application (`withOnDuty`); not a column. */
+  od?: boolean
 }
 
 /**
@@ -114,11 +118,11 @@ export type LocationVerdict =
   | 'no_fix' | 'exempt' | 'no_fence'
 
 /** The slice of an attendance row the student calendars actually render. */
-export type AttendanceDayRecord = Pick<AttendanceRecord, 'id' | 'date' | 'status'>
+export type AttendanceDayRecord = Pick<AttendanceRecord, 'id' | 'date' | 'status' | 'leave_application_id' | 'od'>
 
 /** The slice a mark sheet needs to seed its editor rows. */
 export type AttendanceSheetRecord =
-  Pick<AttendanceRecord, 'status' | 'remarks' | 'leave_application_id'>
+  Pick<AttendanceRecord, 'status' | 'remarks' | 'leave_application_id' | 'od'>
 
 export interface AttendanceSheetRow {
   student: UserProfile
@@ -562,7 +566,7 @@ export async function fetchMyAttendanceByMonth(
 
   let query = supabase
     .from('attendance_records')
-    .select('id, date, status')
+    .select('id, date, status, leave_application_id')
     .eq('student_id', studentId)
     .gte('date', startDate)
     .lte('date', endDate)
@@ -575,7 +579,7 @@ export async function fetchMyAttendanceByMonth(
     console.error('fetchMyAttendanceByMonth error:', error)
     return []
   }
-  return data ?? []
+  return withOnDuty((data ?? []) as AttendanceDayRecord[])
 }
 
 export async function fetchAttendanceSummary(
@@ -679,7 +683,7 @@ export async function fetchAttendanceSheet(
   }
 
   // Fetch existing records for this homeroom+date
-  const { data: records, error: recError } = await supabase
+  const { data, error: recError } = await supabase
     .from('attendance_records')
     .select('student_id, status, remarks, leave_application_id')
     .eq('homeroom_id', homeroomId)
@@ -688,9 +692,11 @@ export async function fetchAttendanceSheet(
   if (recError) {
     console.error('fetchAttendanceSheet records error:', recError)
   }
+  // An approved OD is Present linked to its application; tag it OD.
+  const records = await withOnDuty(data ?? [])
 
   const recordByStudent: Record<string, AttendanceSheetRecord> = {}
-  for (const r of records ?? []) {
+  for (const r of records) {
     recordByStudent[r.student_id] = r
   }
 
@@ -834,6 +840,53 @@ export async function syncLeaveToStaffAttendance(
 
   if (error) { console.error('syncLeaveToStaffAttendance error:', error); return false }
   return true
+}
+
+// ============================================
+// Present on an approved On Duty (OD)
+// ============================================
+
+/** The marks an OD tag can sit beside: present, or present but late. */
+const OD_TAGGED_STATUSES = new Set<string>(['present', 'late'])
+
+/** Leave application id → whether it is an On Duty one. A kind never changes once sent. */
+const onDutyKnown = new Map<string, boolean>()
+
+/**
+ * Which of these leave applications are On Duty (OD). An approved OD marks its
+ * days Present (the two syncs above), linked to the application, so this is
+ * what tells that Present from any other. Ids the viewer can't read come back
+ * as not OD: no tag rather than a wrong one.
+ */
+export async function fetchOnDutyLeaveIds(ids: Iterable<string | null | undefined>): Promise<Set<string>> {
+  const wanted = [...new Set([...ids].filter((id): id is string => !!id))]
+  const unknown = wanted.filter(id => !onDutyKnown.has(id))
+  const CHUNK = 150
+  for (let i = 0; i < unknown.length; i += CHUNK) {
+    const { data, error } = await supabase
+      .from('leave_applications')
+      .select('id, leave_type')
+      .in('id', unknown.slice(i, i + CHUNK))
+    if (error) { console.error('fetchOnDutyLeaveIds error:', error); break }
+    for (const r of (data ?? []) as { id: string; leave_type: string }[]) onDutyKnown.set(r.id, r.leave_type === 'on_duty')
+  }
+  return new Set(wanted.filter(id => onDutyKnown.get(id)))
+}
+
+/**
+ * Adds `od: true` to each mark that is present because an OD was approved, so
+ * every screen showing someone present can say OD beside it. Asks the
+ * database only when a present mark is linked to an application.
+ */
+export async function withOnDuty<T extends { status: string; leave_application_id?: string | null }>(
+  rows: T[],
+): Promise<(T & { od: boolean })[]> {
+  const linked = rows.filter(r => r.leave_application_id && OD_TAGGED_STATUSES.has(r.status))
+  const od = linked.length ? await fetchOnDutyLeaveIds(linked.map(r => r.leave_application_id)) : new Set<string>()
+  return rows.map(r => ({
+    ...r,
+    od: !!r.leave_application_id && OD_TAGGED_STATUSES.has(r.status) && od.has(r.leave_application_id),
+  }))
 }
 
 // ============================================
@@ -1103,7 +1156,7 @@ export async function fetchMyStaffAttendance(
     console.error('fetchMyStaffAttendance error:', error)
     return []
   }
-  return (data ?? []) as unknown as StaffAttendanceRecord[]
+  return withOnDuty((data ?? []) as unknown as StaffAttendanceRecord[])
 }
 
 /**
@@ -1199,9 +1252,9 @@ export async function fetchStaffAttendanceReportByDate(
     console.error('fetchStaffAttendanceReportByDate error:', error)
     return []
   }
-  return ((data ?? []) as unknown as StaffAttendanceRecord[]).filter(r =>
+  return withOnDuty(((data ?? []) as unknown as StaffAttendanceRecord[]).filter(r =>
     r.staff && !r.staff.attendance_hidden && !r.staff.is_banned && STAFF_ROLES.includes(r.staff.role)
-  )
+  ))
 }
 
 /** Student attendance status values for the given homerooms on a date. Used
@@ -1923,7 +1976,7 @@ export async function fetchStaffAttendanceForRange(
     out.push(...((data ?? []) as unknown as StaffAttendanceRecord[]))
     if (!data || data.length < PAGE) break
   }
-  return out
+  return withOnDuty(out)
 }
 
 /**
@@ -2466,7 +2519,7 @@ export async function fetchStaffAttendanceForDate(
     console.error('fetchStaffAttendanceForDate error:', error)
     return []
   }
-  return data ?? []
+  return withOnDuty((data ?? []) as StaffAttendanceRecord[])
 }
 
 /**
@@ -2514,7 +2567,7 @@ export async function fetchMonthlyAttendanceRecords(
     out.push(...((data ?? []) as unknown as StaffAttendanceRecord[]))
     if (!data || data.length < PAGE) break
   }
-  return out
+  return withOnDuty(out)
 }
 
 // ============================================
@@ -2596,13 +2649,16 @@ export interface StudentAttendanceEntry {
   status: AttendanceStatus
   homeroom_id: string
   homeroom_name?: string
+  /** Present on an approved On Duty application. */
+  od?: boolean
 }
 
 // Attach profile + homeroom name to raw attendance rows (two cheap lookups, RLS-safe).
 async function hydrateStudentEntries(
-  records: { student_id: string; homeroom_id: string; status: string }[]
+  rows: { student_id: string; homeroom_id: string; status: string; leave_application_id?: string | null }[]
 ): Promise<StudentAttendanceEntry[]> {
-  if (records.length === 0) return []
+  if (rows.length === 0) return []
+  const records = await withOnDuty(rows)
   const studentIds = [...new Set(records.map(r => r.student_id))]
   const homeroomIds = [...new Set(records.map(r => r.homeroom_id))]
 
@@ -2625,6 +2681,7 @@ async function hydrateStudentEntries(
       status: r.status as AttendanceStatus,
       homeroom_id: r.homeroom_id,
       homeroom_name: homeroomNameById.get(r.homeroom_id),
+      od: r.od,
     })
   }
   return out
@@ -2656,7 +2713,7 @@ export async function fetchStudentNonPresentByDate(
 
   let q = supabase
     .from('attendance_records')
-    .select('student_id, homeroom_id, status')
+    .select('student_id, homeroom_id, status, leave_application_id')
     .eq('date', date)
     .neq('status', 'present')
   if (ids) q = ids.length === 1 ? q.eq('homeroom_id', ids[0]) : q.in('homeroom_id', ids)
@@ -2716,7 +2773,7 @@ export async function fetchStudentPresentByDate(
 
   let q = supabase
     .from('attendance_records')
-    .select('student_id, homeroom_id, status', { count: 'exact' })
+    .select('student_id, homeroom_id, status, leave_application_id', { count: 'exact' })
     .eq('date', date)
     .eq('status', 'present')
     .order('student_id', { ascending: true })

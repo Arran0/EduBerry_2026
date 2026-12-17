@@ -310,7 +310,7 @@ export function TimeTrackingReportDoc({ branding, report, scopeLabel }: {
                 row={{
                   date: formatReportDate(d.date),
                   day: formatReportWeekday(d.date),
-                  status: d.state ? DAY_STATE_LABELS[d.state] : '—',
+                  status: d.state ? DAY_STATE_LABELS[d.state] + (d.od ? ' (OD)' : '') : '—',
                   in1: t(d.checkIn),
                   out1: d.checkIn && !d.checkOut ? 'Not out' : t(d.checkOut),
                   in2: t(d.checkIn2),

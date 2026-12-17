@@ -419,6 +419,10 @@ export default function StaffAttendanceCalendar({
                   style={{ color: colors?.dot }}
                 >
                   {eff === 'holiday' ? 'Hol' : STATUS_SHORT[eff]}
+                  {/* Present on an approved On Duty application */}
+                  {rec?.od && (eff === 'present' || eff === 'late') && (
+                    <span title="Present on approved On Duty (OD)" className="ml-0.5 text-[7.5px] font-extrabold">OD</span>
+                  )}
                 </span>
               )}
               {leave && (
