@@ -908,6 +908,8 @@ export interface SchoolOverviewPanelProps {
   showFees: boolean
   /** Today, pre-formatted by the page so the whole page agrees on the date. */
   today: string
+  /** The grip the page drags the panel by, at the end of the header. */
+  dragHandle?: React.ReactNode
 }
 
 /**
@@ -922,7 +924,7 @@ export interface SchoolOverviewPanelProps {
  * share of the width: the ledger is the half with the most to say.
  */
 export default function SchoolOverviewPanel({
-  attendance, fees, showAttendance, showFees, today,
+  attendance, fees, showAttendance, showFees, today, dragHandle,
 }: SchoolOverviewPanelProps) {
   const reduceMotion = useReducedMotion()
   const attendanceLoading = attendance !== null && attendance.counts === null
@@ -965,21 +967,24 @@ export default function SchoolOverviewPanel({
               </h2>
             </div>
           </div>
-          <div className="lg-pill flex items-center gap-2.5 h-8 px-3 flex-shrink-0">
-            {attendance?.subtitle && (
-              <span className="hidden xl:inline text-[11px] font-medium text-slate-600 truncate max-w-[16rem]">
-                {attendance.subtitle}
+          <div className="flex items-center gap-2 flex-shrink-0">
+            <div className="lg-pill flex items-center gap-2.5 h-8 px-3 flex-shrink-0">
+              {attendance?.subtitle && (
+                <span className="hidden xl:inline text-[11px] font-medium text-slate-600 truncate max-w-[16rem]">
+                  {attendance.subtitle}
+                </span>
+              )}
+              <span className="flex items-center gap-1.5">
+                <span className="relative flex w-1.5 h-1.5">
+                  <span className="absolute inset-0 rounded-full bg-emerald-500 animate-ping opacity-60" />
+                  <span className="relative w-1.5 h-1.5 rounded-full bg-emerald-500" />
+                </span>
+                <span className="text-[10.5px] font-bold text-emerald-700">Live</span>
               </span>
-            )}
-            <span className="flex items-center gap-1.5">
-              <span className="relative flex w-1.5 h-1.5">
-                <span className="absolute inset-0 rounded-full bg-emerald-500 animate-ping opacity-60" />
-                <span className="relative w-1.5 h-1.5 rounded-full bg-emerald-500" />
-              </span>
-              <span className="text-[10.5px] font-bold text-emerald-700">Live</span>
-            </span>
-            <span className="w-px h-3.5 bg-slate-300" />
-            <span className="text-xs font-semibold text-slate-600 tabular-nums">{today}</span>
+              <span className="w-px h-3.5 bg-slate-300" />
+              <span className="text-xs font-semibold text-slate-600 tabular-nums">{today}</span>
+            </div>
+            {dragHandle}
           </div>
         </div>
 

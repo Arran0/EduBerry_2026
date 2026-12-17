@@ -4,7 +4,7 @@ import React, { useState, useEffect, useCallback, useRef, useMemo } from 'react'
 import ProtectedLayout from '@/components/ProtectedLayout'
 import { useAuth } from '@/contexts/AuthContext'
 import { isAdminRole } from '@/lib/supabase'
-import { motion, animate, useMotionTemplate, useMotionValue, useReducedMotion, useTransform } from 'framer-motion'
+import { motion, animate, Reorder, useDragControls, useMotionTemplate, useMotionValue, useReducedMotion, useTransform } from 'framer-motion'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import {
@@ -36,6 +36,7 @@ import {
   CalendarClock,
   FileSpreadsheet,
   ClipboardCheck,
+  GripVertical,
 } from 'lucide-react'
 import { isStaffRole } from '@/lib/supabase'
 import { supabase } from '@/lib/supabase'
@@ -60,6 +61,7 @@ import {
 import { ClassroomWithDetails, fetchClassroomsForUser } from '@/lib/classrooms'
 import { sortByLastVisited } from '@/lib/classroomVisits'
 import { getShowTaskCalendarOnHome } from '@/lib/homeTaskCalendarVisibility'
+import { getHomeOverviewFirst, setHomeOverviewFirst } from '@/lib/homeOverviewPosition'
 import { getShowClassroomsOnHome } from '@/lib/homeClassroomsVisibility'
 import { sampleImageLuminance } from '@/lib/luminance'
 import { fetchRawSetting, saveSetting } from '@/lib/pageConfig'
@@ -504,6 +506,20 @@ export default function HomePage() {
     () => (user ? getShowClassroomsOnHome(user.id) : false),
     [user],
   )
+  // Desktop: whether the School Overview sits above the calendar and the deck
+  // (dragged there by its grip) or below them. Read the same way, for the same
+  // reason; once the user moves it, their move wins.
+  const storedOverviewFirst = useMemo(
+    () => (user ? getHomeOverviewFirst(user.id) : false),
+    [user],
+  )
+  const [movedOverviewFirst, setMovedOverviewFirst] = useState<boolean | null>(null)
+  const overviewFirst = movedOverviewFirst ?? storedOverviewFirst
+  const overviewDrag = useDragControls()
+  const placeOverview = useCallback((first: boolean) => {
+    setMovedOverviewFirst(first)
+    if (user) setHomeOverviewFirst(user.id, first)
+  }, [user])
   // OS-level "reduce motion" — drives the entrance animations and the banner.
   const reduceMotion = useReducedMotion()
   // Resolved once here rather than branching at each motion.div call site.
@@ -1554,6 +1570,67 @@ export default function HomePage() {
     )
   }
 
+  /* Desktop: the calendar and the deck as one row, and the School Overview,
+     which admins can drag above or below that row by its grip (or move with
+     the arrow keys on it). The two swap whole; nothing else on the page moves. */
+  const hasTodayRow = !!calendarSlotKey || deckSlots.length > 0
+  const todayRow = hasTodayRow ? (
+    <motion.div
+      variants={cardVariants}
+      className={`grid grid-cols-1 gap-5 ${calendarSlotKey && deckSlots.length > 0 ? 'lg:grid-cols-3' : ''}`}
+    >
+      {calendarSlotKey && (
+        <section
+          aria-label={calendarSlotKey === 'calendar' ? 'School work this week' : 'My tasks this week'}
+          className={`flex flex-col min-w-0 h-[340px] lg:h-[440px] ${deckSlots.length > 0 ? 'lg:col-span-2' : ''}`}
+        >
+          {calendarSlotKey === 'calendar' ? schoolWorkHeading : taskCalendarHeading}
+          <div className="flex-1 min-h-0">
+            {calendarSlotKey === 'calendar'
+              ? <SchoolWorkMiniCalendar userId={user.id} classrooms={classrooms} onOpenDay={openSchoolWorkDay} fill />
+              : <StaffWeeklyCalendarCard itemsByDay={taskItemsByDay} loading={taskCalendarLoading} onOpenDay={openTaskDay} fill />}
+          </div>
+        </section>
+      )}
+      {deckSlots.length > 0 && (
+        <HomeCardDeck slots={deckSlots} heightClass="h-[408px] lg:h-[440px]" />
+      )}
+    </motion.div>
+  ) : null
+  const canMoveOverview = isDesktop && showOverviewPanel && hasTodayRow
+  const overviewPanel = (
+    <SchoolOverviewPanel
+      attendance={showAttendanceStat
+        ? { counts: attendanceCounts, subtitle: coordinatorSubtitle }
+        : null}
+      fees={feeBreakdown}
+      showAttendance={showAttendanceStat}
+      showFees={showFeesStat || showBusFeesStat}
+      today={today}
+      dragHandle={canMoveOverview && (
+        <button
+          type="button"
+          aria-label={`Move School Overview ${overviewFirst ? 'below' : 'above'} the calendar`}
+          title="Drag to move"
+          onPointerDown={e => overviewDrag.start(e)}
+          onKeyDown={e => {
+            // No onClick: the pointer that ends a drag would also click it.
+            const to = e.key === 'ArrowUp' ? true
+              : e.key === 'ArrowDown' ? false
+              : e.key === 'Enter' || e.key === ' ' ? !overviewFirst
+              : null
+            if (to === null) return
+            e.preventDefault()
+            if (to !== overviewFirst) placeOverview(to)
+          }}
+          className="lg-pill flex items-center justify-center w-8 h-8 flex-shrink-0 text-slate-500 hover:text-slate-700 cursor-grab active:cursor-grabbing touch-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500/60"
+        >
+          <GripVertical size={16} />
+        </button>
+      )}
+    />
+  )
+
   return (
     <ProtectedLayout>
       {/* --home-banner-h: the band's height, for the reveal's translate. */}
@@ -1734,47 +1811,44 @@ export default function HomePage() {
             </div>
           )}
 
-          {splitLayout && (calendarSlotKey || deckSlots.length > 0 || showOverviewPanel) && (
+          {splitLayout && (hasTodayRow || showOverviewPanel) && (
             <div className="home-container pt-6 pb-6 space-y-6">
-              {(calendarSlotKey || deckSlots.length > 0) && (
-                <motion.div
-                  variants={cardVariants}
-                  className={`grid grid-cols-1 gap-5 ${calendarSlotKey && deckSlots.length > 0 ? 'lg:grid-cols-3' : ''}`}
+              {canMoveOverview ? (
+                <Reorder.Group
+                  as="div"
+                  axis="y"
+                  values={overviewFirst ? ['overview', 'today'] : ['today', 'overview']}
+                  onReorder={order => { if ((order[0] === 'overview') !== overviewFirst) placeOverview(order[0] === 'overview') }}
+                  className="space-y-6"
                 >
-                  {calendarSlotKey && (
-                    <section
-                      aria-label={calendarSlotKey === 'calendar' ? 'School work this week' : 'My tasks this week'}
-                      className={`flex flex-col min-w-0 h-[340px] lg:h-[440px] ${deckSlots.length > 0 ? 'lg:col-span-2' : ''}`}
+                  {(overviewFirst ? ['overview', 'today'] : ['today', 'overview']).map(key => key === 'overview' ? (
+                    <Reorder.Item
+                      key="overview"
+                      as="div"
+                      value="overview"
+                      layout="position"
+                      dragListener={false}
+                      dragControls={overviewDrag}
+                      className="relative"
                     >
-                      {calendarSlotKey === 'calendar' ? schoolWorkHeading : taskCalendarHeading}
-                      <div className="flex-1 min-h-0">
-                        {calendarSlotKey === 'calendar'
-                          ? <SchoolWorkMiniCalendar userId={user.id} classrooms={classrooms} onOpenDay={openSchoolWorkDay} fill />
-                          : <StaffWeeklyCalendarCard itemsByDay={taskItemsByDay} loading={taskCalendarLoading} onOpenDay={openTaskDay} fill />}
-                      </div>
-                    </section>
+                      <motion.div variants={cardVariants}>{overviewPanel}</motion.div>
+                    </Reorder.Item>
+                  ) : (
+                    <Reorder.Item key="today" as="div" value="today" layout="position" dragListener={false}>
+                      {todayRow}
+                    </Reorder.Item>
+                  ))}
+                </Reorder.Group>
+              ) : (
+                <>
+                  {todayRow}
+                  {/* The standing statistics, never behind a gesture. At `lg:`
+                      they are one School Overview panel; between 768 and 1024
+                      they stay as separate tile cards. */}
+                  {isDesktop && showOverviewPanel && (
+                    <motion.div variants={cardVariants}>{overviewPanel}</motion.div>
                   )}
-                  {deckSlots.length > 0 && (
-                    <HomeCardDeck slots={deckSlots} heightClass="h-[408px] lg:h-[440px]" />
-                  )}
-                </motion.div>
-              )}
-
-              {/* The standing statistics, never behind a gesture. At `lg:`
-                  they are one School Overview panel; between 768 and 1024
-                  they stay as separate tile cards. */}
-              {isDesktop && showOverviewPanel && (
-                <motion.div variants={cardVariants}>
-                  <SchoolOverviewPanel
-                    attendance={showAttendanceStat
-                      ? { counts: attendanceCounts, subtitle: coordinatorSubtitle }
-                      : null}
-                    fees={feeBreakdown}
-                    showAttendance={showAttendanceStat}
-                    showFees={showFeesStat || showBusFeesStat}
-                    today={today}
-                  />
-                </motion.div>
+                </>
               )}
 
               {!isDesktop && showAttendanceStat && !isCoordinator && (
