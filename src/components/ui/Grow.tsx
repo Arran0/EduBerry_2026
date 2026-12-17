@@ -33,8 +33,8 @@ interface SmoothHeightProps {
 /**
  * Eases its own height to its content's. The first measure sets the height
  * without animating; every change after it (the skeleton becoming the real
- * content) animates. It clips only while it is moving, so shadows and pop-ups
- * inside are never cut off at rest.
+ * content) animates. It clips its top and bottom only while it is moving, so
+ * shadows and pop-ups inside are never cut off at rest.
  */
 export function SmoothHeight({ children, className = '' }: SmoothHeightProps) {
   const inner = useRef<HTMLDivElement>(null)
@@ -63,12 +63,16 @@ export function SmoothHeight({ children, className = '' }: SmoothHeightProps) {
       className={className}
       style={{
         height,
-        overflow: moving ? 'hidden' : undefined,
+        // Clip top and bottom only, and with clip-path rather than overflow:
+        // side shadows and full-bleed rows still show, and sticky headers
+        // inside keep sticking while it moves.
+        clipPath: moving ? 'inset(0 -100vmax)' : undefined,
         transition: reduceMotion ? undefined : `height ${GROW_MS}ms ${GROW_EASE}`,
       }}
       onTransitionEnd={e => { if (e.target === e.currentTarget) setMoving(false) }}
     >
-      <div ref={inner} className="relative">{children}</div>
+      {/* flow-root: a first or last child's margin stays inside the measured box. */}
+      <div ref={inner} className="relative flow-root">{children}</div>
     </div>
   )
 }
@@ -77,19 +81,22 @@ interface GrowInProps {
   show: boolean
   children: React.ReactNode
   className?: string
+  /** False to grow the height only, without fading: for glass that uses
+   *  backdrop-filter, which Chrome draws black while its opacity changes. */
+  fade?: boolean
 }
 
 /** Shows a block by growing it from zero height (fading in), and hides it by
  *  folding it back, so what is around it moves smoothly instead of jumping. */
-export function GrowIn({ show, children, className = '' }: GrowInProps) {
+export function GrowIn({ show, children, className = '', fade = true }: GrowInProps) {
   const reduceMotion = useReducedMotion()
   return (
     <AnimatePresence initial={false}>
       {show && (
         <motion.div
-          initial={reduceMotion ? false : { height: 0, opacity: 0 }}
+          initial={reduceMotion ? false : { height: 0, opacity: fade ? 0 : 1 }}
           animate={{ height: 'auto', opacity: 1 }}
-          exit={reduceMotion ? { opacity: 0 } : { height: 0, opacity: 0 }}
+          exit={reduceMotion ? { opacity: 0 } : { height: 0, opacity: fade ? 0 : 1 }}
           transition={{ duration: GROW_MS / 1000, ease: GROW_EASE_ARRAY }}
           className={`overflow-hidden ${className}`}
         >
