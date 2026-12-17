@@ -62,6 +62,12 @@ export default function GenerateTab({ view, onViewChange, renderDeck, viewSwitch
     liveConflicts, allConflicts, overrideToday, moveEntry,
   } = draft
 
+  // Manual mode on the master grid: the tray of unplaced periods.
+  const manualMode = useMemo(() => ({
+    cards: draft.cards, place: draft.placeCard, problem: draft.cardProblem,
+    unplace: draft.unplaceEntry, groupName: draft.groupName,
+  }), [draft.cards, draft.placeCard, draft.cardProblem, draft.unplaceEntry, draft.groupName])
+
   const [selectedHomeroomId, setSelectedHomeroomId] = useState<string>('')
   const [selectedTeacherId, setSelectedTeacherId] = useState<string>('')
   const [timetableName, setTimetableName] = useState<string>('')
@@ -886,6 +892,7 @@ export default function GenerateTab({ view, onViewChange, renderDeck, viewSwitch
                     hasOverride={hasOverride}
                     onMove={moveEntry}
                     onOpenClass={openClass}
+                    manual={manualMode}
                   />
                 </div>
               ))}

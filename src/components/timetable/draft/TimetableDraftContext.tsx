@@ -21,6 +21,8 @@ import {
 import type { EntryOverride, OverrideKind, OverrideSpan } from '@/lib/timetable/overrides'
 import { buildSchedules, detectConflicts } from '@/lib/timetable/generator'
 import { teacherWorkloads, overloadedTeachers } from '@/lib/timetable/workload'
+import { trayCards, placeCard as placeTrayCard, unplaceEntry as unplaceFromWeek } from '@/lib/timetable/manual'
+import type { TrayCard } from '@/lib/timetable/manual'
 import type { TeacherWorkload } from '@/lib/timetable/workload'
 import { fetchAllHomerooms } from '@/lib/homerooms'
 import type { Homeroom } from '@/lib/homerooms'
@@ -114,6 +116,16 @@ export interface TimetableDraft {
   clearCellEntry: (homeroomId: string, day: Weekday, slotId: string, groupId: string | null) => void
   togglePin: (entry: PlacedEntry) => void
   moveEntry: (entry: PlacedEntry, day: Weekday, slotId: string) => boolean
+
+  // Manual mode (lib/timetable/manual.ts)
+  /** Every period still to place, stacked: "English · 4A ×5". */
+  cards: TrayCard[]
+  /** Places one card of a stack, pinned. Returns why it was refused, or null. */
+  placeCard: (card: TrayCard, homeroomId: string, day: Weekday, slotId: string) => string | null
+  /** Why a card can't go there, or null when it can — placeCard without placing. */
+  cardProblem: (card: TrayCard, homeroomId: string, day: Weekday, slotId: string) => string | null
+  /** Takes a lesson (its whole double, every class of a combined lesson) back to the tray. */
+  unplaceEntry: (entry: PlacedEntry) => void
 
   // Derived
   /**
@@ -491,6 +503,42 @@ export function TimetableDraftProvider({
     return true
   }, [entries, weekFor])
 
+  // ── Manual mode ──────────────────────────────────────────
+
+  const cards = useMemo(
+    () => trayCards(requirements, combinedInput, entries),
+    [requirements, combinedInput, entries],
+  )
+
+  const tryCard = useCallback(
+    (card: TrayCard, homeroomId: string, day: Weekday, slotId: string) =>
+      placeTrayCard(card, homeroomId, day, slotId, { entries, slotClash, weekSlots: (id) => weekFor(id).slots }),
+    [entries, slotClash, weekFor],
+  )
+
+  const placeCard = useCallback(
+    (card: TrayCard, homeroomId: string, day: Weekday, slotId: string): string | null => {
+      const res = tryCard(card, homeroomId, day, slotId)
+      if (!res.ok) return res.reason
+      setEntries(res.entries)
+      return null
+    },
+    [tryCard],
+  )
+
+  const cardProblem = useCallback(
+    (card: TrayCard, homeroomId: string, day: Weekday, slotId: string): string | null => {
+      const res = tryCard(card, homeroomId, day, slotId)
+      return res.ok ? null : res.reason
+    },
+    [tryCard],
+  )
+
+  const unplaceEntry = useCallback(
+    (entry: PlacedEntry) => setEntries((prev) => unplaceFromWeek(prev, entry)),
+    [],
+  )
+
   // ── Cell constraints (time off, class-teacher pins) ──────
   // Every calendar in the workspace toggles these, so the write and the local
   // patch live here rather than being re-implemented per panel.
@@ -660,6 +708,7 @@ export function TimetableDraftProvider({
     constraints, setConstraints, isConstraintOn, toggleConstraintCell,
     timetable, setTimetable, entries, setEntries,
     setCellEntry, clearCellEntry, togglePin, moveEntry,
+    cards, placeCard, cardProblem, unplaceEntry,
     workloads, workloadOf, overloaded,
     weekFor, slotClash, groupName, liveConflicts, allConflicts, cellConflicts,
     blockSpanOf, combinedInfoFor,

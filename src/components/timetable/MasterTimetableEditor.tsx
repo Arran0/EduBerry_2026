@@ -1,7 +1,7 @@
 'use client'
 
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { Pin, Layers, Maximize2, Minimize2, ZoomIn, ZoomOut, Scan, Ban, CalendarClock } from 'lucide-react'
+import { Pin, Layers, Maximize2, Minimize2, ZoomIn, ZoomOut, Scan, Ban, CalendarClock, Hand } from 'lucide-react'
 import { conflictCellKeys } from '@/lib/timetable/generator'
 import { buildConstraintIndex, cellKey, timeOffBlocked } from '@/lib/timetable/constraints'
 import { TIME_OFF_FILL } from './EditableTimetableGrid'
@@ -12,6 +12,9 @@ import type {
 import type { Homeroom } from '@/lib/homerooms'
 import type { UserProfile } from '@/lib/supabase'
 import DraftSlotModal from './draft/DraftSlotModal'
+import ManualTray from './ManualTray'
+import type { TrayCard } from '@/lib/timetable/manual'
+import type { TimetableStaff } from '@/lib/timetable/staff'
 import useBodyScrollLock from '@/hooks/useBodyScrollLock'
 import { BTN_SM, SM_GHOST, SM_DARK, ICON_BTN, FOCUS } from './ui'
 
@@ -34,6 +37,19 @@ interface Props {
   hasOverride?: (homeroomId: string, day: Weekday, slotId: string) => boolean
   /** Opens the by-class timetable focused on this class, when the host offers one. */
   onOpenClass?: (homeroomId: string) => void
+  /** Manual mode: the tray of unplaced periods under the grid (lib/timetable/manual.ts). */
+  manual?: ManualMode
+}
+
+export interface ManualMode {
+  cards: TrayCard[]
+  /** Places a card there, pinned; returns why not, or null. */
+  place: (card: TrayCard, homeroomId: string, day: Weekday, slotId: string) => string | null
+  /** Why a card can't go there, or null. */
+  problem: (card: TrayCard, homeroomId: string, day: Weekday, slotId: string) => string | null
+  /** Takes a lesson back to the tray. */
+  unplace: (entry: PlacedEntry) => void
+  groupName: (groupId: string) => string | undefined
 }
 
 const cellId = (hr: string, day: Weekday, slotId: string) => `${hr}__${day}__${slotId}`
@@ -114,13 +130,29 @@ function shortYear(year: string | null): string | null {
 // clashes and constraints.
 export default function MasterTimetableEditor({
   days, slots, homerooms, entries, subjects, teachers, rooms,
-  unavailability, constraints, homeroomsLite, slotClash, onMove, hasOverride, onOpenClass,
+  unavailability, constraints, homeroomsLite, slotClash, onMove, hasOverride, onOpenClass, manual,
 }: Props) {
   const teachingSlots = useMemo(() => slots.filter((s) => !s.is_break), [slots])
   const dragRef = useRef<PlacedEntry | null>(null)
   const [dragId, setDragId] = useState<string | null>(null)
   const [overCell, setOverCell] = useState<string | null>(null)
   const [open, setOpen] = useState<{ homeroom: Homeroom; day: Weekday; slot: PeriodSlot } | null>(null)
+
+  // ── Manual mode ────────────────────────────────────────────
+  // A card is either dragged (desktop) or picked by a tap and then placed by
+  // tapping a period (phones and tablets, where drag and drop doesn't work).
+  const [manualOn, setManualOn] = useState(false)
+  const [pickedKey, setPickedKey] = useState<string | null>(null)
+  const [draggedCard, setDraggedCard] = useState<TrayCard | null>(null)
+  const [trayMessage, setTrayMessage] = useState<string | null>(null)
+  const pickedCard = manual && pickedKey ? manual.cards.find((c) => c.key === pickedKey) ?? null : null
+  const activeCard = manualOn ? draggedCard ?? pickedCard : null
+  const placeHere = (card: TrayCard, homeroomId: string, day: Weekday, slotId: string) => {
+    if (!manual) return
+    const why = manual.place(card, homeroomId, day, slotId)
+    setTrayMessage(why)
+    if (!why && card.count <= 1) setPickedKey(null)
+  }
 
   // ── Density ────────────────────────────────────────────────
   // "Fit" keeps the entire week inside the viewport width; the +/− buttons
@@ -249,6 +281,22 @@ export default function MasterTimetableEditor({
 
   const slotAt = useMemo(() => new Map(teachingSlots.map((s, i) => [s.id, i])), [teachingSlots])
 
+  // Where the card in hand may go: only its own classes' rows are checked.
+  const freeForCard = useMemo(() => {
+    const free = new Set<string>()
+    if (!activeCard || !manual) return free
+    for (const m of activeCard.members) {
+      for (const day of days) for (const s of teachingSlots) {
+        if (!manual.problem(activeCard, m.homeroomId, day, s.id)) free.add(cellId(m.homeroomId, day, s.id))
+      }
+    }
+    return free
+  }, [activeCard, manual, days, teachingSlots])
+  const cardRows = useMemo(
+    () => new Set(activeCard?.members.map((m) => m.homeroomId) ?? []),
+    [activeCard],
+  )
+
   // Every period a block occupies, so asking "is the next period the same
   // double?" is a lookup. It used to scan every entry, once per lesson drawn —
   // a whole-school week squared on every render.
@@ -271,6 +319,13 @@ export default function MasterTimetableEditor({
   // together — is the draft's business, not the grid's. The grid only says
   // what was dropped where; a refused move leaves everything as it was.
   const handleDrop = (targetHr: string, day: Weekday, slotId: string) => {
+    if (draggedCard) {
+      const card = draggedCard
+      setDraggedCard(null)
+      setOverCell(null)
+      placeHere(card, targetHr, day, slotId)
+      return
+    }
     const dragged = dragRef.current
     dragRef.current = null
     setDragId(null)
@@ -379,14 +434,23 @@ export default function MasterTimetableEditor({
                         }}
                         onDragLeave={() => setOverCell((c) => (c === key ? null : c))}
                         onDrop={() => handleDrop(hr.id, day, slot.id)}
-                        onClick={() => setOpen({ homeroom: hr, day, slot })}
+                        onClick={() => {
+                          if (activeCard) placeHere(activeCard, hr.id, day, slot.id)
+                          else setOpen({ homeroom: hr, day, slot })
+                        }}
                         title={off && cellEntries.length === 0 ? `${hr.name}: kept free` : undefined}
                         className={`border-b border-[#EEEAE1] p-px align-top cursor-pointer ${
                           dayEdge ? 'border-l-2 border-l-[#A1A1AA]' : 'border-l border-l-[#EDEDEF]'
                         } ${
                           isOver
-                            ? 'bg-indigo-100 ring-1 ring-inset ring-indigo-400'
-                            : inConflict
+                            ? activeCard && !freeForCard.has(key)
+                              ? 'bg-rose-100 ring-1 ring-inset ring-rose-400'
+                              : 'bg-indigo-100 ring-1 ring-inset ring-indigo-400'
+                            : activeCard && freeForCard.has(key)
+                              ? 'bg-emerald-50 ring-1 ring-inset ring-emerald-300'
+                              : activeCard && cardRows.has(hr.id)
+                                ? 'bg-[#F4F4F5]'
+                                : inConflict
                               ? 'bg-rose-50'
                               : `group-hover:bg-[#FEFCF3] ${band ? 'bg-[#FCFBF8]' : ''}`
                         }`}
@@ -529,6 +593,16 @@ export default function MasterTimetableEditor({
         {fullscreen ? <Minimize2 size={13} /> : <Maximize2 size={13} />}
         <span className="hidden sm:inline">{fullscreen ? 'Exit full screen' : 'Full screen'}</span>
       </button>
+      {manual && (
+        <button
+          onClick={() => { setManualOn((on) => !on); setPickedKey(null); setTrayMessage(null) }}
+          aria-pressed={manualOn}
+          className={`${BTN_SM} ${manualOn ? SM_DARK : SM_GHOST}`}
+          title="Place lessons by hand from a tray of the periods not yet placed"
+        >
+          <Hand size={13} /> Manual mode
+        </button>
+      )}
       <span className="ml-auto flex items-center gap-3 text-[11.5px] text-slate-400">
         <span className="hidden lg:inline">Drag a lesson to move it · tap to open · red is a clash</span>
         <span className="tabular-nums">{homerooms.length} classes × {days.length * teachingSlots.length} periods</span>
@@ -546,11 +620,35 @@ export default function MasterTimetableEditor({
     />
   )
 
+  const tray = manual && manualOn && (
+    <ManualTray
+      cards={manual.cards}
+      homerooms={homerooms}
+      subjects={subjects}
+      teachers={teachers as TimetableStaff[]}
+      groupName={manual.groupName}
+      classLabel={classLabel}
+      pickedKey={pickedCard ? pickedKey : null}
+      onPick={(key) => { setPickedKey(key); setTrayMessage(null) }}
+      onDragCard={(card) => { setDraggedCard(card); setTrayMessage(null) }}
+      takingBack={!!dragId}
+      onTakeBack={() => {
+        const entry = dragRef.current
+        dragRef.current = null
+        setDragId(null)
+        setOverCell(null)
+        if (entry) { manual.unplace(entry); setTrayMessage(null) }
+      }}
+      message={trayMessage}
+    />
+  )
+
   if (fullscreen) {
     return (
       <div className="fixed inset-0 z-50 bg-[#F7F5F1] p-2 sm:p-3 pb-[max(0.5rem,env(safe-area-inset-bottom))] flex flex-col">
         {toolbar}
         {grid}
+        {tray}
         {modal}
       </div>
     )
@@ -560,6 +658,7 @@ export default function MasterTimetableEditor({
     <div>
       {toolbar}
       {grid}
+      {tray}
       {modal}
     </div>
   )
