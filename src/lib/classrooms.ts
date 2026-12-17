@@ -3,6 +3,8 @@ import { compressImageIfNeeded } from './imageCompression'
 import { fetchPublishedKeys, publicationKey } from './reportCardPublication'
 import { PROFILE_COLUMNS, profileDirectory } from './profileColumns'
 import { classroomTeaches, classroomTeachesFilter } from './classroomClasses'
+import { fetchRollNumbers } from './studentDetails'
+import type { OrderedMember } from './memberOrder'
 
 // --- Types ---
 
@@ -39,6 +41,8 @@ export interface ClassroomMember {
   role: ClassroomMemberRole
   created_at: string
   user?: UserProfile
+  /** The student's roll number, where the member list loaded it. */
+  roll_no?: string | null
 }
 
 export interface ClassroomWithDetails extends Classroom {
@@ -46,6 +50,9 @@ export interface ClassroomWithDetails extends Classroom {
   coordinator?: UserProfile
   creator?: UserProfile
   member_count?: number
+  /** Members who are students: what the Classrooms screens show. Counted in
+   *  Postgres (supabase-migrations/classroom_student_counts.sql). */
+  student_count?: number
 }
 
 export interface ClassroomFolder {
@@ -334,7 +341,7 @@ export async function fetchAllClassrooms(): Promise<Classroom[]> {
 }
 
 /**
- * Member count per classroom, counted in Postgres.
+ * Member and student counts per classroom, counted in Postgres.
  *
  * Deliberately an aggregate RPC rather than selecting the membership rows and
  * counting them here: classroom_members is ~10k rows across a few hundred
@@ -343,7 +350,7 @@ export async function fetchAllClassrooms(): Promise<Classroom[]> {
  * applies (the function is SECURITY INVOKER) — see
  * supabase-migrations/classroom_member_counts_rpc.sql.
  */
-async function fetchMemberCounts(classroomIds: string[]): Promise<Record<string, number>> {
+async function fetchMemberCounts(classroomIds: string[]): Promise<Record<string, { members: number; students: number }>> {
   if (classroomIds.length === 0) return {}
   const { data, error } = await supabase.rpc('classroom_member_counts', {
     p_classroom_ids: classroomIds,
@@ -352,9 +359,9 @@ async function fetchMemberCounts(classroomIds: string[]): Promise<Record<string,
     console.error('Failed to count classroom members:', error.message)
     return {}
   }
-  const counts: Record<string, number> = {}
-  for (const row of (data ?? []) as { classroom_id: string; member_count: number }[]) {
-    counts[row.classroom_id] = row.member_count
+  const counts: Record<string, { members: number; students: number }> = {}
+  for (const row of (data ?? []) as { classroom_id: string; member_count: number; student_count: number }[]) {
+    counts[row.classroom_id] = { members: row.member_count, students: row.student_count ?? 0 }
   }
   return counts
 }
@@ -392,7 +399,7 @@ export async function fetchClassroomsForUser(
 
     // Skip member-count query when a preview limit is set (saves a full-table scan)
     if (limit || !withMemberCount) {
-      return (data ?? []).map((c: Classroom) => ({ ...c, members: [], member_count: 0 }))
+      return (data ?? []).map((c: Classroom) => ({ ...c, members: [], member_count: 0, student_count: 0 }))
     }
 
     const countMap = await fetchMemberCounts((data ?? []).map((c: Classroom) => c.id))
@@ -400,7 +407,8 @@ export async function fetchClassroomsForUser(
     return (data ?? []).map((c: Classroom) => ({
       ...c,
       members: [],
-      member_count: countMap[c.id] || 0,
+      member_count: countMap[c.id]?.members ?? 0,
+      student_count: countMap[c.id]?.students ?? 0,
     }))
   }
 
@@ -435,7 +443,7 @@ export async function fetchClassroomsForUser(
   }
 
   if (limit || !withMemberCount) {
-    return (data ?? []).map((c: Classroom) => ({ ...c, members: [], member_count: 0 }))
+    return (data ?? []).map((c: Classroom) => ({ ...c, members: [], member_count: 0, student_count: 0 }))
   }
 
   // Member counts only for the returned classroom IDs
@@ -444,15 +452,17 @@ export async function fetchClassroomsForUser(
   return (data ?? []).map((c: Classroom) => ({
     ...c,
     members: [],
-    member_count: countMap[c.id] || 0,
+    member_count: countMap[c.id]?.members ?? 0,
+    student_count: countMap[c.id]?.students ?? 0,
   }))
 }
 
 export async function fetchClassroomById(classroomId: string): Promise<ClassroomWithDetails | null> {
-  // Fetch classroom metadata and member list in parallel
-  const [{ data, error }, { data: members }] = await Promise.all([
+  // Fetch classroom metadata, member list and counts in parallel
+  const [{ data, error }, { data: members }, counts] = await Promise.all([
     supabase.from('classrooms').select('*').eq('id', classroomId).single(),
     supabase.from('classroom_members').select('*').eq('classroom_id', classroomId),
+    fetchMemberCounts([classroomId]),
   ])
 
   if (error || !data) {
@@ -461,13 +471,18 @@ export async function fetchClassroomById(classroomId: string): Promise<Classroom
   }
 
   const memberUserIds = (members ?? []).map((m: ClassroomMember) => m.user_id)
+  const studentIds = (members ?? [])
+    .filter((m: ClassroomMember) => m.role === 'student')
+    .map((m: ClassroomMember) => m.user_id)
   let profiles: UserProfile[] = []
+  let rollNos: Record<string, string> = {}
   if (memberUserIds.length > 0) {
-    const { data: profilesData } = await supabase
-      .from('profiles')
-      .select(PROFILE_COLUMNS)
-      .in('id', memberUserIds)
+    const [{ data: profilesData }, rolls] = await Promise.all([
+      supabase.from('profiles').select(PROFILE_COLUMNS).in('id', memberUserIds),
+      fetchRollNumbers(studentIds),
+    ])
     profiles = (profilesData ?? []) as UserProfile[]
+    rollNos = rolls
   }
 
   const profileMap = new Map(profiles.map((p) => [p.id, p]))
@@ -475,13 +490,15 @@ export async function fetchClassroomById(classroomId: string): Promise<Classroom
   const enrichedMembers = (members ?? []).map((m: ClassroomMember) => ({
     ...m,
     user: profileMap.get(m.user_id) || undefined,
+    roll_no: rollNos[m.user_id] ?? null,
   }))
 
   return {
     ...data,
     members: enrichedMembers,
     coordinator: data.coordinator_id ? profileMap.get(data.coordinator_id) : undefined,
-    member_count: enrichedMembers.length,
+    member_count: counts[classroomId]?.members ?? enrichedMembers.length,
+    student_count: counts[classroomId]?.students ?? 0,
   } as ClassroomWithDetails
 }
 
@@ -2741,6 +2758,7 @@ export async function fetchClassroomManagerPage(
   const raw = (data ?? []) as {
     classroom: Classroom
     member_count: number
+    student_count: number
     is_closed: boolean
     active_total: number
     closed_total: number
@@ -2749,11 +2767,18 @@ export async function fetchClassroomManagerPage(
   const closedTotal = raw[0]?.closed_total ?? 0
   return {
     rows: raw.map(r => ({
-      classroom: { ...r.classroom, members: [], member_count: r.member_count },
+      classroom: { ...r.classroom, members: [], member_count: r.member_count, student_count: r.student_count ?? 0 },
       closed: r.is_closed,
     })),
     activeTotal,
     closedTotal,
     total: activeTotal + closedTotal,
   }
+}
+
+/** How a classroom member sorts in a member list (src/lib/memberOrder.ts):
+ *  by the person's own role, since a smart board or a coordinator joins at
+ *  teacher level and its membership role says nothing about what it is. */
+export function describeClassroomMember(m: ClassroomMember): OrderedMember {
+  return { role: m.user?.role ?? m.role, name: m.user?.full_name ?? '', rollNo: m.roll_no }
 }

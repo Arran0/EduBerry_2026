@@ -1,6 +1,8 @@
 import { supabase, UserProfile } from './supabase'
 import { enrolClassTeacherInMatchingClassrooms } from './homeroomClassTeachers'
 import { profileDirectory } from './profileColumns'
+import { fetchRollNumbers } from './studentDetails'
+import type { OrderedMember } from './memberOrder'
 
 // ============================================
 // Types
@@ -54,6 +56,30 @@ export interface HomeroomMember {
   student_id: string
   created_at: string
   student?: UserProfile
+  /** The student's roll number, loaded with the roll. */
+  roll_no?: string | null
+}
+
+/** How a homeroom member sorts in the roll (src/lib/memberOrder.ts). */
+export function describeHomeroomMember(m: HomeroomMember): OrderedMember {
+  return { role: m.student?.role ?? 'student', name: m.student?.full_name ?? '', rollNo: m.roll_no }
+}
+
+/** Students on each homeroom's roll, counted in Postgres
+ *  (supabase-migrations/classroom_student_counts.sql). Homerooms with none are left
+ *  out. */
+export async function fetchHomeroomStudentCounts(homeroomIds: string[]): Promise<Record<string, number>> {
+  if (homeroomIds.length === 0) return {}
+  const { data, error } = await supabase.rpc('homeroom_student_counts', { p_homeroom_ids: homeroomIds })
+  if (error) {
+    console.error('fetchHomeroomStudentCounts error:', error.message)
+    return {}
+  }
+  const counts: Record<string, number> = {}
+  for (const row of (data ?? []) as { homeroom_id: string; student_count: number }[]) {
+    counts[row.homeroom_id] = row.student_count
+  }
+  return counts
 }
 
 export interface HomeroomWithMembers extends Homeroom {
@@ -157,9 +183,11 @@ export async function fetchHomeroomWithMembers(homeroomId: string): Promise<Home
     return { ...homeroom, members: [] }
   }
 
+  const rollNos = await fetchRollNumbers((members ?? []).map(m => m.student_id as string))
   const normalizedMembers: HomeroomMember[] = (members ?? []).map(m => ({
     ...m,
     student: Array.isArray(m.student) ? m.student[0] as UserProfile : m.student as UserProfile | undefined,
+    roll_no: rollNos[m.student_id] ?? null,
   }))
   return { ...homeroom, members: normalizedMembers }
 }

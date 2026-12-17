@@ -23,6 +23,7 @@ import {
 import {
   fetchClassroomById,
   ClassroomWithDetails,
+  describeClassroomMember,
   isClassroomClosed,
   uploadClassroomImage,
 } from '@/lib/classrooms'
@@ -30,7 +31,8 @@ import { recordClassroomVisit } from '@/lib/classroomVisits'
 import { safeSrc } from '@/lib/safeUrl'
 import { hexToLuminance, sampleImageLuminance } from '@/lib/luminance'
 import { pickClassroomPalette, classroomGradient, classroomLogoGradient } from '@/lib/classroomPalette'
-import { isStaffRole, UserRole } from '@/lib/supabase'
+import { getDisplayRole, isStaffRole, UserRole } from '@/lib/supabase'
+import GroupedMemberList from '@/components/GroupedMemberList'
 import Avatar from '@/components/Avatar'
 import ModalShell from '@/components/ui/ModalShell'
 import {
@@ -432,7 +434,7 @@ function ClassroomDetailPageContent() {
                         onClick={() => setShowMembersModal(true)}
                         className="inline-flex items-center gap-1 font-semibold underline-offset-2 hover:underline"
                       >
-                        <Users size={12} /> {classroom.member_count || 0} members
+                        <Users size={12} /> {classroom.student_count ?? 0} {classroom.student_count === 1 ? 'student' : 'students'}
                       </button>
                       {classroom.start_date && (
                         <span className="hidden sm:inline-flex items-center gap-1">
@@ -538,7 +540,7 @@ function ClassroomDetailPageContent() {
                 <ModalShell
                   onClose={() => setShowMembersModal(false)}
                   title="Members"
-                  subtitle={`${classroom.members.length} ${classroom.members.length === 1 ? 'person' : 'people'} in this classroom`}
+                  subtitle={`${classroom.student_count ?? 0} ${classroom.student_count === 1 ? 'student' : 'students'} · ${classroom.members.length} ${classroom.members.length === 1 ? 'person' : 'people'} in all`}
                   icon={<Users size={16} />}
                   iconClassName="bg-cyan-100 text-cyan-600"
                   bodyClassName="!px-2 !py-2 space-y-0.5"
@@ -546,22 +548,31 @@ function ClassroomDetailPageContent() {
                   {classroom.members.length === 0 ? (
                     <p className="text-sm text-slate-500 text-center py-8">No members yet</p>
                   ) : (
-                    classroom.members.map(member => (
-                      <div key={member.id} className="flex items-center gap-3 py-2 px-2 rounded-2xl hover:bg-slate-50 active:bg-slate-100 transition-colors">
+                    <GroupedMemberList
+                      members={classroom.members}
+                      describe={describeClassroomMember}
+                      keyOf={m => m.id}
+                      headingClassName="px-2 pt-2 pb-1 text-[11px] font-semibold uppercase tracking-wider text-slate-500"
+                      renderRow={member => (
+                      <div className="flex items-center gap-3 py-2 px-2 rounded-2xl hover:bg-slate-50 active:bg-slate-100 transition-colors">
                         <Avatar avatarUrl={member.user?.avatar_url} name={member.user?.full_name} size={34} userId={member.user?.id} />
                         <div className="flex-1 min-w-0">
                           <p className="text-sm font-semibold text-slate-800 break-words">{member.user?.full_name || 'Unknown'}</p>
-                          <p className="text-xs text-slate-500 break-all">{member.user?.email}</p>
+                          <p className="text-xs text-slate-500 break-all">
+                            {member.roll_no && <span className="tabular-nums">Roll {member.roll_no} · </span>}
+                            {member.user?.email}
+                          </p>
                         </div>
                         <span className={`text-xs px-2.5 py-1 rounded-full font-semibold capitalize flex-shrink-0 ${
-                          member.role === 'teacher'
-                            ? 'bg-indigo-50 text-indigo-700'
-                            : 'bg-slate-100 text-slate-600'
+                          (member.user?.role ?? member.role) === 'student'
+                            ? 'bg-slate-100 text-slate-600'
+                            : 'bg-indigo-50 text-indigo-700'
                         }`}>
-                          {member.role}
+                          {member.user ? getDisplayRole(member.user) : member.role}
                         </span>
                       </div>
-                    ))
+                      )}
+                    />
                   )}
                 </ModalShell>
               )}

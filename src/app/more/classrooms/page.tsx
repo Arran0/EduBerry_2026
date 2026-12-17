@@ -23,8 +23,9 @@ import { CLASSROOMS_BANNER_DEFAULT } from '@/lib/pageConfig'
 import { classKey, classKeyLabel, classroomClassKeys, parseClassKey, parseClassList } from '@/lib/classroomClasses'
 import { classroomYearCode, fetchClassStudentIds, homeroomYearCode, loadAcademicYears } from '@/lib/classroomHomerooms'
 import { normalizeYearCode } from '@/lib/academicYear'
-import { ClassroomMember, ClassroomWithDetails, fetchClassroomManagerPage, createClassroom, updateClassroom, fetchClassroomById, addMemberByEmail, removeClassroomMember, deleteClassroom, isClassroomClosed } from '@/lib/classrooms'
+import { ClassroomMember, ClassroomWithDetails, describeClassroomMember, fetchClassroomManagerPage, createClassroom, updateClassroom, fetchClassroomById, addMemberByEmail, removeClassroomMember, deleteClassroom, isClassroomClosed } from '@/lib/classrooms'
 import { supabase } from '@/lib/supabase'
+import GroupedMemberList from '@/components/GroupedMemberList'
 import { useServerPagedList } from '@/hooks/useServerPagedList'
 import useDebounce from '@/hooks/useDebounce'
 import { profileDirectory } from '@/lib/profileColumns'
@@ -421,7 +422,7 @@ export default function ClassroomManagerPage() {
                 <span className="flex-1">Classroom</span>
                 <span className="w-32 flex-shrink-0">Subject</span>
                 <span className="w-16 flex-shrink-0">Year</span>
-                <span className="w-20 flex-shrink-0">Members</span>
+                <span className="w-20 flex-shrink-0">Students</span>
                 <span className="w-32 text-right flex-shrink-0">Actions</span>
               </div>
 
@@ -634,7 +635,7 @@ function ClassroomListSkeleton({ isAdmin, rows = 8 }: { isAdmin: boolean; rows?:
         <span className="flex-1">Classroom</span>
         <span className="w-32 flex-shrink-0">Subject</span>
         <span className="w-16 flex-shrink-0">Year</span>
-        <span className="w-20 flex-shrink-0">Members</span>
+        <span className="w-20 flex-shrink-0">Students</span>
         <span className="w-32 text-right flex-shrink-0">Actions</span>
       </div>
       {Array.from({ length: rows }).map((_, i) => {
@@ -749,6 +750,8 @@ function BoardRowsSkeleton({ rows, linked, label }: { rows: number; linked: bool
 
 // ── Helpers ──
 
+const studentLabel = (n: number) => `${n} ${n === 1 ? 'student' : 'students'}`
+
 const ROLE_BADGE: Record<string, string> = {
   admin:       'bg-rose-50 text-rose-700 border-rose-200',
   principal:   'bg-violet-50 text-violet-700 border-violet-200',
@@ -784,6 +787,10 @@ function ClassroomRow({
     ? `${parseInt(classroom.start_date.split('-')[0])}-${String(parseInt(classroom.start_date.split('-')[0]) + 1).slice(-2)}`
     : ''
 
+  // Fresh from the open roster once it has loaded, so adding or removing a
+  // student shows at once.
+  const studentCount = expandedDetails?.student_count ?? classroom.student_count ?? 0
+
   const boards = useMemo(
     () => (expandedDetails?.members ?? []).filter(m => m.user?.role === 'smartboard'),
     [expandedDetails],
@@ -811,7 +818,7 @@ function ClassroomRow({
           <p className="sm:hidden flex flex-wrap gap-x-2.5 text-[11px] leading-snug text-[#71717A] mt-0.5">
             {classroom.subject && <span className="inline-flex items-center gap-1"><Tag size={10} />{classroom.subject}</span>}
             {academicYear && <span>{academicYear}</span>}
-            <span>{classroom.member_count ?? 0} members</span>
+            <span>{studentLabel(studentCount)}</span>
           </p>
         </div>
 
@@ -820,7 +827,7 @@ function ClassroomRow({
         </span>
         <span className="hidden sm:block text-xs text-[#71717A] w-16 flex-shrink-0 tabular-nums">{academicYear}</span>
         <span className="hidden sm:block text-xs text-[#71717A] w-20 flex-shrink-0 tabular-nums">
-          {classroom.member_count ?? 0}
+          {studentCount}
         </span>
 
         {/* Actions */}
@@ -911,13 +918,20 @@ function ClassroomRow({
                       ) : expandedDetails.members.length === 0 ? (
                         <p className="text-sm text-[#71717A] px-3 py-3">No members yet</p>
                       ) : (
-                        expandedDetails.members.map(member => (
-                          <div key={member.id} className="flex items-center justify-between py-1.5 px-3 rounded-lg bg-white border border-[#E4E4E7] hover:bg-[#EBEBEB] transition-colors">
+                        <GroupedMemberList
+                          members={expandedDetails.members}
+                          describe={describeClassroomMember}
+                          keyOf={m => m.id}
+                          renderRow={member => (
+                          <div className="flex items-center justify-between py-1.5 px-3 rounded-lg bg-white border border-[#E4E4E7] hover:bg-[#EBEBEB] transition-colors">
                             <div className="flex items-center gap-3 min-w-0">
                               <Avatar avatarUrl={member.user?.avatar_url} name={member.user?.full_name} size={26} userId={member.user?.id} profileSeed={member.user} />
                               <div className="min-w-0">
                                 <p className="break-words text-[13px] font-medium leading-tight text-[#18181B]">{member.user?.full_name || 'Unknown'}</p>
-                                <p className="break-all text-[11px] leading-tight text-[#71717A]">{member.user?.email}</p>
+                                <p className="break-all text-[11px] leading-tight text-[#71717A]">
+                                  {member.roll_no && <span className="tabular-nums">Roll {member.roll_no} · </span>}
+                                  {member.user?.email}
+                                </p>
                               </div>
                               {/* The person's own label — their admin-set display_role
                                   ("HM") when they have one, else the standard name for
@@ -934,7 +948,8 @@ function ClassroomRow({
                               </button>
                             )}
                           </div>
-                        ))
+                          )}
+                        />
                       )}
                     </div>
                   </motion.div>
