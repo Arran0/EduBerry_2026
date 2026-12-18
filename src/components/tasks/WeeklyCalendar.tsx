@@ -632,7 +632,12 @@ export default function WeeklyCalendar({
         />
       )}
 
-      <section className="tk-card overflow-hidden">
+      {/* While another person's week (or another week) is on its way, the one
+          on screen stays and dims, rather than blinking out. */}
+      <section
+        className="tk-card overflow-hidden transition-opacity duration-300"
+        style={{ opacity: !loading && tasksKey !== weekKey ? 0.55 : 1 }}
+      >
         {/* ── Period × day grid, from the active Timetable's periods ─────────── */}
         {loading ? (
           <CalendarSkeleton />

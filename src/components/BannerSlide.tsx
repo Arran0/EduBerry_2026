@@ -37,6 +37,12 @@ interface BannerSlideProps {
   slideIn?: boolean
   /** A slower entrance for a page that asks for one (the attendance apps). */
   durationMs?: number
+  /** How much of the banner is still hidden when the slide starts (1 = all
+   *  of it). Less means the page under it starts lower and travels less,
+   *  still attached to the banner. */
+  from?: number
+  /** The entrance's curve, when a page wants a gentler one. */
+  easing?: string
 }
 
 /**
@@ -49,7 +55,7 @@ interface BannerSlideProps {
  * height 0 on a spring, pushing the page down and bouncing; then (briefly) the
  * banner slid inside its own box while the page stood still beneath it.
  */
-const BannerSlide = forwardRef<HTMLDivElement, BannerSlideProps>(function BannerSlide({ children, className = '', slideIn = true, durationMs }, ref) {
+const BannerSlide = forwardRef<HTMLDivElement, BannerSlideProps>(function BannerSlide({ children, className = '', slideIn = true, durationMs, from = 1, easing }, ref) {
   const box = useRef<HTMLDivElement>(null)
   useImperativeHandle(ref, () => box.current as HTMLDivElement)
   const reduceMotion = useReducedMotion()
@@ -57,8 +63,8 @@ const BannerSlide = forwardRef<HTMLDivElement, BannerSlideProps>(function Banner
   useLayoutEffect(() => {
     const el = box.current
     if (!el || !slideIn || reduceMotion) return
-    const timing = durationMs ? { ...BANNER_SLIDE_IN, durationMs } : BANNER_SLIDE_IN
-    const anims = slide(bannerAndPage(el), -el.offsetHeight, 0, timing)
+    const timing = { durationMs: durationMs ?? BANNER_SLIDE_IN.durationMs, easing: easing ?? BANNER_SLIDE_IN.easing }
+    const anims = slide(bannerAndPage(el), -el.offsetHeight * from, 0, timing)
     return () => anims.forEach(a => a.cancel())
     // Once, on arrival: later changes to the banner do not replay it.
     // eslint-disable-next-line react-hooks/exhaustive-deps

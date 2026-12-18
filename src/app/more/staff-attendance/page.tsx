@@ -64,7 +64,8 @@ const AllStaffAttendanceReport = dynamic(() => import('@/components/attendance/A
 })
 // The whole Staff OD / Leave app, hosted here in a popup. Loaded on demand —
 // its lists and form are dead weight until someone opens it.
-const StaffLeaveModal = dynamic(() => import('@/components/leave/StaffLeaveModal'), {
+const loadStaffLeaveModal = () => import('@/components/leave/StaffLeaveModal')
+const StaffLeaveModal = dynamic(loadStaffLeaveModal, {
   ssr: false,
   // Covers the gap while the chunk arrives, so the button feels like it fired.
   loading: () => (
@@ -105,6 +106,14 @@ const MAX_W = 'max-w-7xl'
 
 export default function StaffAttendancePage() {
   const { user, profile } = useAuth()
+
+  // The OD / Leave popup's code (its workspace and skeleton), fetched once
+  // the page has settled, so the popup opens straight to its skeleton.
+  useEffect(() => {
+    const t = window.setTimeout(() => { loadStaffLeaveModal() }, 1500)
+    return () => window.clearTimeout(t)
+  }, [])
+
   const isAdmin = profile?.role === 'admin'
   const isPrincipal = profile?.role === 'principal'
   const isCoordinator = profile?.role === 'coordinator'
@@ -245,8 +254,11 @@ export default function StaffAttendancePage() {
     <ProtectedLayout staffOnly>
       <div data-page-theme="staff-attendance">
         <PageBanner
-          // The attendance apps open with a slower, calmer banner (the founder, 18 Dec).
+          // The attendance apps open with a slower, calmer banner that starts
+          // half shown, so the skeletons under it start low and travel with it
+          // (the founder, 18 Dec).
           slideMs={2400}
+          gentleSlide
           settingKey="staff_attendance_banner"
           defaultBanner={STAFF_ATTENDANCE_BANNER_DEFAULT}
           icon={<UserCheck size={28} className="text-white" />}

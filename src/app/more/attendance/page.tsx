@@ -20,7 +20,8 @@ const StaffAttendanceDashboard = lazy(() => import('@/components/attendance/Staf
 const AttendanceCalendar       = dynamic(() => import('@/components/attendance/AttendanceCalendar'), { loading: () => <CalendarSkeleton /> })
 // The whole Student OD / Leave app, hosted here in a popup. Loaded on demand —
 // its lists and form are dead weight until someone opens it.
-const StudentLeaveModal = dynamic(() => import('@/components/leave/StudentLeaveModal'), {
+const loadStudentLeaveModal = () => import('@/components/leave/StudentLeaveModal')
+const StudentLeaveModal = dynamic(loadStudentLeaveModal, {
   ssr: false,
   // Covers the gap while the chunk arrives, so the button feels like it fired.
   // A plain dim, like the popup it stands in for — no backdrop-filter.
@@ -1612,6 +1613,13 @@ export default function AttendancePage() {
 
   // Leave lives in a popup on this page rather than behind its own home-page
   // icon: attendance and the leave that explains it are the same errand.
+  // The OD / Leave popup's code (its workspace and skeleton), fetched once
+  // the page has settled, so the popup opens straight to its skeleton.
+  useEffect(() => {
+    const t = window.setTimeout(() => { loadStudentLeaveModal() }, 1500)
+    return () => window.clearTimeout(t)
+  }, [])
+
   const leaveHost: LeaveHost = React.useMemo(() => ({
     openApplication: (app: LeaveApplicationWithDetails) => setLeavePopup({ appId: app.id }),
     openNewApplication: (date: string) => setLeavePopup({ newDate: date }),
@@ -1629,8 +1637,11 @@ export default function AttendancePage() {
     <ProtectedLayout>
       <div data-page-theme="student-attendance">
         <PageBanner
-          // The attendance apps open with a slower, calmer banner (the founder, 18 Dec).
+          // The attendance apps open with a slower, calmer banner that starts
+          // half shown, so the skeletons under it start low and travel with it
+          // (the founder, 18 Dec).
           slideMs={2400}
+          gentleSlide
           settingKey="attendance_banner"
           defaultBanner={ATTENDANCE_BANNER_DEFAULT}
           icon={<ClipboardList size={24} className="text-white" />}

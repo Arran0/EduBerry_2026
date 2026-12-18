@@ -30,9 +30,12 @@ import VerificationAlerts from '@/components/tasks/VerificationAlerts'
 // from its own module (see teamAnalyticsCache) so hovering the tab can warm the
 // cache without pulling the component's code in first.
 const TabLoading = () => <div className="flex justify-center py-16"><div className="spinner" /></div>
-const TaskAnalytics = dynamic(() => import('@/components/tasks/TaskAnalytics'), { loading: TabLoading })
-const ProjectsList  = dynamic(() => import('@/components/tasks/ProjectsList'), { loading: TabLoading })
-const TeamAnalytics = dynamic(() => import('@/components/tasks/TeamAnalytics'), { loading: TabLoading })
+const loadTaskAnalytics = () => import('@/components/tasks/TaskAnalytics')
+const loadProjectsList  = () => import('@/components/tasks/ProjectsList')
+const loadTeamAnalytics = () => import('@/components/tasks/TeamAnalytics')
+const TaskAnalytics = dynamic(loadTaskAnalytics, { loading: TabLoading })
+const ProjectsList  = dynamic(loadProjectsList, { loading: TabLoading })
+const TeamAnalytics = dynamic(loadTeamAnalytics, { loading: TabLoading })
 import { prefetchTeamAnalytics } from '@/lib/teamAnalyticsCache'
 import { fetchActiveProjectCount } from '@/lib/projects'
 import {
@@ -130,6 +133,13 @@ function TasksPageContent() {
   const canAssignToOthers  = profile ? ['coordinator', 'principal', 'admin'].includes(profile.role) : false
   const canCheck           = profile ? ['coordinator', 'principal', 'admin'].includes(profile.role) : false
   const isAdmin            = profile?.role === 'admin'
+
+  // The other tabs' code, fetched once the page has settled, so opening one
+  // shows its own skeleton at once instead of a spinner while it downloads.
+  useEffect(() => {
+    const t = window.setTimeout(() => { loadTaskAnalytics(); loadProjectsList(); loadTeamAnalytics() }, 1200)
+    return () => window.clearTimeout(t)
+  }, [])
 
   const { markAllRead } = useTaskNotifications(user?.id ?? null)
   useEffect(() => { markAllRead() }, [markAllRead])
@@ -501,8 +511,11 @@ function TasksPageContent() {
         </div>
 
         {/* Tab content */}
+        {/* Keyed by the tab only: switching the person above the calendar
+            keeps it on screen (it dims until their week arrives) instead of
+            remounting it, which blanked it back to its skeleton. */}
         <motion.div
-          key={`${activeTab}-${viewingUserId}`}
+          key={activeTab}
           initial={{ opacity: 0, y: 8 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.18 }}
