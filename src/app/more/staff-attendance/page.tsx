@@ -245,6 +245,8 @@ export default function StaffAttendancePage() {
     <ProtectedLayout staffOnly>
       <div data-page-theme="staff-attendance">
         <PageBanner
+          // The attendance apps open with a slower, calmer banner (the founder, 18 Dec).
+          slideMs={2400}
           settingKey="staff_attendance_banner"
           defaultBanner={STAFF_ATTENDANCE_BANNER_DEFAULT}
           icon={<UserCheck size={28} className="text-white" />}

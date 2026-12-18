@@ -1014,7 +1014,8 @@ export async function uploadTaskAttachment(file: File, taskId: string, userId: s
  *   excluding principals/admins — teams auto-add every principal/admin as a
  *   member, but a coordinator should never see their superiors here
  * - Principal: all teachers + coordinators (all teams) — never admins
- * - Admin: all teachers + coordinators + principals (everyone)
+ * - Admin: everyone on staff, other admins included, so an admin can give a
+ *   task to, and open the calendar of, another admin or the principal
  *
  * NEVER includes the current user (no duplicates)
  */
@@ -1023,7 +1024,7 @@ export async function fetchTeamMembers(userId: string, userRole: UserRole): Prom
     const { data, error } = await supabase
       .from('profiles')
       .select(ASSIGNEE_PROFILE_COLUMNS)
-      .in('role', ['teacher', 'coordinator', 'principal'])
+      .in('role', ['teacher', 'coordinator', 'principal', 'admin'])
       .neq('id', userId)
       .order('full_name')
 

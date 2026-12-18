@@ -5,7 +5,7 @@ import { AnimatePresence } from 'framer-motion'
 import Link from 'next/link'
 import { Plus, ChevronRight, Users, Bus, Trash2, CalendarRange } from 'lucide-react'
 import NewCycleForm from '@/components/salary/NewCycleForm'
-import { SmoothHeight } from '@/components/ui/Grow'
+import { SmoothHeight, SkeletonSized } from '@/components/ui/Grow'
 import { List, ListHead, Col, CELL } from '@/components/fees/shell'
 import {
   SheetSkeleton, SearchField, Note, Btn, Chip, ConfirmModal, Deck, SX,
@@ -126,12 +126,12 @@ export default function PayCyclesSection() {
           {loading ? (
             <SheetSkeleton rows={4} />
           ) : <div className="animate-fade-in">{cycles.length === 0 ? (
-            <div className="px-4 py-9 text-center">
+            <SkeletonSized className="px-4 py-9 text-center">
               <p className="text-[13px] text-slate-500 max-w-sm mx-auto mb-3 leading-relaxed">
                 No pay cycles yet. Set base salaries first, then run a month.
               </p>
               <Btn tone="dark" onClick={() => setShowNew(true)} className="mx-auto"><Plus size={14} /> New cycle</Btn>
-            </div>
+            </SkeletonSized>
           ) : visible.length === 0 ? (
             <Note>No cycle matches &quot;{search}&quot;.</Note>
           ) : visible.map(c => {

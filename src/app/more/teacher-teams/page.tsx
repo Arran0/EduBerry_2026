@@ -19,7 +19,7 @@ import {
 } from '@/lib/teams'
 import { getDisplayRole } from '@/lib/supabase'
 import { useInfiniteScroll } from '@/hooks/useInfiniteScroll'
-import { SmoothHeight, GrowIn } from '@/components/ui/Grow'
+import { SmoothHeight, GrowIn, SkeletonSized } from '@/components/ui/Grow'
 
 const containerVariants = {
   hidden: { opacity: 0 },
@@ -320,7 +320,7 @@ export default function TeacherTeamsPage() {
           {loading ? (
             <TeamListSkeleton rows={Math.min(12, activeTeams.length || 8)} />
           ) : teams.length === 0 ? (
-            <div className={`${LIST_CARD} p-12 text-center animate-fade-in`}>
+            <SkeletonSized className={`${LIST_CARD} p-12 text-center animate-fade-in`}>
               <Users size={36} className="text-[#D4D4D8] mx-auto mb-3" />
               <p className="text-sm font-semibold text-[#18181B] mb-1">No Teams Yet</p>
               <p className="text-sm text-[#71717A] mb-5">Create your first teacher team to get started.</p>
@@ -329,7 +329,7 @@ export default function TeacherTeamsPage() {
                   <Plus size={14} /> Create Team
                 </button>
               )}
-            </div>
+            </SkeletonSized>
           ) : filteredTeams.length === 0 && activeTeams.length > 0 ? (
             <div className="bg-white border border-[#E4E4E7] shadow-[0_1px_2px_rgba(24,24,27,.04),0_14px_30px_-24px_rgba(24,24,27,.35)] p-10 text-center">
               <p className="text-sm text-[#71717A]">No teams match &ldquo;{teamSearch}&rdquo;</p>

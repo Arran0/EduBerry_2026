@@ -23,7 +23,7 @@ import { ADMIN, fmtDay, inr } from '@/components/fees/ui'
 import { CELL, Col, Empty, List, ListHead, Notice, Row } from '@/components/fees/shell'
 import { DocNo, FeeDeck, FilterMenu, ResetChip } from '@/components/fees/glass'
 import { DeckSkeleton, ListSkeleton } from '@/components/fees/skeletons'
-import { GrowIn } from '@/components/ui/Grow'
+import { GrowIn, SkeletonSized } from '@/components/ui/Grow'
 import NoAccess from '@/components/fees/NoAccess'
 import BillSheet, { BillChips } from '@/components/fees/BillSheet'
 import { gradeLabel } from '@/lib/grades'
@@ -259,7 +259,7 @@ export default function BillsSection({ filters, onFiltersChange, onChanged, onRe
         {loading && !data ? (
           <ListSkeleton className="!mx-0 sm:!mx-0 max-sm:!border-x" />
         ) : !data || data.rows.length === 0 ? (
-          <div className="fx-card animate-fade-in">
+          <SkeletonSized className="fx-card animate-fade-in">
             <Empty>
               {isDefault
                 ? 'Nothing has been paid against a bill today yet.'
@@ -276,7 +276,7 @@ export default function BillsSection({ filters, onFiltersChange, onChanged, onRe
                 <CircleDollarSign size={14} /> Every bill still owed
               </button>
             </div>
-          </div>
+          </SkeletonSized>
         ) : (
           <List className="!mx-0 sm:!mx-0 max-sm:!border-x animate-fade-in">
             <ListHead cols={BILL_COLS}>

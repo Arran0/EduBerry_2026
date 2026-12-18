@@ -50,6 +50,8 @@ interface PageBannerProps {
   /** Size the banner exactly like the Announcements banner: pt-5 pb-6, the
    *  same display headline, and the subtitle kept on phones. */
   announcementRhythm?: boolean
+  /** How long the banner takes to slide in, when a page wants it slower. */
+  slideMs?: number
 }
 
 export default function PageBanner({
@@ -69,6 +71,7 @@ export default function PageBanner({
   onBannerChange,
   onEditingChange,
   announcementRhythm = false,
+  slideMs,
 }: PageBannerProps) {
   // Painted from the settings cache on the first frame (warmApp fills it, and
   // the image, before the page is first opened); the fetch below corrects it.
@@ -144,7 +147,7 @@ export default function PageBanner({
     : { backgroundImage: `${BANNER_TEXTURE_URI}, linear-gradient(140deg, ${activeCfg.gradFrom} 0%, ${activeCfg.gradTo} 100%)`, backgroundSize: '180px, auto', backgroundBlendMode: 'soft-light' }
 
   return (
-    <BannerSlide key={settingKey} className={editingBanner ? 'z-30' : ''}>
+    <BannerSlide key={settingKey} className={editingBanner ? 'z-30' : ''} durationMs={slideMs}>
           <div
             className={`relative overflow-hidden${elevated ? ' sheen sheen-animate' : ''}`}
             style={bannerStyle}

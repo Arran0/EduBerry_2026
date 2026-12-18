@@ -19,7 +19,7 @@ import {
 } from 'lucide-react'
 import Avatar from '@/components/Avatar'
 import { IconChip, Btn, shortDate } from './ui'
-import { SmoothHeight } from '@/components/ui/Grow'
+import { SmoothHeight, SkeletonSized } from '@/components/ui/Grow'
 
 // Both popups load the first time they open.
 const ProjectCard = dynamic(() => import('./ProjectCard'))
@@ -322,7 +322,7 @@ export default function ProjectsList({
       {loading ? (
         <ProjectsSkeleton />
       ) : projects.length === 0 ? (
-        <div className="tk-card p-8 text-center animate-fade-in">
+        <SkeletonSized className="tk-card p-8 text-center animate-fade-in">
           <FolderKanban size={32} className="text-amber-300 mx-auto mb-2.5" />
           <p className="text-slate-500 text-sm">No projects yet.</p>
           {canEdit && (
@@ -333,7 +333,7 @@ export default function ProjectsList({
               Create your first project
             </button>
           )}
-        </div>
+        </SkeletonSized>
       ) : (
         <div className="space-y-4 animate-fade-in">
           {/* Active Projects */}

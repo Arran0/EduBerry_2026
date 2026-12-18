@@ -12,7 +12,7 @@ import { fetchMarksForStudent, StudentMarkWithContext } from '@/lib/classrooms'
 import { compressImageIfNeeded } from '@/lib/imageCompression'
 import { fetchRawSetting } from '@/lib/pageConfig'
 import { setProfileBanner } from '@/lib/profileBanner'
-import { SmoothHeight } from '@/components/ui/Grow'
+import { SmoothHeight, SkeletonSized } from '@/components/ui/Grow'
 import {
   Mail,
   Shield,
@@ -304,7 +304,7 @@ export default function ProfilePage() {
                   {loadingMarks ? (
                     <MarksSkeleton />
                   ) : myMarks.length === 0 ? (
-                    <p className="text-xs text-slate-400 text-center py-4 animate-fade-in">No assessment marks recorded yet</p>
+                    <SkeletonSized className="animate-fade-in"><p className="text-xs text-slate-400 text-center py-4">No assessment marks recorded yet</p></SkeletonSized>
                   ) : <div className="animate-fade-in flow-root">{(() => {
                     const groups: Record<string, StudentMarkWithContext[]> = {}
                     for (const m of myMarks) {

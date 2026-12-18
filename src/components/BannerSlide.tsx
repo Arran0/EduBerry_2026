@@ -35,6 +35,8 @@ interface BannerSlideProps {
   className?: string
   /** False when the banner is to be shown already in place (Task Manager). */
   slideIn?: boolean
+  /** A slower entrance for a page that asks for one (the attendance apps). */
+  durationMs?: number
 }
 
 /**
@@ -47,7 +49,7 @@ interface BannerSlideProps {
  * height 0 on a spring, pushing the page down and bouncing; then (briefly) the
  * banner slid inside its own box while the page stood still beneath it.
  */
-const BannerSlide = forwardRef<HTMLDivElement, BannerSlideProps>(function BannerSlide({ children, className = '', slideIn = true }, ref) {
+const BannerSlide = forwardRef<HTMLDivElement, BannerSlideProps>(function BannerSlide({ children, className = '', slideIn = true, durationMs }, ref) {
   const box = useRef<HTMLDivElement>(null)
   useImperativeHandle(ref, () => box.current as HTMLDivElement)
   const reduceMotion = useReducedMotion()
@@ -55,7 +57,8 @@ const BannerSlide = forwardRef<HTMLDivElement, BannerSlideProps>(function Banner
   useLayoutEffect(() => {
     const el = box.current
     if (!el || !slideIn || reduceMotion) return
-    const anims = slide(bannerAndPage(el), -el.offsetHeight, 0, BANNER_SLIDE_IN)
+    const timing = durationMs ? { ...BANNER_SLIDE_IN, durationMs } : BANNER_SLIDE_IN
+    const anims = slide(bannerAndPage(el), -el.offsetHeight, 0, timing)
     return () => anims.forEach(a => a.cancel())
     // Once, on arrival: later changes to the banner do not replay it.
     // eslint-disable-next-line react-hooks/exhaustive-deps

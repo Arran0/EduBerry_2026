@@ -8,7 +8,7 @@ import { motion, AnimatePresence } from 'framer-motion'
 import { MessageSquare, Send, Paperclip, X, ChevronDown, ChevronUp, Download, Reply, Clock, Trash2, AlertTriangle, FileText, ImageIcon, Plus, Inbox, MailCheck } from 'lucide-react'
 import { useRouter } from 'next/navigation'
 import PageBanner from '@/components/PageBanner'
-import { GrowIn, SmoothHeight } from '@/components/ui/Grow'
+import { GrowIn, SmoothHeight, SkeletonSized } from '@/components/ui/Grow'
 import { FEEDBACK_BANNER_DEFAULT } from '@/lib/pageConfig'
 import {
   FeedbackWithDetails,
@@ -828,7 +828,7 @@ export default function FeedbackPage() {
           {loading ? (
             <FeedbackListSkeleton admin={isAdmin} />
           ) : filtered.length === 0 ? (
-            <div className="bg-white border border-slate-200 rounded-2xl p-12 text-center shadow-sm animate-fade-in">
+            <SkeletonSized className="bg-white border border-slate-200 rounded-2xl p-12 text-center shadow-sm animate-fade-in">
               <Inbox size={40} className="text-slate-200 mx-auto mb-3" />
               <p className="text-slate-500 text-sm font-medium">
                 {filter !== 'all'
@@ -845,7 +845,7 @@ export default function FeedbackPage() {
                   Submit your first feedback
                 </button>
               )}
-            </div>
+            </SkeletonSized>
           ) : (
             <div className="space-y-3 animate-fade-in">
               <AnimatePresence mode="popLayout">

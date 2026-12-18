@@ -11,7 +11,7 @@ import {
   Send, Inbox, X, Search,
   Paperclip, ImageIcon, File, AlertTriangle, CalendarDays, Layers,
 } from 'lucide-react'
-import { SmoothHeight, GrowIn } from '@/components/ui/Grow'
+import { SmoothHeight, GrowIn, SkeletonSized } from '@/components/ui/Grow'
 import LeaveAppList from './LeaveAppList'
 import LeaveAppListSkeleton from './LeaveAppListSkeleton'
 import { LateNoticeWarning } from './LateNotice'
@@ -59,11 +59,12 @@ function EmptyState({
 }) {
   return (
     // It arrives when a folder has loaded, so it fades in (design language, "grow").
-    <div className="bg-white border-y sm:border sm:rounded-2xl border-slate-200 p-10 text-center animate-fade-in">
+    // It keeps the skeleton's height, so the folder never shrinks to say so.
+    <SkeletonSized className="bg-white border-y sm:border sm:rounded-2xl border-slate-200 p-10 text-center animate-fade-in">
       <Icon size={36} className="text-slate-200 mx-auto mb-3" />
       <p className="text-slate-500 text-sm">{text}</p>
       {action && <div className="mt-4">{action}</div>}
-    </div>
+    </SkeletonSized>
   )
 }
 

@@ -1629,6 +1629,8 @@ export default function AttendancePage() {
     <ProtectedLayout>
       <div data-page-theme="student-attendance">
         <PageBanner
+          // The attendance apps open with a slower, calmer banner (the founder, 18 Dec).
+          slideMs={2400}
           settingKey="attendance_banner"
           defaultBanner={ATTENDANCE_BANNER_DEFAULT}
           icon={<ClipboardList size={24} className="text-white" />}

@@ -30,7 +30,7 @@ import {
   updateHomeroomClassTeacher,
 } from '@/lib/homerooms'
 import { useInfiniteScroll } from '@/hooks/useInfiniteScroll'
-import { SmoothHeight, GrowIn } from '@/components/ui/Grow'
+import { SmoothHeight, GrowIn, SkeletonSized } from '@/components/ui/Grow'
 import GroupedMemberList from '@/components/GroupedMemberList'
 import { profileDirectory } from '@/lib/profileColumns'
 
@@ -630,14 +630,14 @@ export default function HomeroomsPage() {
           {loading ? (
             <HomeroomListSkeleton />
           ) : homerooms.length === 0 ? (
-            <div className={`${LIST_CARD} p-12 text-center animate-fade-in`}>
+            <SkeletonSized className={`${LIST_CARD} p-12 text-center animate-fade-in`}>
               <Home size={36} className="text-[#D4D4D8] mx-auto mb-3" />
               <p className="text-sm font-semibold text-[#18181B] mb-1">No homerooms yet</p>
               <p className="text-sm text-[#71717A] mb-5">Create your first homeroom to start tracking attendance.</p>
               <button onClick={() => setShowCreateForm(true)} className="flex items-center gap-2 h-10 px-5 rounded-lg bg-[#27272A] hover:bg-[#18181B] border-b-2 border-[#B8983C] transition-colors text-white text-sm font-semibold mx-auto">
                 <Plus size={14} /> Create Homeroom
               </button>
-            </div>
+            </SkeletonSized>
           ) : filteredHomerooms.length === 0 ? (
             <div className={`${LIST_CARD} p-10 text-center`}>
               <p className="text-sm text-[#71717A]">No homerooms match &ldquo;{search}&rdquo;</p>
