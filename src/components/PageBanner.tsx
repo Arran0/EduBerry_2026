@@ -52,9 +52,9 @@ interface PageBannerProps {
   announcementRhythm?: boolean
   /** How long the banner takes to slide in, when a page wants it slower. */
   slideMs?: number
-  /** A gentler entrance: the banner starts half shown, so the page under it
-   *  starts lower and travels with it on a softer curve (the attendance apps). */
-  gentleSlide?: boolean
+  /** The home page's entrance: the banner stands still and opens downward
+   *  while the page rides its edge (the attendance apps). */
+  reveal?: boolean
 }
 
 export default function PageBanner({
@@ -75,7 +75,7 @@ export default function PageBanner({
   onEditingChange,
   announcementRhythm = false,
   slideMs,
-  gentleSlide = false,
+  reveal = false,
 }: PageBannerProps) {
   // Painted from the settings cache on the first frame (warmApp fills it, and
   // the image, before the page is first opened); the fetch below corrects it.
@@ -155,8 +155,7 @@ export default function PageBanner({
       key={settingKey}
       className={editingBanner ? 'z-30' : ''}
       durationMs={slideMs}
-      from={gentleSlide ? 0.5 : 1}
-      easing={gentleSlide ? 'cubic-bezier(0.33, 1, 0.68, 1)' : undefined}
+      mode={reveal ? 'reveal' : 'slide'}
     >
           <div
             className={`relative overflow-hidden${elevated ? ' sheen sheen-animate' : ''}`}

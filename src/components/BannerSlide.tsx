@@ -5,6 +5,10 @@ import { useReducedMotion } from 'framer-motion'
 
 /** The banner's entrance: slow, easing out so it settles rather than stops. */
 export const BANNER_SLIDE_IN = { durationMs: 1400, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' }
+/** The home page's reveal: the banner stays put while its soft bottom edge
+ *  opens downward from half way, and the page rides that edge (the
+ *  attendance apps use it). Eased at both ends. */
+export const BANNER_REVEAL = { durationMs: 1700, easing: 'cubic-bezier(0.65, 0, 0.35, 1)' }
 /** Task Manager's exit: eased at both ends, slower still. */
 export const BANNER_SLIDE_OUT = { durationMs: 1800, easing: 'cubic-bezier(0.65, 0, 0.35, 1)' }
 
@@ -30,6 +34,40 @@ export function slide(els: HTMLElement[], from: number, to: number, timing: { du
   ))
 }
 
+/**
+ * The home page's reveal on a page banner. The page (banner included) is
+ * carried down from half the banner's height on the compositor, while the
+ * banner is moved back up by the same amount so it stands still; its soft
+ * bottom edge, a mask driven by the registered `--banner-reveal` property
+ * (globals.css), opens from half way to its foot at the same pace, so the
+ * page rides the edge exactly as on the home page.
+ */
+function reveal(banner: HTMLElement, page: HTMLElement, durationMs: number): () => void {
+  const half = banner.offsetHeight / 2
+  const timing = { durationMs, easing: BANNER_REVEAL.easing }
+  const anims = [
+    ...slide([page], -half, 0, timing),
+    ...slide([banner], half, 0, timing),
+  ]
+  // Without the registered property (older browsers) the edge would jump, so
+  // the banner simply stands still while the page comes down over it.
+  const registered = getComputedStyle(banner).getPropertyValue('--banner-reveal').trim() !== ''
+  if (registered) {
+    const mask = 'linear-gradient(to bottom, #000 calc(var(--banner-reveal) - 16%), transparent var(--banner-reveal))'
+    banner.style.maskImage = mask
+    banner.style.setProperty('-webkit-mask-image', mask)
+    const edge = banner.animate(
+      [{ ['--banner-reveal' as string]: '50%' }, { ['--banner-reveal' as string]: '116%' }],
+      { duration: durationMs, easing: BANNER_REVEAL.easing },
+    )
+    const clear = () => { banner.style.maskImage = ''; banner.style.removeProperty('-webkit-mask-image') }
+    edge.onfinish = clear
+    edge.oncancel = clear
+    anims.push(edge)
+  }
+  return () => anims.forEach(a => a.cancel())
+}
+
 interface BannerSlideProps {
   children: React.ReactNode
   className?: string
@@ -43,6 +81,8 @@ interface BannerSlideProps {
   from?: number
   /** The entrance's curve, when a page wants a gentler one. */
   easing?: string
+  /** 'reveal': the home page's entrance instead of a slide (see BANNER_REVEAL). */
+  mode?: 'slide' | 'reveal'
 }
 
 /**
@@ -55,7 +95,7 @@ interface BannerSlideProps {
  * height 0 on a spring, pushing the page down and bouncing; then (briefly) the
  * banner slid inside its own box while the page stood still beneath it.
  */
-const BannerSlide = forwardRef<HTMLDivElement, BannerSlideProps>(function BannerSlide({ children, className = '', slideIn = true, durationMs, from = 1, easing }, ref) {
+const BannerSlide = forwardRef<HTMLDivElement, BannerSlideProps>(function BannerSlide({ children, className = '', slideIn = true, durationMs, from = 1, easing, mode = 'slide' }, ref) {
   const box = useRef<HTMLDivElement>(null)
   useImperativeHandle(ref, () => box.current as HTMLDivElement)
   const reduceMotion = useReducedMotion()
@@ -63,6 +103,10 @@ const BannerSlide = forwardRef<HTMLDivElement, BannerSlideProps>(function Banner
   useLayoutEffect(() => {
     const el = box.current
     if (!el || !slideIn || reduceMotion) return
+    const page = el.parentElement
+    if (mode === 'reveal' && page && page.firstElementChild === el && page !== document.body) {
+      return reveal(el, page, durationMs ?? BANNER_REVEAL.durationMs)
+    }
     const timing = { durationMs: durationMs ?? BANNER_SLIDE_IN.durationMs, easing: easing ?? BANNER_SLIDE_IN.easing }
     const anims = slide(bannerAndPage(el), -el.offsetHeight * from, 0, timing)
     return () => anims.forEach(a => a.cancel())

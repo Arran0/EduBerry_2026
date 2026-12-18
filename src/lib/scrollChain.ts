@@ -4,10 +4,13 @@
 
    Browsers latch a gesture to the box it started in, so on their own they
    only hand over on the *next* swipe, and `overscroll-behavior: contain`
-   (which these boxes used to carry) never hands over at all. So a box marked
-   `.scroll-chain` gets `overscroll-behavior: none` in CSS (no bounce, no
-   glow, nothing moves natively at its edges) and this module moves the outer
-   scroller itself, finger for finger, with a short glide after a flick.
+   (which these boxes used to carry) never hands over at all. With a mouse or
+   trackpad a box marked `.scroll-chain` gets `overscroll-behavior: none`
+   (globals.css) and this module moves the outer scroller itself, mid-turn.
+   On a touch screen the browser's own hand-over stays on for a swipe that
+   starts at the box's end, and this module moves the outer scroller, finger
+   for finger with a short glide after a flick, only when the box reaches its
+   end partway through a swipe.
 
    Every listener is passive: nothing here can delay the browser's own
    scrolling, which matters on low-end phones. Modals and sheets keep their
@@ -81,6 +84,11 @@ export function installScrollChain(): void {
   let lastY = 0
   let axis: 'x' | 'y' | null = null
   let chainDir = 0
+  // Which ways the box could still move when the finger landed. A swipe that
+  // starts at the box's end is the browser's to hand over (natively, with its
+  // own momentum); the script takes over only from a box that was moving.
+  let couldDown = false
+  let couldUp = false
   let velocity = 0 // px per ms, positive = content moving down
   let lastT = 0
   let glide = 0
@@ -95,6 +103,8 @@ export function installScrollChain(): void {
     startX = e.touches[0].clientX
     startY = lastY = e.touches[0].clientY
     axis = null
+    couldDown = canMove(inner, 1)
+    couldUp = canMove(inner, -1)
     velocity = 0
     lastT = e.timeStamp
   }, { passive: true })
@@ -115,6 +125,7 @@ export function installScrollChain(): void {
     if (outer && Math.sign(dy) !== chainDir && canMove(inner, dy)) outer = null
     if (!outer && canMove(inner, dy)) return
     if (!outer) {
+      if ((dy > 0 && !couldDown) || (dy < 0 && !couldUp)) { inner = null; return }
       outer = outerFor(inner, dy)
       chainDir = Math.sign(dy)
     }

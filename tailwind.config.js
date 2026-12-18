@@ -39,7 +39,8 @@ module.exports = {
         'body': ['Poppins', 'sans-serif'],
       },
       animation: {
-        'fade-in': 'fadeIn 0.5s ease-out',
+        // Slow and soft, easing in and out: every entry in the app (design language, Motion).
+        'fade-in': 'fadeIn 0.8s cubic-bezier(0.37, 0, 0.63, 1) both',
         'slide-up': 'slideUp 0.5s ease-out',
         'slide-down': 'slideDown 0.3s ease-out',
         'scale-in': 'scaleIn 0.3s ease-out',

@@ -5,7 +5,7 @@
 
    Nothing on a page appears at its full size out of nowhere, and nothing
    jumps when its data arrives. A section that loads shows a skeleton first;
-   when the real content replaces it, the two cross-fade over half a second
+   when the real content replaces it, the two cross-fade over 0.7 s
    while the section eases from the skeleton's height to the real one. A
    section that appears where there was nothing (a notice, a hint) grows from
    zero height.
@@ -23,10 +23,11 @@ import React, { createContext, useContext, useLayoutEffect, useRef, useState } f
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
 
 /** One pace and ease for every skeleton swap and grow, so the whole app moves
- *  alike: half a second, easing in and out, never a jump. */
-export const GROW_MS = 500
-export const GROW_EASE = 'cubic-bezier(0.4, 0, 0.2, 1)'
-const GROW_EASE_ARRAY = [0.4, 0, 0.2, 1] as const
+ *  alike: slow and soft, easing in and out, never a jump (the founder,
+ *  18 Dec 2026: "slower and smoother and soft fade entry, everywhere"). */
+export const GROW_MS = 700
+export const GROW_EASE = 'cubic-bezier(0.37, 0, 0.63, 1)'
+const GROW_EASE_ARRAY = [0.37, 0, 0.63, 1] as const
 
 /** What counts as a skeleton inside a SmoothHeight. */
 const SKELETON_SELECTOR = '.skeleton, .animate-pulse, [aria-busy="true"]'

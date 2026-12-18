@@ -1,7 +1,7 @@
 'use client'
 
-import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react'
-import { GrowIn } from '@/components/ui/Grow'
+import React, { useState, useEffect, useCallback, useLayoutEffect, useMemo, useRef } from 'react'
+import { GrowIn, SmoothHeight, GROW_MS, GROW_EASE } from '@/components/ui/Grow'
 import dynamic from 'next/dynamic'
 import { AnimatePresence } from 'framer-motion'
 import { Plus, AlertTriangle, Star, HelpCircle, FileSpreadsheet, Maximize2, ChevronDown, ChevronLeft, ChevronRight, CalendarDays, CalendarClock, Loader2 } from 'lucide-react'
@@ -438,6 +438,21 @@ export default function WeeklyCalendar({
   // today.
   const canSuggest = ['teacher', 'coordinator', 'principal', 'admin'].includes(profile.role)
   const weekKey = `${targetUserId}|${formatDate(weekStart)}`
+
+  // When a new person's or week's tasks land (not the first load, which the
+  // skeleton's cross-fade covers), they fade in softly instead of appearing.
+  const weekRef = useRef<HTMLDivElement>(null)
+  const shownKey = useRef<string | null>(null)
+  useLayoutEffect(() => {
+    if (!tasksKey) return
+    const prev = shownKey.current
+    shownKey.current = tasksKey
+    if (prev === null || prev === tasksKey) return
+    const el = weekRef.current
+    if (!el || typeof el.animate !== 'function') return
+    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return
+    el.animate([{ opacity: 0.25 }, { opacity: 1 }], { duration: GROW_MS, easing: GROW_EASE })
+  }, [tasksKey])
   const weekEmpty = canSuggest && !loading && tasksKey === weekKey && tasks.length === 0
   const offer = useMemo(() => {
     if (!weekEmpty || !timetable) return null
@@ -635,10 +650,14 @@ export default function WeeklyCalendar({
       {/* While another person's week (or another week) is on its way, the one
           on screen stays and dims, rather than blinking out. */}
       <section
-        className="tk-card overflow-hidden transition-opacity duration-300"
-        style={{ opacity: !loading && tasksKey !== weekKey ? 0.55 : 1 }}
+        className="tk-card overflow-hidden"
+        style={{ opacity: !loading && tasksKey !== weekKey ? 0.55 : 1, transition: `opacity ${GROW_MS}ms ${GROW_EASE}` }}
       >
         {/* ── Period × day grid, from the active Timetable's periods ─────────── */}
+        {/* The skeleton cross-fades into the week (design language, "grow"), and
+            a new person's or week's tasks fade in softly over the old ones. */}
+        <SmoothHeight>
+        <div ref={weekRef}>
         {loading ? (
           <CalendarSkeleton />
         ) : showDay ? (
@@ -737,6 +756,8 @@ export default function WeeklyCalendar({
             </div>
           </div>
         )}
+        </div>
+        </SmoothHeight>
       </section>
 
       {/* ── Overdue and bonus, side by side where there is room ─────────────── */}

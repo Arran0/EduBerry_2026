@@ -1613,10 +1613,11 @@ export default function AttendancePage() {
 
   // Leave lives in a popup on this page rather than behind its own home-page
   // icon: attendance and the leave that explains it are the same errand.
-  // The OD / Leave popup's code (its workspace and skeleton), fetched once
-  // the page has settled, so the popup opens straight to its skeleton.
+  // The OD / Leave popup's code (its workspace and skeleton), fetched as soon
+  // as the page has painted (warmApp has usually fetched it already, after
+  // sign-in), so the popup opens straight to its skeleton.
   useEffect(() => {
-    const t = window.setTimeout(() => { loadStudentLeaveModal() }, 1500)
+    const t = window.setTimeout(() => { loadStudentLeaveModal() }, 300)
     return () => window.clearTimeout(t)
   }, [])
 
@@ -1637,11 +1638,10 @@ export default function AttendancePage() {
     <ProtectedLayout>
       <div data-page-theme="student-attendance">
         <PageBanner
-          // The attendance apps open with a slower, calmer banner that starts
-          // half shown, so the skeletons under it start low and travel with it
+          // The attendance apps open as the home page does: the banner stands
+          // still and opens downward while the page below rides its edge
           // (the founder, 18 Dec).
-          slideMs={2400}
-          gentleSlide
+          reveal
           settingKey="attendance_banner"
           defaultBanner={ATTENDANCE_BANNER_DEFAULT}
           icon={<ClipboardList size={24} className="text-white" />}

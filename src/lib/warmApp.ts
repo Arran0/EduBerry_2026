@@ -56,6 +56,13 @@ export function warmApp(role: string, prefetchPage: (href: string) => void): voi
     for (const href of pagesFor(role)) {
       if (href !== here) queue.push(() => prefetchPage(href))
     }
+    // The OD / Leave popups' code, so they open straight to their skeletons
+    // from the attendance pages: students apply in the student one, staff
+    // apply in theirs and answer students' in the student one.
+    if (role !== 'driver' && role !== 'smartboard') {
+      queue.push(() => { void import('@/components/leave/StudentLeaveModal') })
+      if (role !== 'student') queue.push(() => { void import('@/components/leave/StaffLeaveModal') })
+    }
     const next = () => {
       const job = queue.shift()
       if (!job) return

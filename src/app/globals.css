@@ -1635,13 +1635,29 @@ body:has(.pro-chrome) .modal-portal.modal-portal .icon-chip {
   .quote-caret { animation: none; opacity: 0; }
 }
 
+/* The soft bottom edge of a page banner opening (BannerSlide's reveal). */
+@property --banner-reveal {
+  syntax: '<percentage>';
+  inherits: false;
+  initial-value: 116%;
+}
+
 /* An in-page scroll box whose edges hand the scroll to the page around it,
    mid-swipe included (lib/scrollChain.ts moves the page). Nothing moves
    natively at its edges, so the box neither bounces nor traps the swipe. */
-.scroll-chain,
-.ann-scroll,
-.slim-scroll {
-  overscroll-behavior-y: none;
+/* With a mouse or trackpad the box never moves the page by itself (the
+   wheel handler does it, mid-turn). On a touch screen the browser's own
+   hand-over stays on: a swipe that starts at the box's end moves the page
+   natively, and the script only steps in when the box reaches its end
+   partway through a swipe. (iPhones ignore a page scroll made by script while
+   a finger is scrolling a box, so blocking the native hand-over left the box
+   stuck there.) */
+@media (hover: hover) and (pointer: fine) {
+  .scroll-chain,
+  .ann-scroll,
+  .slim-scroll {
+    overscroll-behavior-y: none;
+  }
 }
 
 /* Announcement feed — slim scrollbar for the fixed-height content well.
